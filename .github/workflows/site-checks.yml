@@ -2,7 +2,7 @@ name: Site checks
 
 on:
   push:
-    branches: [main, dev]
+    branches: [dev]
   pull_request:
     branches: [main, dev]
 
@@ -44,3 +44,4 @@ jobs:
           python -B -m unittest discover -s research -p 'test_*.py'
           node research/test_model.cjs
           node research/test_transactions.cjs
+          node research/test_activity.cjs

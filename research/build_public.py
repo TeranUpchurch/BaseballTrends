@@ -2,7 +2,7 @@
 import hashlib
 import json
 import re
-import shutil
+import argparse
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -44,7 +44,27 @@ def validate_snapshot(s):
         if p["free"]: assert p["marketSource"],p["name"]
 
 
-def main():
+def activity_build(output, config):
+    """Keep the Worker and migration outside the static asset tree."""
+    if config.get("d1") not in (None, "DB"):
+        raise ValueError("Review existing database configuration")
+    config.pop("static", None)
+    config["d1"]="DB"
+    output["index.html"]=output["index.html"].replace(
+        b"<head>", b'<head><meta name="activity" content="daily">', 1)
+    files={"client/"+name:raw for name,raw in output.items()}
+    folder=ROOT/"research/activity"
+    files["server/index.js"]=(folder/"worker.mjs").read_bytes()
+    files[".openai/hosting.json"]=(json.dumps(config,indent=2)+"\n").encode()
+    return files
+
+
+def main(enable_activity=False):
+    hosting=SITE/".openai/hosting.json"
+    config=json.loads(hosting.read_text(encoding="utf8")) if hosting.exists() else {}
+    activity=enable_activity or config.get("d1")=="DB"
+    if activity and not config.get("project_id"):
+        raise ValueError("Enable activity only in an existing Sites checkout")
     snapshot=json.loads((SOURCE/"current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
     validate_snapshot(snapshot)
     assert not set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"},"Review new snapshot fields"
@@ -75,6 +95,14 @@ def main():
     output["404.html"]=b'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Baseball Trends</title><link rel="stylesheet" href="explorer.css"><main><h1>Back to the ballpark.</h1><p>This page is not available.</p><a href="/">Open Baseball Trends</a></main></html>'
     output["robots.txt"]=b"User-agent: *\nAllow: /\n"
     output["_headers"]=("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n  Content-Security-Policy: "+CSP+"; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com\n/index.html\n  Cache-Control: no-cache\n/refresh.json\n  Cache-Control: no-store\n/data-*\n  Cache-Control: public, max-age=31536000, immutable\n").encode()
+    if activity:
+        output=activity_build(output,config)
+        migration="0000_daily_activity.sql"
+        schema=(ROOT/"research/activity"/migration).read_bytes()
+        directory=SITE/"drizzle"
+        sql=directory/migration
+        if directory.is_symlink() or sql.is_symlink() or (sql.exists() and sql.read_bytes()!=schema):
+            raise ValueError("Review existing migration before continuing")
     forbidden=re.compile(r"(?:[A-Za-z]:[\\/](?:Users|BaseballTrends|Moved Apps)|(?:127\.0\.0\.1|localhost):\d|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})|(?:api[_-]?key|access[_-]?token|password)\s*[:=]\s*['\"][^'\"]+)",re.I)
     for name,raw in output.items():
         if forbidden.search(raw.decode("utf8")): raise ValueError(f"Private-data scan failed: {name}")
@@ -84,18 +112,36 @@ def main():
     manifest=SITE/"public-files.json"
     previous=set(json.loads(manifest.read_text()) if manifest.exists() else [])
     DIST.mkdir(parents=True,exist_ok=True)
-    for path in DIST.iterdir():
-        if path.is_symlink() or not path.is_file() or path.name not in previous|set(output):
+    if any(Path(name).is_absolute() or ".." in Path(name).parts or Path(name).drive
+           for name in previous):
+        raise ValueError("Invalid prior manifest path")
+    allowed=previous|set(output)
+    for path in DIST.rglob("*"):
+        name=path.relative_to(DIST).as_posix()
+        if path.is_symlink() or getattr(path,"is_junction",lambda:False)():
+            raise ValueError("Unexpected link in public export")
+        if activity and path.is_dir() and name in {"client","server",".openai"}:
+            continue
+        if not path.is_file() or name not in allowed:
             raise ValueError("Unexpected public asset; review before publishing: "+path.name)
     for name,raw in output.items():
+        (DIST/name).parent.mkdir(exist_ok=True)
         (DIST/name).write_bytes(raw)
     for name in previous-set(output):
         target=DIST/name
-        if target.resolve().parent!=DIST.resolve(): raise ValueError("Invalid prior manifest path")
+        if not target.resolve().is_relative_to(DIST.resolve()):
+            raise ValueError("Invalid prior manifest path")
         target.unlink(missing_ok=True)
+    if activity:
+        directory.mkdir(exist_ok=True)
+        sql.write_bytes(schema)
+        hosting.write_bytes(output[".openai/hosting.json"])
     manifest.write_text(json.dumps(sorted(output),indent=2),encoding="utf8")
     (SITE/".gitignore").write_text(".env\n.env.*\n*.sqlite*\n*.db\n*.pem\n*.key\nnode_modules/\n.openai/*.local*\n",encoding="utf8")
     print(json.dumps({"asOf":snapshot["dates"][-1],"files":len(output),"bytes":sum(map(len,output.values())),"public_directory":str(DIST),"private_data_scan":"passed","source_fields":"allowlisted"}))
 
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--enable-activity",action="store_true",help="Convert an existing static Sites checkout to the daily counter Worker")
+    main(parser.parse_args().enable_activity)

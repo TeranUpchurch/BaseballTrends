@@ -1,0 +1,73 @@
+# Project guide
+
+## Product decisions
+
+Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The seven views answer different scouting questions.
+
+| View | Question |
+| --- | --- |
+| Free agents | Which team matches each available player, or who fits a selected club? Filter by level or switch to the NPB/KBO market. |
+| Player fits | Where does a searched player fit? Choose a bar to see the player percentile, club mean, gap and contributors. |
+| Organization roster | Who is in a system on a saved date? Open a player to rank all eligible destinations. |
+| Compare systems | Which players from one club match a different club? Narrow by level, prospects or role. |
+| Organization targets | Which external players or available free agents resemble a selected club's roster or acquisitions? |
+| International | How do players rank against their own NPB/KBO peers and compare with MLB systems? |
+| Transactions | How did a player's actual destination rank against its peers using pre-move membership? |
+
+Keep search and scoring in the browser. The default screen should be useful with no filter setup. Keep advanced controls behind role and metric choices. Support keyboard navigation, reduced motion, OS appearance changes and narrow screens. On a wide, tall viewport the rankings list and profile scroll independently. On narrow or short screens use document scrolling and a return button that restores focus to the selected result.
+
+## Scoring
+
+1. Use the highest qualifying performance level for a role family. Season profiles require 100 PA or BF. A pitcher starting at least half of appearances is a starter. Two-way players can have two profiles. The current build uses 2026 performance with labeled 2025 fallback where needed.
+2. Convert each metric to a midpoint percentile among eligible peers by season, level or league, and role. A high percentile means a high observed value, even for strikeouts or chase. Preserve the reference population when display filters change.
+3. For every metric, average the percentiles of qualifying organization members in the same role. Whole-system comparisons use relative standing across levels. Same-level comparisons restrict contributors. The acquisitions option uses signings, trades, waiver claims and Rule 5 additions over the selected window and can include departed players. Exclude the evaluated player, deduplicate contributors and require at least three remaining players.
+4. For each metric take the absolute difference between the player's percentile and the organization mean. Fit equals `100 − sum(weight × gap) / sum(weight)`. A selected emphasis triples one metric's weight. A blend splits each group's weight among its metrics. Require every selected measurement and keep missing values missing. Rank highest score first.
+
+The season profile uses walk and strikeout rates plus hitter isolated power or pitcher home run rate. More advanced comparisons include plate approach, contact quality, pitch shape, extension, speed, single stats and combinations. Coverage varies by role and source. A small cohort, an average-looking profile or missing tracking can change the ranking substantially. Roster need, price, player preferences and league strength are outside the model.
+
+## Code map
+
+| Location | Responsibility |
+| --- | --- |
+| `preview/index.html`, `explorer.css`, `experience.js` | Accessible layout, appearance, navigation shortcuts, loading states and opt-out |
+| `preview/explorer.js` | View state, filters, presets, cached contributor groups, ranked bars and details |
+| `preview/model.js` | Shared self-excluding weighted comparison |
+| `preview/transactions.js` | Historical roster reconstruction, destination ranks and cutoff rules |
+| `research/fetch_current.py`, `build_current.py`, `extend_profiles.py`, `triple_a.py` | Season imports, tracking, extended metrics, snapshot and local database |
+| `research/international.py`, `explorer_data.py` | International sources, eligibility, cohort ranks and dated membership |
+| `research/refresh_daily.py`, `run_daily.py` | Source staging, transaction reconciliation, market refresh and validation |
+| `research/build_public.py`, `research/activity/` | Allowlisted static or server-backed export, daily counters and local test tools |
+| `preview/2025.html`, `research/build_preview.py`, `research/fit_pilot.py` | Historical experiments, excluded from the live export |
+
+## Data lifecycle
+
+The daily process updates eligibility, rosters, transaction history, salaries and free-agent evidence. It starts with an existing snapshot. It does not re-ingest a full season of tracking every morning. Season changes need deliberate source and threshold review. Preserve dated membership separately from performance year.
+
+The initial season build uses a separate source cache. These are the original preparation commands for the 2026 season. Run them only in an isolated checkout with appropriate source access. They can involve large downloads. Cross-check coverage and source availability before promoting a rebuilt baseline.
+
+```powershell
+python -B research/fetch_current.py "$env:TEMP/baseball-trends-2026"
+python -B research/build_current.py "$env:TEMP/baseball-trends-2026"
+python -B research/extend_profiles.py "$env:TEMP/baseball-trends-2026"
+python -B research/refresh_daily.py
+```
+
+The local `data/fit.sqlite3` stores profiles, rosters, available players, acquisitions, international profiles, transactions and refresh metadata. Generated JavaScript is split into content-hashed chunks for publication. The browser computes rankings from those chunks and checks the refresh marker for newer data. A page can keep working with its current snapshot until the visitor chooses to reload.
+
+### Source and interpretation notes
+
+- [MLB transactions](https://www.mlb.com/transactions), affiliated rosters and [RosterResource](https://www.fangraphs.com/roster-resource/free-agent-tracker?season=2027) provide market evidence. Require a current listing or qualifying free-agent evidence for discovery. Releases alone do not establish availability. Keep older records for cohorts and move history. Agreements may be reported late. Salary coverage is incomplete, particularly in the minors.
+- [FanGraphs](https://www.fangraphs.com/leaders/major-league) supplies additional league and player measurements. Use official NPB and KBO reserve lists and free-agency publications for eligibility. Verify annual links and reserve notice IDs. International comparisons use league-relative percentiles without a translation to projected MLB results.
+- Triple-A tracking contains 671,556 regular-season pitch records from 2,223 unique completed games matched to the official schedule. Savant exports use nonoverlapping three-day windows and the Triple-A level filter. The import drops duplicate pitch keys within each window. The player pool uses the highest qualifying performance level per role family. Movement and release comparisons require 50 measured pitches of the selected type. [Savant minors search](https://baseballsavant.mlb.com/statcast-search-minors) · [Statcast field definitions](https://baseballsavant.mlb.com/csv-docs)
+- Tracked hitting compares chase, contact and pulled-air rates. Triple-A direction is estimated using the batter's side and the angle of the hit coordinates around home plate. The denominator is classified and located batted balls. Hard-hit rate uses a 95 mph threshold, and barrel rate uses the tracked barrel classification. MLB quality data comes from the Savant leaderboard. Level-specific percentile cohorts keep ordinary MLB and Triple-A rates in context.
+- Pitch movement compares velocity, induced vertical break and horizontal break magnitude for one pitch type. Release and spin use Triple-A measurements. MLB Stuff+, Location+ and Pitching+ come from FanGraphs' model fields. The individual stat selector exposes many more MLB measures, including the available per-pitch-type grades. [Pitch movement](https://baseballsavant.mlb.com/leaderboard/pitch-movement) · [Stuff+ primer](https://library.fangraphs.com/pitching/stuff-location-and-pitching-primer/)
+- Expand a profile for season statistics, fielding positions, measured profiles and available FanGraphs metrics. Choose Individual stat to rank on height, weight, age or a season/leaderboard field. Batting and throwing hand are descriptors. Timed sprint speed is MLB-only. Stolen bases and attempts per plate appearance are available across levels. No missing tracking metric is replaced with zero.
+
+Transaction scoring reconstructs the roster before the effective date, excludes same-day arrivals and removes the evaluated player. Scores use the completed performance season where applicable. Unknown moves and insufficient samples remain unscored. The top-ten share and median rank use only scored acquisitions, deduplicated per player, date and destination. Eligible destination counts vary and tied scores share a rank. This is a retrospective test of similarity. It cannot establish forecasting accuracy.
+
+## Next research milestones
+
+- Freeze pre-move snapshots and test future destinations out of sample against simple baselines. Report cohort size, missing coverage and uncertainty alongside rankings.
+- Audit seasonal rollover and international identity matching. Expand advanced metrics only when source quality, coverage and reuse terms support them.
+- Profile the cost of initial download and all-club comparisons on phones. Use aggregate section counts to prioritize usability work without collecting player queries.
+- Keep the daily refresh deterministic, local and inexpensive. Add synthetic tests for new data rules so CI can run without private caches or live downloads.
