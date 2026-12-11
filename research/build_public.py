@@ -9,9 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
-ASSETS=("explorer.css","explorer.js","model.js","transactions.js","experience.js","brand.svg","field.svg","refresh.json")
+ASSETS=("explorer.css","explorer.js","model.js","transactions.js","scouting.js","compare.js","experience.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
-PLAYER_FIELDS=set("acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
+PLAYER_FIELDS=set("projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
 CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests"
@@ -28,6 +28,8 @@ def reviewed_player(player):
     out={k:v for k,v in player.items() if k in PLAYER_FIELDS}
     if set(out.get("bio",{}))-BIO_FIELDS:
         raise ValueError("Review new biography fields before publishing")
+    if set(out.get("projection",{}))-{"year","war","years","aav"}:
+        raise ValueError("Review new projection fields before publishing")
     return out
 
 
@@ -83,7 +85,7 @@ def render(snapshot):
         scripts.append(f'<script src="{name}" defer></script>')
     html=(SOURCE/"index.html").read_text(encoding="utf8")
     html=html.replace('<script src="current.js"></script>',"".join(scripts))
-    for name in ("model.js","transactions.js","explorer.js"):
+    for name in ("model.js","transactions.js","scouting.js","compare.js","explorer.js"):
         html=html.replace(f'<script src="{name}">',f'<script src="{name}" defer>')
     html=html.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">')
     output["index.html"]=html.encode("utf8")

@@ -146,3 +146,172 @@ main{padding-block:32px 30px}.intro{display:flex;align-items:center;justify-cont
   .basisScores strong{font-size:1.65rem}
   #savePlayer{min-height:40px}
 }
+
+/* Compact scouting workspace */
+.mast{min-height:72px}
+.navinner{gap:clamp(14px,1.9vw,29px)}
+nav a{padding-block:14px}
+main{padding-top:23px}
+.intro{margin-bottom:12px}
+h1{font-size:clamp(2rem,3.4vw,3.25rem);margin:4px 0 8px}
+.introcopy{max-width:940px}
+.intro p{font-size:1rem;line-height:1.5;max-width:80ch}
+.eyebrow{font-size:.67rem}
+#quickResults{min-height:34px;padding:2px 0}
+.freshness{margin:0 0 13px}
+.toolbar,.settings,#pairPicker{padding:15px 19px;gap:12px}
+.toolbar label,#pairPicker label,.basis-controls label{font-size:.8rem;gap:5px}
+.toolbar label{min-width:min(155px,100%)}
+.toolbar #targetBox,.toolbar #sourceBox{flex:1.25;min-width:min(194px,100%)}
+.toolbar #sortBox{min-width:min(175px,100%)}
+#levelBox{display:none}
+.toolbar :is(select,input),.basis-controls select,#pairPicker :is(select,input){padding-block:8px;font-size:.92rem;min-height:40px}
+#targetBox select{border-color:var(--green);font-weight:550}
+#targetLabel{color:var(--green)}
+.settings{padding-top:12px;margin-bottom:10px}
+.settings .seg button{font-size:.82rem;padding:5px 13px}
+#viewMatches{min-height:37px;padding:6px 16px}
+.basis-controls{margin:9px 0 0;border-color:var(--rule);padding-top:11px;gap:10px}
+.basis-controls label{min-width:150px}
+#profileBox{flex:1;max-width:310px;min-width:min(210px,100%)}
+#mix,#advancedButton,#blendRole button{font-size:.85rem;border:1px solid var(--rule);padding:8px 14px;min-height:40px}
+#mix{color:var(--green);background:var(--mint)}
+#mix[aria-expanded=true],#advancedButton[aria-expanded=true]{border-color:var(--green)}
+#advancedButton{order:5}
+#statNote{font-size:.79rem;margin-top:8px}
+#blendRole{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:.88rem}
+#blendRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 24px;margin-top:12px}
+.blendrow{gap:10px}.blendrow small{font-size:.75rem}
+.blendrow button,.blendrow input{padding:6px 9px;min-height:36px}
+#metricWeights{flex:1;min-width:min(100%,400px)}
+#advanced{align-items:flex-start}
+#advanced h4{margin:12px 0 5px;font-size:.85rem}
+#metricWeights p{font-size:.8rem}
+.weightsGrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+#advanced .weightsGrid label{min-width:0;align-content:end;font-size:.8rem}
+.weightsGrid input{min-height:38px;padding:7px 10px}
+.toolsBar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.toolsBar .filters{margin:0;padding:8px 13px;border-radius:13px}
+.filters[open]{width:100%;padding:14px 18px}
+.resultsTools{flex:1;min-width:0}
+.resultsTools .leveltabs,#download{margin:0}
+.leveltabs{gap:2px}.leveltabs button{padding:5px 11px;font-size:.82rem}
+#download{margin-left:auto;white-space:nowrap}
+.sortValue{display:inline-block;font-size:.8rem;font-weight:600;color:var(--green);margin-top:4px;font-variant-numeric:tabular-nums}
+#detailTabs{border-radius:0;gap:3px;background:var(--surface);border-bottom:1px solid var(--rule);padding:9px 12px;align-items:center}
+#detailTabs button{padding:7px 10px;font-size:.82rem;min-height:36px}
+#detailTabs button[aria-pressed=true]{background:var(--mint);box-shadow:none}
+#detailTabs .compareAction{margin-left:auto;color:var(--green);border:1px solid var(--rule)}
+#detailTabs:empty,.quickStats:empty,.toolsBar:has(.filters[hidden]):has(#download[hidden]):has(#levelTabs[hidden]){display:none}
+.quickStats{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--rule);padding-bottom:13px;margin-bottom:16px}
+.quickStats strong,.quickStats small{display:block;font-variant-numeric:tabular-nums}
+.quickStats strong{font-size:1.03rem;letter-spacing:-.025em}
+.quickStats small{font-size:.72rem}
+.profileBody{padding-top:16px}
+.statBar{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(42px,1fr) 2.3em;gap:9px;align-items:center;padding:9px 0;font-size:.82rem;font-variant-numeric:tabular-nums}
+.statBar strong{text-align:right}
+.estimate{padding:15px;border:1px solid var(--rule);border-radius:14px;margin-bottom:15px;background:var(--mint)}
+.estimate .facts{grid-template-columns:1fr;margin-bottom:8px}
+.estimate small{font-size:.8rem}
+#pairPicker{display:grid;grid-template-columns:1fr 1fr minmax(205px,.75fr);align-items:center;background:var(--surface);border-radius:20px 20px 0 0;border:1px solid var(--rule)}
+#pairPicker>div{position:relative;min-width:0}
+.slotValue{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:10px 14px;border-radius:14px;background:var(--paper)}
+.slotValue strong{font-size:1.08rem;letter-spacing:-.03em}
+.slotValue small,.pickResults small{display:block;font-size:.78rem;font-weight:400;letter-spacing:normal}
+.slotValue button,.duelCards button{min-height:34px;padding:6px 10px;font-size:.8rem}
+.pickResults{position:absolute;left:0;right:0;top:100%;overflow:auto;max-height:min(400px,50vh);background:var(--surface);border:1px solid var(--rule);border-radius:13px;z-index:5;padding:6px;box-shadow:0 18px 50px #152e2620}
+.pickResults p{padding:10px;margin:0}
+.pickResults button{width:100%;text-align:left;border:0}
+#pairBoard{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;scroll-margin-top:68px}
+#pairBoard>.empty{grid-column:1/-1;background:var(--surface);border:1px solid var(--rule);border-radius:0 0 20px 20px}
+.duelPanel{padding:22px;border:1px solid var(--rule);border-radius:18px;background:var(--surface)}
+.duelCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.duelCards article{padding:16px;background:var(--paper);border-radius:15px;border-top:3px solid currentColor}
+.duelCards h3{color:var(--ink);font-size:1rem;overflow-wrap:anywhere}
+.duelCards strong{display:block;letter-spacing:-.06em;font-size:2.4rem;line-height:1.15}
+.duelCards small{display:block;margin:5px 0 10px}
+.duelPanel p,.duelPanel summary{font-size:.86rem;line-height:1.55}
+.duelPanel table{width:100%;border-collapse:collapse;text-align:right;table-layout:fixed;font-size:.86rem;font-variant-numeric:tabular-nums}
+.duelPanel :is(th,td){padding:11px 3px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.duelPanel th{font-weight:550}
+.duelPanel th:first-child{text-align:left}
+.duelPanel table small{display:block;font-size:.77rem}
+.duelPanel details,.historyPanel h3,.duelPanel table+p{margin-top:18px}
+.historyPanel h3:first-child{margin:0 0 10px}
+.historyPanel .facts{grid-template-columns:1fr}
+.historyKey,.historyAxis{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:var(--muted)}
+.historyKey span{font-weight:600}
+.historyChart{padding:12px;background:var(--paper);border-radius:13px;margin:14px 0}
+.historyChart svg{display:block;width:100%}
+.historyChart text{font-size:11px;fill:var(--muted)}
+.historyChart line{stroke:var(--rule);stroke-width:1}
+.first{color:var(--green)}
+.second{color:#435ec5}
+[data-palette="dark"] .second{color:#a2b5ff}
+.historyChart line:is(.first,.second){stroke:currentColor;stroke-width:2}
+.historyChart circle{fill:currentColor}
+.historyChart line.second{stroke-dasharray:5 3}
+.clubRanks button{display:grid;grid-template-columns:1fr 3em 3em;text-align:left;gap:10px;width:100%;border:0;border-bottom:1px solid var(--rule);font-size:.85rem;border-radius:0}
+.clubRanks span{font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:950px){
+  #pairBoard{grid-template-columns:minmax(0,1fr)}
+  #pairPicker{grid-template-columns:1fr 1fr}
+  #pairPicker>label{grid-column:1/-1}
+  .toolsBar{gap:8px}
+  .resultsTools{flex-basis:100%}
+}
+@media(max-width:720px){
+  #pairPicker{grid-template-columns:minmax(0,1fr)}
+  .toolbar,.settings,#pairPicker{padding:12px}
+  .toolbar label,.toolbar #targetBox,.toolbar #sortBox,.toolbar #sourceBox,.toolbar #findBox{min-width:0;flex:1 1 135px}
+  .toolbar #targetBox,.toolbar #sourceBox,.toolbar #findBox{flex-basis:100%}
+  .toolbar :is(select,input),.basis-controls select,#pairPicker :is(select,input){font-size:1rem}
+  .settings .seg button{font-size:.78rem;padding:5px 8px}
+  #profileBox{flex:1 1 100%;max-width:none}
+  .basis-controls label{flex:1 1 120px;min-width:0}
+  #mix,#advancedButton{margin:0;flex:auto;font-size:.78rem;padding:7px}
+  #advancedButton{order:0}
+  #viewMatches{margin:0}
+  .basis-controls{gap:8px}
+  #detailTabs{padding:7px}
+  #detailTabs button{padding:5px 7px;font-size:.75rem}
+  .duelPanel{padding:15px}
+  .duelCards{gap:8px}
+  .duelCards article{padding:10px}
+  .duelCards strong{font-size:2rem}
+  .duelPanel table{font-size:.79rem}
+  .duelPanel table small{font-size:.73rem}
+  .intro{margin-bottom:6px}
+  main{padding-top:16px}
+  .resultsTools{display:contents}
+  .toolsBar .leveltabs{order:3}
+  .quickStats strong{font-size:.9rem}
+  .leveltabs button{padding-inline:8px}
+}
+
+.settings .basis-controls{margin:0;padding:0;border:0}
+#roleBox{min-width:120px}
+.basis-controls #viewMatches{order:6;margin-left:auto;min-height:40px}
+.basis-controls #profileBox{max-width:256px}
+#advancedButton{order:1}
+#mix,#advancedButton,#viewMatches{white-space:nowrap}
+.introcopy{max-width:100%}
+.intro{margin-bottom:5px}
+.intro p{font-size:.96rem}
+#quickResults{font-size:.83rem}
+#freshness{font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+  #roleBox{min-width:96px;flex:1 1 95px}
+  .basis-controls #profileBox{flex:1.5 1 130px;min-width:0;max-width:none}
+  .basis-controls #mix{order:2}
+  .basis-controls #advancedButton{order:3}
+  .basis-controls #viewMatches{flex:1;margin:0;padding:7px 10px}
+  #statNote{font-size:.76rem}
+  #quickResults{display:none}
+  .intro{margin-bottom:10px}
+  #freshness{margin-bottom:10px}
+  .settings select{font-size:.93rem}
+  .basis-controls label:has(#basis){flex-basis:100%}
+  #detailTabs .compareAction{margin-left:0}
+  .toolbar #sortBox{flex-grow:1.3}
+}

@@ -21,3 +21,16 @@ assert.equal(model.compare(member(9,111,[40,40]),111,groups,"season",-1).size,3)
 const duplicates=model.buildGroups([...pool,pool[0]],"Starter","season");
 assert.equal(duplicates.get(111).size,3);
 console.log("Passed weighted fit, missing weights, acquisition self-exclusion and deduplication checks");
+
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/scouting.js"),"utf8")+";this.scout=Scout",context);
+const scout=context.scout;
+assert.equal(scout.total({projection:{aav:3000000,years:3}}),9000000);
+assert.equal(scout.total({projection:{aav:3000000}}),null);
+assert(scout.order(null,-2,false)>0);
+assert(scout.order(0,null,true)<0);
+assert.deepEqual([...scout.metricWeights([{key:"bat",weight:3,count:2},{key:"power",weight:1,count:1}],{"bat:0":2})],[2,1,1]);
+const dates=scout.dates(["2026-09-27","2026-12-10","2026-12-11"],"2026-12-10");
+assert.equal(dates[0],"2026-09-27");
+assert.equal(dates.at(-1),"2026-12-10");
+assert.equal(new Set(dates).size,dates.length);
+console.log("Passed projection, sorting, metric weights and historical cutoff checks");

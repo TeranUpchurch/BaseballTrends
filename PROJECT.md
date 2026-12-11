@@ -2,11 +2,12 @@
 
 ## Product decisions
 
-Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The eight views answer different scouting questions.
+Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The nine views answer different scouting questions.
 
 | View | Question |
 | --- | --- |
 | Free agents | Which team matches each available player, or who fits a selected club? Filter by level or switch to the NPB/KBO market. |
+| Head-to-head | Which club fits both selected players, and how does each profile compare with it over time? |
 | Player fits | Where does a searched player fit? Choose a bar to see the player percentile, club mean, gap and contributors. |
 | Organization roster | Who is in a system on a saved date? Open a player to rank all eligible destinations. |
 | Compare systems | Which players from one club match a different club? Narrow by level, prospects or role. |
@@ -24,9 +25,15 @@ Shortlist keys pair player identity with role so two-way players can have separa
 1. Use the highest qualifying performance level for a role family. Season profiles require 100 PA or BF. A pitcher starting at least half of appearances is a starter. Two-way players can have two profiles. The current build uses 2026 performance with labeled 2025 fallback where needed.
 2. Convert each metric to a midpoint percentile among eligible peers by season, level or league, and role. A high percentile means a high observed value, even for strikeouts or chase. Preserve the reference population when display filters change.
 3. For every metric, average the percentiles of qualifying organization members in the same role. Whole-system comparisons use relative standing across levels. Same-level comparisons restrict contributors. The acquisitions option uses signings, trades, waiver claims and Rule 5 additions over the selected window and can include departed players. Exclude the evaluated player, deduplicate contributors and require at least three remaining players.
-4. For each metric take the absolute difference between the player's percentile and the organization mean. Fit equals `100 − sum(weight × gap) / sum(weight)`. A selected emphasis triples one metric's weight. A blend splits each group's weight among its metrics. Require every selected measurement and keep missing values missing. Rank highest score first.
+4. For each metric take the absolute difference between the player's percentile and the organization mean. Fit equals `100 − sum(weight × gap) / sum(weight)`. Group weights and within-group stat weights range from one to ten. Normalize the latter inside each group before applying the group weight. The default gives each group equal influence. Require every selected measurement and keep missing values missing. Rank highest score first.
 
 The season profile uses walk and strikeout rates plus hitter isolated power or pitcher home run rate. More advanced comparisons include plate approach, contact quality, pitch shape, extension, speed, single stats and combinations. Coverage varies by role and source. A small cohort, an average-looking profile or missing tracking can change the ranking substantially. Roster need, price, player preferences and league strength are outside the model.
+
+### Comparison and trends
+
+For a pair, compare each player using their own role and level rules, then sort clubs by the arithmetic mean of both unrounded scores. Mixed roles use season profiles. The chart shows up to 90 days ending at the chosen roster date. Saved membership snapshots take precedence. Weekly points between snapshots use the transaction baseline and movements through the end of the day. Acquisition comparisons roll the chosen window at each point. Missing scores break the line. The chart tracks changes in peers with current performance held fixed. It does not recreate a forecast made on that date.
+
+Market estimates come from unique normalized-name matches to unsigned FanGraphs tracker entries. Drop stale estimates on each refresh. A projected total is calculated from median years and annual value. Keep projected WAR separate from observed WAR and from the fit score.
 
 ## Code map
 
@@ -34,6 +41,7 @@ The season profile uses walk and strikeout rates plus hitter isolated power or p
 | --- | --- |
 | `preview/index.html`, `explorer.css`, `experience.js` | Accessible layout, appearance, navigation shortcuts, loading states and opt-out |
 | `preview/explorer.js` | View state, filters, presets, cached contributor groups, ranked bars and details |
+| `preview/compare.js`, `preview/scouting.js` | Pair search, historical fits, custom weights, projection displays and sorting |
 | `preview/model.js` | Shared self-excluding weighted comparison |
 | `preview/transactions.js` | Historical roster reconstruction, destination ranks and cutoff rules |
 | `research/fetch_current.py`, `build_current.py`, `extend_profiles.py`, `triple_a.py` | Season imports, tracking, extended metrics, snapshot and local database |

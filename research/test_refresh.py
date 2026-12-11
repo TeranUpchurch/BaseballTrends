@@ -1,6 +1,6 @@
 """Regression checks for affiliation and availability transitions."""
 import unittest
-from refresh_daily import reconcile
+from refresh_daily import reconcile, add_projections
 
 
 def event(number,kind,team,stamp="2026-12-01",source=None,person=7):
@@ -15,6 +15,21 @@ class TransactionsTest(unittest.TestCase):
 
     def run_events(self,events,roster=None):
         return reconcile(roster or {},events,self.parents,"2026-12-10",{695})
+
+    def test_market_projections(self):
+        p=dict(name="Test Player",id=1,free=True)
+        line=dict(playerName=p["name"],free_agent_status="IS_FA",med_years=3,med_aav=9000000,war_proj=0)
+        add_projections([p],[line],2027)
+        self.assertEqual(p["projection"],dict(year=2027,years=3,aav=9000000,war=0))
+        add_projections([p,dict(p,id=2)],[line],2027)
+        self.assertNotIn("projection",p)
+        add_projections([p],[dict(line,team_new="Example")],2027)
+        self.assertNotIn("projection",p)
+        add_projections([p],[dict(line,war_proj=-0.4,med_aav=None)],2027)
+        self.assertEqual(p["projection"],dict(year=2027,years=3,war=-0.4))
+        p["free"]=False
+        add_projections([p],[line],2027)
+        self.assertNotIn("projection",p)
 
     def test_release_overrides_stale_roster(self):
         members,status,evidence,_=self.run_events([event(1,"Released",541)],{7:158})
