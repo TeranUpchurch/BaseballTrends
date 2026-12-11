@@ -59,16 +59,11 @@ def activity_build(output, config):
     return files
 
 
-def main(enable_activity=False):
-    hosting=SITE/".openai/hosting.json"
-    config=json.loads(hosting.read_text(encoding="utf8")) if hosting.exists() else {}
-    activity=enable_activity or config.get("d1")=="DB"
-    if activity and not config.get("project_id"):
-        raise ValueError("Enable activity only in an existing Sites checkout")
-    snapshot=json.loads((SOURCE/"current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+def render(snapshot):
     validate_snapshot(snapshot)
-    assert not set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"},"Review new snapshot fields"
-    output={name:(SOURCE/name).read_bytes() for name in ASSETS}
+    if set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"}:
+        raise ValueError("Review new snapshot fields")
+    output={name:(SOURCE/name).read_bytes() for name in ASSETS if name!="refresh.json"}
     meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS}
     meta.update(players=[],internationalPlayers=[],transactions=[])
     chunks=["window.currentFit="+encoded(meta)+";\n"]
@@ -95,6 +90,34 @@ def main(enable_activity=False):
     output["404.html"]=b'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Baseball Trends</title><link rel="stylesheet" href="explorer.css"><main><h1>Back to the ballpark.</h1><p>This page is not available.</p><a href="/">Open Baseball Trends</a></main></html>'
     output["robots.txt"]=b"User-agent: *\nAllow: /\n"
     output["_headers"]=("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n  Content-Security-Policy: "+CSP+"; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com\n/index.html\n  Cache-Control: no-cache\n/refresh.json\n  Cache-Control: no-store\n/data-*\n  Cache-Control: public, max-age=31536000, immutable\n").encode()
+    return output
+
+
+def scan(output):
+    forbidden=re.compile(r"(?:[A-Za-z]:[\\/](?:Users|BaseballTrends|Moved Apps)|(?:127\.0\.0\.1|localhost):\d|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})|(?:api[_-]?key|access[_-]?token|password)\s*[:=]\s*['\"][^'\"]+)",re.I)
+    for name,raw in output.items():
+        if forbidden.search(raw.decode("utf8")): raise ValueError(f"Private-data scan failed: {name}")
+        if len(raw)>5_000_000: raise ValueError(f"Oversized public asset: {name}")
+
+
+def pages_export(snapshot):
+    output=render(snapshot)
+    output.pop("_headers")
+    output["refresh.json"]=encoded(snapshot["refresh"]).encode()
+    output["404.html"]=output["404.html"].replace(b'href="/"',b'href="/BaseballTrends/"')
+    scan(output)
+    return output
+
+
+def main(enable_activity=False):
+    hosting=SITE/".openai/hosting.json"
+    config=json.loads(hosting.read_text(encoding="utf8")) if hosting.exists() else {}
+    activity=enable_activity or config.get("d1")=="DB"
+    if activity and not config.get("project_id"):
+        raise ValueError("Enable activity only in an existing Sites checkout")
+    snapshot=json.loads((SOURCE/"current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+    output=render(snapshot)
+    output["refresh.json"]=(SOURCE/"refresh.json").read_bytes()
     if activity:
         output=activity_build(output,config)
         migration="0000_daily_activity.sql"
@@ -103,10 +126,7 @@ def main(enable_activity=False):
         sql=directory/migration
         if directory.is_symlink() or sql.is_symlink() or (sql.exists() and sql.read_bytes()!=schema):
             raise ValueError("Review existing migration before continuing")
-    forbidden=re.compile(r"(?:[A-Za-z]:[\\/](?:Users|BaseballTrends|Moved Apps)|(?:127\.0\.0\.1|localhost):\d|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})|(?:api[_-]?key|access[_-]?token|password)\s*[:=]\s*['\"][^'\"]+)",re.I)
-    for name,raw in output.items():
-        if forbidden.search(raw.decode("utf8")): raise ValueError(f"Private-data scan failed: {name}")
-        if len(raw)>5_000_000: raise ValueError(f"Oversized public asset: {name}")
+    scan(output)
     # Only a previously generated allowlist may be replaced. Never recurse into
     # the workspace or copy a directory tree to the public web root.
     manifest=SITE/"public-files.json"
