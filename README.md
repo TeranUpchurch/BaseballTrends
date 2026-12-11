@@ -21,14 +21,10 @@ Keep the daily publishing checkout on `main`. Develop in a separate checkout of 
 The application uses plain JavaScript and Python's standard library. Use Python 3.13 and Node 24 or newer for the checks. From the repository root, run these before pushing.
 
 ```powershell
-python -B -m unittest discover -s research -p 'test_*.py'
-node research/test_model.cjs
-node research/test_transactions.cjs
-node research/test_activity.cjs
-git diff --check
+python -B research/check.py
 ```
 
-The small GitHub Actions job runs on pushes to `dev` and PRs to either branch. Browser tests and source downloads stay local. Tests requiring a snapshot or cached league pages skip when the files are absent.
+The command checks whitespace, JavaScript and Python syntax, and runs the unit tests. GitHub Actions runs it on pushes to `dev` and PRs to either branch, and cancels older runs for the same branch or PR. Browser tests and source downloads stay local. Tests requiring a snapshot or cached league pages skip when the files are absent.
 
 ## Preview with existing data
 
