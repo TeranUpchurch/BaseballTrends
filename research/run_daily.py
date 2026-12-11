@@ -1,0 +1,31 @@
+"""One-command data refresh, validation and privacy-reviewed public export."""
+import argparse
+import json
+import sqlite3
+from pathlib import Path
+from refresh_daily import main as refresh, pacific_today
+from build_public import main as export, validate_snapshot
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reuse-current",action="store_true",help="Validate/export today's existing snapshot without fetching sources")
+    args=parser.parse_args()
+    if not args.reuse_current:
+        import sys
+        sys.argv=[sys.argv[0]]
+        refresh()
+    snapshot=json.loads((ROOT/"preview/current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+    assert snapshot["refresh"]["asOf"]==pacific_today().isoformat(),"Snapshot is not today's Pacific date"
+    validate_snapshot(snapshot)
+    with sqlite3.connect(ROOT/"data/fit.sqlite3") as db:
+        assert db.execute("pragma integrity_check").fetchone()[0]=="ok","Database integrity failure"
+        stored=json.loads(db.execute("select value from refresh_meta where key='refresh'").fetchone()[0])
+        assert stored["completedAt"]==snapshot["refresh"]["completedAt"],"Database and published snapshot disagree"
+        for table,key in (("profiles","players"),("international_profiles","internationalPlayers"),("transactions","transactions")):
+            assert db.execute("select count(*) from "+table).fetchone()[0]==len(snapshot[key]),"Database row count mismatch"
+    export()
+    print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
+
+if __name__=="__main__":main()

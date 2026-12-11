@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baseball Trends | Organization fit</title><link rel="stylesheet" href="fit.css"></head>
+<body><header><b>Baseball Trends</b><span>2025 regular season</span></header>
+<main><h1>Organization fit</h1>
+<p class="intro">Compare a player’s percentiles with the average profile of an MLB organization.</p>
+<nav aria-label="Comparison view"><button data-view="player" aria-pressed="true">Player finder</button><button data-view="system" aria-pressed="false">System comparison</button><button data-view="market" aria-pressed="false">Free agents</button></nav>
+<section class="controls" aria-label="Comparison settings">
+<label>Role<select id="role"><option>Hitter</option><option>Starter</option><option>Reliever</option></select></label>
+<label>Profile<select id="preset"></select></label>
+<label id="searchLabel">Find a player<input type="search" id="search" placeholder="Search by name"></label>
+<label id="playerLabel">Player<select id="player"></select></label>
+<label id="sourceLabel" hidden>Source system<select id="source"></select></label>
+<label id="targetLabel" hidden>Target organization<select id="target"></select></label>
+<label>Emphasis<select id="weight"></select></label>
+<label>Show<select id="limit"><option value="10">Top 10</option><option value="5">Top 5</option><option value="30">Top 30</option><option value="99999">All eligible</option></select></label>
+</section>
+<div class="columns"><section><h2 id="heading">Organization ranking</h2><p class="sub" id="meta"></p><div id="bars"></div></section>
+<section class="detail" aria-label="Match details"><h2>Inside the match</h2><div id="detail" aria-live="polite"></div></section></div>
+<details><summary>Method and coverage</summary><p>Each player contributes once per role family at their highest level with 100 plate appearances or batters faced. Ranks use peers at the same level and role. The system average gives each eligible player equal weight. A player is excluded from their own comparison target. Clubs need at least three contributors for a score. The source-system filter uses unambiguous 2025 season affiliations. A profile with multiple teams or conflicting affiliations can still be found by player name.</p>
+<p>Season stats cover affiliated Rookie ball, Single-A, High-A, Double-A, Triple-A and MLB. MLB tracking profiles use only players with the selected measurements. Missing measurements stay unavailable. Free agents shown here are players who elected free agency on November 4, 2025 and have an eligible profile. Percentiles increase with the measured value. A higher chase percentile means the hitter chases more often. The fit score is 100 minus the weighted mean absolute percentile gap.</p></details>
+<footer>Research preview · 2025 snapshot · <a href="https://statsapi.mlb.com/api/v1/teams?sportId=11&amp;season=2025">MLB</a> · <a href="https://baseballsavant.mlb.com/">Baseball Savant</a> · <a href="https://www.mlb.com/transactions/2025/11/04">Free-agent elections</a></footer>
+</main><script src="snapshot.js"></script><script src="model.js"></script><script src="app.js"></script></body></html>

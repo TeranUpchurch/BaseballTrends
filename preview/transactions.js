@@ -1,0 +1,70 @@
+"use strict";
+
+const TransactionModel = (() => {
+  function create(snapshot) {
+    const players = snapshot.players;
+    const cache = new Map();
+    const memberships = new Map();
+    const coverage = snapshot.transactionCoverage || {};
+
+    function rosterBefore(date) {
+      if (!memberships.has(date)) {
+        const roster = snapshot.transactionBaseline
+          ? new Map(Object.entries(snapshot.transactionBaseline).map(([id,org])=>[Number(id),org]))
+          : new Map(players.filter(p => p.members[0]).map(p => [p.id,p.members[0]]));
+        for (const [when,,pid,org] of snapshot.membershipEvents || []) {
+          if (when >= date) break;
+          if (org) roster.set(pid,org);
+          else roster.delete(pid);
+        }
+        memberships.set(date,roster);
+      }
+      return memberships.get(date);
+    }
+
+    function groups(player,date,preset,basis,days,scope) {
+      if (date <= coverage.baselineDate || date <= coverage.performanceThrough) return new Map();
+      const level = scope === "level" && !["NPB","KBO"].includes(player.level) ? player.level : "*";
+      const key = [date,preset,player.role,level,basis,days].join("/");
+      if (cache.has(key)) return cache.get(key);
+      let contributors = players.filter(p => p.role === player.role && (level === "*" || p.level === level));
+      if (basis === "acquisitions") {
+        const start = new Date(date+"T00:00:00Z");
+        start.setUTCDate(start.getUTCDate()-Number(days));
+        const since = start.toISOString().slice(0,10);
+        contributors = contributors.flatMap(p => {
+          const orgs = new Set((p.acquisitions || []).filter(a => a.date < date && a.date >= since).map(a => a.org));
+          return [...orgs].map(org => ({...p,org}));
+        });
+      } else {
+        const roster = rosterBefore(date);
+        contributors = contributors.map(p => ({...p,org:roster.get(p.id)}));
+      }
+      const result = FitModel.buildGroups(contributors,player.role,preset);
+      cache.set(key,result);
+      return result;
+    }
+
+    function assess(player,event,preset,weights,days,scope) {
+      if (!event.arrival || !event.toOrg) return {reason:"This transaction does not add a player to a new organization."};
+      if (event.date <= coverage.performanceThrough || event.date <= coverage.baselineDate) {
+        return {reason:"Pre-move scoring begins after the 2026 regular season and the first saved roster."};
+      }
+      const result = {};
+      for (const basis of ["system","acquisitions"]) {
+        const pool = groups(player,event.date,preset,basis,days,scope);
+        const rankings = Object.keys(snapshot.orgs).map(id => FitModel.compare(player,Number(id),pool,preset,weights))
+          .filter(Boolean).sort((a,b) => b.score-a.score || a.org-b.org);
+        const match = rankings.find(row => row.org === event.toOrg);
+        if (match) {
+          // Equal scores share the best occupied rank.
+          result[basis] = {...match,rank:1+rankings.filter(row => row.score > match.score+1e-8).length,total:rankings.length};
+        }
+      }
+      return result;
+    }
+
+    return {groups,assess,clear:() => cache.clear()};
+  }
+  return {create};
+})();

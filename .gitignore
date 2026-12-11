@@ -1,0 +1,17 @@
+/data/
+/sites/
+/preview/current.js
+/preview/snapshot.js
+/preview/refresh.json
+/research/MAINTENANCE.md
+
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*
+*.pem
+*.key
+*.sqlite*
+*.db
