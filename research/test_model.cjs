@@ -34,3 +34,11 @@ assert.equal(dates[0],"2026-09-27");
 assert.equal(dates.at(-1),"2026-12-10");
 assert.equal(new Set(dates).size,dates.length);
 console.log("Passed projection, sorting, metric weights and historical cutoff checks");
+
+const nearest=model.buildGroups([...pool,member(4,111,[100,100]),outsider], "Starter","season",true);
+const match=model.compare(outsider,111,nearest,"season",-1);
+assert.deepEqual(Array.from(match.neighbors,q=>q.id),[1,2,3]);
+assert.equal(match.score,100-100/6);
+assert.equal(match.gaps[0],40/3);
+assert.equal(model.compare(pool[0],111,nearest,"season",-1).neighbors.some(q=>q.id===1),false);
+assert.equal(model.compare(outsider,111,nearest,"season",[1,0]).neighbors[0].id,2);

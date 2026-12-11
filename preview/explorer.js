@@ -19,7 +19,7 @@ const labels = {
  shortlist:["My shortlist","Save players from any profile. Compare their best fits or rank everyone against one club using the latest roster."],
  market:["Free agent market","Find the best club for each player or rank the market for one team."],
 
- player:["Player fits","Search for a player above to see how their profile compares with all 30 organizations."],
+ player:["Player fits","Explore team fits, similar players and season stats."],
 
  roster:["Organization roster","Browse a dated roster and select a player to explore their best fits."],
 
@@ -107,7 +107,7 @@ function metadata(p) {
 
   const membership=p.international?(p.free?"International free agent":p.internationalTeam):p.org?orgs[p.org]:(p.free && dateIndex===latestDate?"Free agent":"Historical record");
 
-  return [p.bio.position||p.role,p.level,p.performanceYear||snapshot.season,membership].join(" · ");
+  return [membership,p.bio.position||p.role,p.level,(p.performanceYear||snapshot.season)+" stats"].join(" · ");
 
 }
 
@@ -208,7 +208,7 @@ const groupsCache=new Map();
 
 const latestDate=snapshot.dates.length-1;
 let selectedGroups=[];
-let tradesOnly=false;
+let tradesOnly=false, signingsOnly=false;
 function signing(p){
   return p.activeRoster&&p.acquisitions?.findLast(a=>a.type==="Signed as Free Agent"&&a.date>snapshot.dates[0]&&a.org===p.org);
 }
@@ -219,7 +219,7 @@ let view="market",role="All roles",preset="season",custom="bio:birth",dateIndex=
 
 let active=null;
 
-let lastRows=[],searchResults=[];
+let lastRows=[];
 
 // Keep only stable profile keys on this device. Never persist availability or scores.
 const savedKey="bt.shortlist.v1";
@@ -274,9 +274,10 @@ window.addEventListener("storage",event=>{
 
 function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
   const same=$("scope").value==="level" && !["NPB","KBO"].includes(p.level);
-  const key=[p.role,profile,same?p.level:"*",basis,$("window").value,at].join("/");
+  const scope=same?p.level:$("scope").value==="level"?"*":$("scope").value;
+  const key=[p.role,profile,scope,basis,$("window").value,at].join("/");
   if(!groupsCache.has(key)) {
-    let contributors=snapshot.players.filter(x=>x.role===p.role && (!same||x.level===p.level));
+    let contributors=snapshot.players.filter(x=>x.role===p.role && FitModel.inLevel(x,scope));
     if(basis==="acquisitions") {
       const end=new Date(snapshot.dates[at]+"T23:59:59Z");
       const start=new Date(end);start.setUTCDate(start.getUTCDate()-Number($("window").value));
@@ -285,8 +286,8 @@ function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
         return [...orgs].map(org=>({...x,org}));
       });
     }
-    if(basis==="system"&&at!==dateIndex)contributors=contributors.map(x=>({...x,org:x.members[at]}));
-    groupsCache.set(key,FitModel.buildGroups(contributors,p.role,profile));
+    if(basis!=="acquisitions"&&at!==dateIndex)contributors=contributors.map(x=>({...x,org:x.members[at]}));
+    groupsCache.set(key,FitModel.buildGroups(contributors,p.role,profile,basis==="neighbors"));
   }
   return groupsCache.get(key);
 }
@@ -321,13 +322,14 @@ function pickPlayer(p) {
 
   if(preset!=="season" && !FitModel.profile(p,preset) && preset!=="blend") preset="season";
 
-  $("search").value=""; hideSearch(); navigate("player",true);
+  $("search").value=$("playerQuery").value=""; hideSearch(); navigate("player",true);
 
 }
 
 function navigate(next,keep=false){
 
   if(!Object.hasOwn(labels,next)) next="market";
+  if(!keep&&next!==view)setDate(latestDate);
 
   if(next!==view){
     $("rankOptions").setAttribute("aria-expanded","false");
@@ -337,8 +339,8 @@ function navigate(next,keep=false){
     document.querySelector(".filters").open=false;
   }
   $("mobileView").value=next;
-  $("target").options[0].textContent=next==="market"?"Each player’s best club":["international","shortlist"].includes(next)?"Best organization":"Choose organization";
-  $("targetLabel").textContent=next==="market"?"Free agents for":"Target organization";
+  $("target").options[0].textContent=next==="market"?"All teams · best fit":["international","shortlist"].includes(next)?"Best organization":"Choose organization";
+  $("targetLabel").textContent=next==="market"?"Rank free agents for":"Target organization";
   hideSearch();
   view=next; page=0; chosen=null; $("filter").value="";
 
@@ -347,7 +349,9 @@ function navigate(next,keep=false){
   if(!keep){$("level").value="";$("prospects").value="";role=next==="player"?(active?.role||"All roles"):"All roles";preset="season";clearFilters(false);}
 
   if(next==="compare")role=pairRole();
-  if(location.hash!=="#"+next) history.pushState(null,"","#"+next);
+  const route=next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
+    next==="roster"&&$("source").value?"roster/"+$("source").value:next;
+  if(location.hash!=="#"+route)history.pushState(null,"","#"+route);
 
   controls(); render();
   window.scrollTo({top:0,behavior:"instant"});
@@ -496,6 +500,7 @@ function controls(){
   toolbar(view==="roster"||view==="system"||(view==="target"&&$("pool").value==="external"),"prospectBox");toolbar(!playerView&&!moves&&!international,"levelBox");toolbar(!playerView,"findBox");$("settings").hidden=false;
   toolbar(market||(view==="target"&&$("pool").value==="free"),"marketRegionBox");
   toolbar(international,"internationalLeagueBox");toolbar(international,"internationalClubBox");
+  $("localLookup").hidden=!playerView;
   const primary=document.querySelector(".toolbar");
   (moves?$("transactionFilters"):primary).append($("findBox"));
   primary.hidden=duel||moves;
@@ -505,11 +510,12 @@ function controls(){
   $("roleBox").hidden=duel||playerView;
   $("signedBox").hidden=!market||$("marketRegion").value==="international";
   $("transactionFilters").hidden=!moves;
-  $("transactionAudit").hidden=!moves||tradesOnly;
-  $("moveType").parentElement.hidden=tradesOnly;
+  $("transactionAudit").hidden=!moves||tradesOnly||signingsOnly;
+  $("moveType").parentElement.hidden=tradesOnly||signingsOnly;
+  $("signings").setAttribute("aria-pressed",String(signingsOnly));
   $("trades").setAttribute("aria-pressed",String(tradesOnly));
-  $("allMoves").setAttribute("aria-pressed",String(!tradesOnly));
-  if(moves)$("subtitle").textContent=tradesOnly?"Compare each destination with the best fits before the trade.":"See how each acquisition matched its new club.";
+  $("allMoves").setAttribute("aria-pressed",String(!tradesOnly&&!signingsOnly));
+  if(moves)$("subtitle").textContent=signingsOnly?"See where each signing club ranked before the deal.":tradesOnly?"Compare each destination with the best fits before the trade.":"See how each acquisition matched its new club.";
   $("internationalNote").hidden=!(international||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international")||(playerView&&(active?.international||active?.sourceLeague)));
   $("internationalNote").textContent="Percentiles use qualifying players in the same league, season and role. Cross-league fit compares statistical tendencies. League strength, park factors and MLB performance translation are not modeled. Roster and overseas free-agency sources are linked on each profile.";
 
@@ -581,8 +587,9 @@ function renderLevelTabs() {
   box.hidden=["player","international","transactions"].includes(view);
   if(box.hidden)return;
   const marketRegion=view==="shortlist"?"all":$("marketRegionBox").hidden?"domestic":$("marketRegion").value;
-  const domestic=["MLB","AAA","AA","High-A","Single-A","Rookie","Unrated"];
-  const levels=marketRegion==="international"?["NPB","KBO"]:marketRegion==="all"?[...domestic,"NPB","KBO"]:domestic;
+  const domestic=["MLB","MiLB","AAA","AA","High-A","Single-A","Rookie","Unrated"];
+  const levels=marketRegion==="mlb"?[]:marketRegion==="milb"?domestic.slice(2,-1):marketRegion==="international"?["NPB","KBO"]:marketRegion==="all"?[...domestic,"NPB","KBO"]:domestic;
+  box.hidden=!levels.length;
   for(const option of $("level").options)option.hidden=!!option.value&&!levels.includes(option.value);
   for(const level of ["",...levels]){
     const b=button(level||"All levels",()=>{$("level").value=level;page=0;chosen=null;render();});
@@ -634,10 +641,10 @@ for(const player of snapshot.players){
 function buildTransactionRows(){
   const until=snapshot.transactionCoverage.asOf;
   const from=new Date(until+"T00:00:00Z");from.setUTCDate(from.getUTCDate()-Number($("moveDays").value)+1);
-  const since=from.toISOString().slice(0,10), org=Number($("moveOrg").value), type=tradesOnly?"Trade":$("moveType").value;
-  const query=clean($("filter").value.trim());
+  const since=from.toISOString().slice(0,10), org=Number($("moveOrg").value), type=signingsOnly?"Signed as Free Agent":tradesOnly?"Trade":$("moveType").value;
+  const query=playerQueryText($("filter").value);
   return (snapshot.transactions||[]).filter(e=>e.date>=since&&e.date<=until
-    &&($("moveScope").value==="all"||e.majorLeague)
+    &&($("moveScope").value==="all"||Boolean(e.majorLeague)===($("moveScope").value==="mlb"))
     &&(!org||e.toOrg===org||e.fromOrg===org)
     &&(!type||(type==="arrivals"?e.arrival:e.type===type))
     &&(!query||clean(e.name+" "+e.description).includes(query)))
@@ -648,7 +655,7 @@ function buildTransactionRows(){
       const player=candidates.find(p=>FitModel.profile(p,preset))||candidates[0]||{
         id:event.playerId,name:event.name,role:"Unknown",level:"Unrated",sample:0,bio:{},members:[],discoverable:false
       };
-      const audit=transactionModel.assess(player,event,preset,profileWeights(player),$("window").value,$("scope").value);
+      const audit=transactionModel.assess(player,event,preset,profileWeights(player),$("window").value,$("scope").value,$("basis").value);
       const match=tradesOnly?audit[$("basis").value+"Best"]?.[0]:audit[$("basis").value];
       return [{...match,player,org:tradesOnly?match?.org:event.toOrg||event.fromOrg,transaction:event,audit}];
     }).sort((a,b)=>b.transaction.date.localeCompare(a.transaction.date)||b.transaction.id-a.transaction.id);
@@ -678,15 +685,15 @@ function renderTransactionDetail(row,box){
   const source=element("a","MLB transaction record");source.href=event.source;section.append(source);
   if(event.arrival){
     section.append(element("p","Destination · "+orgs[event.toOrg]));
-    for(const [basis,label] of [["system","Overall system"],["acquisitions","Prior "+$("window").value+" days of acquisitions"]]){
+    for(const [basis,label] of [...(row.audit.neighbors?[["neighbors","Nearest players"]]:[]),["system","Overall system"],["acquisitions","Prior "+$("window").value+" days of acquisitions"]]){
       const match=row.audit[basis];
       section.append(element("p",label+" · "+(match?match.score.toFixed(1)+" fit · #"+match.rank+" of "+match.total+" eligible organizations · "+match.size+" contributors":"Insufficient comparable data")));
     }
   }
-  if(tradesOnly){
+  if(tradesOnly||event.type==="Signed as Free Agent"){
     const best=row.audit[$("basis").value+"Best"]||[];
     if(best.length){
-      section.append(element("h3","Best fits before the trade"));
+      section.append(element("h3",event.type==="Trade"?"Best fits before the trade":"Best fits before signing"));
       const ranking=element("ol",null,"tradeRanking");
       for(const match of best){
         const li=element("li",orgs[match.org]);
@@ -709,7 +716,7 @@ function bestPerPlayer(){
 function selectionPrompt(){
   const source=$("source").value, target=$("target").value;
   if(view==="shortlist"&&!saved.size)return "Your shortlist is empty. Open a player profile and choose + Shortlist.";
-  if(view==="player"&&!active)return "Choose a player to see their closest organizations.";
+  if(view==="player"&&!active)return "Search by name to start.";
   if(view==="system"&&source&&source===target)return "Choose two different organizations to compare systems.";
   if(view==="system"&&!source&&!target)return "Select a source and a target organization to compare systems.";
   if(!$("sourceBox").hidden&&!source)return "Choose a source organization to browse players.";
@@ -726,7 +733,7 @@ function buildRows(){
 
   const market=view==="market"||(view==="target"&&$("pool").value==="free");
 
-  const query=clean($("filter").value.trim());
+  const query=playerQueryText($("filter").value);
 
   const pool=players.filter(p=>p.discoverable!==false && (view!=="shortlist"||saved.has(profileKey(p))) && (role==="All roles"||role===p.role)&&($("levelBox").hidden||!$("level").value||$("level").value===p.level)
 
@@ -737,6 +744,7 @@ function buildRows(){
       &&(view!=="international"||!$("internationalLeague").value||p.level===$("internationalLeague").value)
       &&(view!=="international"||!$("internationalClub").value||p.internationalTeam===$("internationalClub").value)
       &&(!market||$("marketRegion").value==="all"||Boolean(p.international)===($("marketRegion").value==="international"))
+      &&(!market||!["mlb","milb"].includes($("marketRegion").value)||FitModel.inLevel(p,$("marketRegion").value))
       &&passesFilters(p)&&(!market||p.free||(signedMarket()&&signing(p)))&&(!["system","roster"].includes(view)||p.org===source)
 
       &&(view!=="target"||p.org!==target)&&(!query||clean(p.name+" "+(p.nativeName||"")+" "+p.bio.position+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
@@ -768,6 +776,15 @@ function render(){
 
   if(!Object.hasOwn(labels,view))return;
 
+  clubOverview();
+  if(view==="roster")history.replaceState(null,"","#roster"+($("source").value?"/"+$("source").value:""));
+  if(view==="roster"&&!$("source").value){
+    $("title").textContent=labels.roster[0];$("subtitle").textContent=labels.roster[1];
+  }
+  if(view==="player"&&active){
+    $("title").textContent=active.name;
+    $("subtitle").textContent=metadata(active);
+  }
   if(view==="compare"){
     $("selection").hidden=$("levelTabs").hidden=$("download").hidden=true;
     document.querySelector(".work").hidden=document.querySelector(".filters").hidden=true;
@@ -778,7 +795,8 @@ function render(){
   $("selection").hidden=!prompt;
   $("quickResults").hidden=!!prompt;
   $("prompt").textContent=prompt;
-  $("findPlayer").hidden=!["player","shortlist"].includes(view);
+  $("findPlayer").hidden=view!=="shortlist";
+  $("selection").hidden=!prompt||(view==="player"&&!active);
   $("settings").hidden=!!prompt;
   $("swapClubs").hidden=view!=="system"||!!prompt;
   document.querySelector(".work").hidden=!!prompt;
@@ -799,7 +817,7 @@ function render(){
   const source=orgs[$("source").value],target=orgs[$("target").value];
   const titles={
     shortlist:bestPerPlayer()?"Saved players":"Shortlist for "+target,
-    transactions:tradesOnly?"Traded players":"Latest moves",
+    transactions:signingsOnly?"Free-agent signings":tradesOnly?"Traded players":"Latest moves",
     international:bestPerPlayer()?"Best international fits":"International fits for "+target,
     player:active?.name,
     roster:source,
@@ -828,7 +846,8 @@ function render(){
   }
   if(view==="transactions")$("boardInfo").textContent=lastRows.length+(tradesOnly?" moves · bars show best pre-trade fit":" transactions · bars show destination fit");
 
-  if(view==="transactions"&&!tradesOnly)renderTransactionAudit(lastRows);
+  if(view==="transactions"&&signingsOnly)$("boardInfo").textContent=scored+" of "+lastRows.length+" ranked · signing club fit before the deal";
+  if(view==="transactions"&&!tradesOnly&&!signingsOnly)renderTransactionAudit(lastRows);
   const list=$("list");list.replaceChildren();list.scrollTop=0;
   const legend=document.querySelector(".chartlegend");
   legend.firstElementChild.textContent=view==="player"?"Organization":bestPerPlayer()?"Player / best fit":view==="transactions"?"Player / move":"Player / position";
@@ -857,6 +876,10 @@ function render(){
 
     title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
 
+    if(row.transaction?.type==="Signed as Free Agent"){
+      const actual=row.audit[$("basis").value];
+      title.append(element("span",actual?"Signing club · #"+actual.rank+" of "+actual.total:row.audit.reason?"Before coverage":"Insufficient data","sortValue"));
+    }
     if(row.transaction&&tradesOnly)title.append(element("span",row.org?"Best · "+orgs[row.org]:"No pre-trade score","sortValue"));
     if(signedMarket()&&!p.free)title.append(element("span","Signed · "+orgs[p.org],"sortValue"));
     if(p.provisional&&view!=="player")title.append(element("small","2025 · Small sample"));
@@ -955,18 +978,19 @@ function comparisonHeader(row){
   const box=element("section",null,"fitOverview");
   box.append(element("h3",orgs[row.org]));
   const grid=element("div",null,"basisScores");
-  for(const basis of ["system","acquisitions"]){
+  for(const basis of [selected==="neighbors"?"neighbors":"system","acquisitions"]){
     const other=basis===selected?row:row.transaction?FitModel.compare(p,row.org,
       transactionModel.groups(p,row.transaction.date,preset,basis,$("window").value,$("scope").value),preset,profileWeights(p)):
       FitModel.compare(p,row.org,getGroups(p,basis),preset,profileWeights(p));
     const tile=element("div",null,basis===selected?"inUse":"");
-    const label=basis==="system"?($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?"Same level":"Overall system"):"Acquisitions · "+$("window").value+" days";
+    const label=basis==="neighbors"?"Nearest players":basis==="system"?($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?"Same level":$("scope").value==="mlb"?"MLB only":$("scope").value==="milb"?"MiLB only":"Overall system"):"Acquisitions · "+$("window").value+" days";
     if(basis===selected)tile.setAttribute("aria-current","true");
     tile.append(element("span",label),element("strong",other?other.score.toFixed(1):"—"),
       element("small",other?other.size+" "+p.role.toLowerCase()+"s":"Limited data"));
     grid.append(tile);
   }
   box.append(grid);
+  if(row.neighbors)box.append(element("p","Average similarity to the three closest players. Gaps are individual distances averaged."));
   if(row.transaction)box.append(element("p","Compared before "+row.transaction.date));
   return box;
 }
@@ -1076,14 +1100,16 @@ function showDetail(){
     box.prepend(header,table);
     const expl=explanations[preset]||(pitches[preset]?explanations.pitch:preset.startsWith("release_")?explanations.release:null);
     if(expl) box.append(expandable("What these stats mean",element("p",expl)));
-    const contributorIds=(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
+    const contributorIds=row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
     const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
+    if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
     const contributorBox=element("div",null,"contributors");
     const renderContributors=limit=>{
       contributorBox.replaceChildren();
       for(const contributor of contributors.slice(0,limit)){
         const link=button(contributor.name,()=>pickPlayer(contributor));
         let caption=contributor.level;
+        if(row.neighbors)caption+=" · "+row.neighbors.find(q=>q.id===contributor.id).score.toFixed(1)+" similarity";
         if($("basis").value==="acquisitions"){
           const events=(contributor.acquisitions||[]).filter(a=>a.org===row.org && (row.transaction?a.date<row.transaction.date:a.date<=snapshot.dates[dateIndex])).sort((a,b)=>b.date.localeCompare(a.date));
           if(events[0])caption+=" · "+events[0].type+" · "+events[0].date;
@@ -1140,6 +1166,13 @@ function showDetail(){
     statistics.prepend(label,element("p","Measured value and percentile among peers. Higher means more of the stat."),metrics);
   }
   if(!statistics.childElementCount)statistics.append(element("p","No season statistics available for this profile."));
+  if(p.priorLine){
+    const prior=p.priorLine;
+    const caption=prior.year+" · "+(orgs[prior.org]||"Multiple or unknown clubs")+" · "+prior.level;
+    const line=facts(Object.entries(prior.stats).map(([k,v])=>[pretty(k),v]));
+    if(p.performanceYear===prior.year)statistics.prepend(element("h3",caption));
+    else statistics.prepend(expandable(caption,line));
+  }
   const fit=element("div");
   fit.append(...box.childNodes);
   const tabs=$("detailTabs");
@@ -1147,10 +1180,15 @@ function showDetail(){
   const seeAll=button("Compare all metrics →",()=>{choose(2);$("inspect").scrollTop=0;tabs.scrollIntoView({block:"nearest"});},"seeMetrics");
   const summary=fit.querySelector(".fitOverview");
   if(summary)summary.append(seeAll);else fit.prepend(seeAll);
+  if(!row?.transaction&&dateIndex===latestDate&&signing(p))fit.prepend(signingRecap(p));
+  if(view==="player"){
+    panes.push(["Similar",null]);
+    if(p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster");},"jump"));
+  }
   if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",null]);
   panes.push(["Bio & pay",bio]);
   const choose=(index)=>{
-    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):historyPanel([p],row.org);
+    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
     content.replaceChildren(panes[index][1]);
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
@@ -1165,31 +1203,7 @@ function showDetail(){
 
 }
 
-function hideSearch(){$("suggest").hidden=true;}
-
-function suggestions(){
-
-  const q=clean($("search").value.trim());const panel=$("suggest");panel.replaceChildren();
-
-  if(!q){hideSearch();return;}
-
-  searchResults=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q)).sort((a,b)=>Number(!clean(a.name).startsWith(q))-Number(!clean(b.name).startsWith(q))||Number(!a.ranks)-Number(!b.ranks)||a.name.localeCompare(b.name)).slice(0,8);
-
-  for(const p of searchResults){const item=button(p.name,()=>pickPlayer(p));item.append(element("small"," · "+metadata(p)+" · "+p.role));panel.append(item);}
-
-  if(!searchResults.length)panel.append(element("p","No player found."));panel.hidden=false;
-
-}
-
-$("search").addEventListener("input",suggestions);
-
-$("search").addEventListener("keydown",e=>{if(e.key==="Escape")hideSearch();if(e.key==="Enter"&&!$("suggest").hidden&&searchResults.length){pickPlayer(searchResults[0]);}if(e.key==="ArrowDown"&&!$("suggest").hidden){e.preventDefault();$("suggest").querySelector("button")?.focus();}});
-
-$("suggest").addEventListener("keydown",e=>{const current=document.activeElement;if(e.key==="Escape"){$("search").focus();hideSearch();}else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();(e.key==="ArrowDown"?current.nextElementSibling:current.previousElementSibling||$("search"))?.focus();}});
-
-document.addEventListener("click",e=>{if(!e.target.closest(".global"))hideSearch();});
-document.addEventListener("focusin",e=>{if(!e.target.closest(".global"))hideSearch();});
-$("search").addEventListener("focus",suggestions);
+setupDirectory();
 
 document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEventListener("click",e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
@@ -1197,7 +1211,16 @@ document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEve
   navigate(a.dataset.view||"market");
 }));
 
-window.addEventListener("popstate",()=>navigate(location.hash.slice(1)));
+function routeFromHash(){
+  const [section,key]=location.hash.slice(1).split("/");
+  if(section==="player"&&key){
+    active=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);
+    setDate(latestDate);
+  }
+  if(section==="roster"){$("source").value=orgs[key]?key:"";setDate(latestDate);}
+  navigate(section||"market");
+}
+window.addEventListener("popstate",routeFromHash);
 
 const sections=[...document.querySelectorAll("[data-view]")];
 options($("mobileView"),sections.map(a=>[a.dataset.view,a.textContent]),"market");
@@ -1218,9 +1241,10 @@ $("rankOptions").onclick=()=>{
   const toggle=$("rankOptions");
   toggle.setAttribute("aria-expanded",String(toggle.getAttribute("aria-expanded")!=="true"));
 };
-for(const id of ["trades","allMoves"])$(id).onclick=()=>{
+for(const id of ["trades","allMoves","signings"])$(id).onclick=()=>{
   tradesOnly=id==="trades";
-  if(tradesOnly){$("moveDays").value="90";$("moveScope").value="all";}
+  signingsOnly=id==="signings";
+  if(tradesOnly||signingsOnly){$("moveDays").value="90";$("moveScope").value="all";}
   else $("moveType").value="";
   page=0;chosen=null;controls();render();
 };
@@ -1254,7 +1278,7 @@ $("marketCoverage").textContent=(snapshot.marketCoverage||"Dated market snapshot
 const pitchCoverage=snapshot.coverage.statcast;
 $("coverage").textContent=(pitchCoverage?Object.entries(pitchCoverage).map(([level,d])=>level+" · "+d.pitches.toLocaleString()+" pitch records in "+d.games.toLocaleString()+" games").join(" / "):"Triple-A · "+snapshot.coverage.pitches.toLocaleString()+" pitch records")+". Season profiles require 100 PA or BF." ;
 
-navigate(location.hash.slice(1)||"market");
+routeFromHash();
 
 
 async function checkForRefresh() {
