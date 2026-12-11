@@ -70,9 +70,18 @@ def reconcile(rosters, events, parents, as_of, winter_teams=()):
         destination = parents.get(event.get("toTeam",{}).get("id"))
         source = parents.get(event.get("fromTeam",{}).get("id"))
         affiliated = source or destination
+        description=event.get("description","").lower()
+        if kind=="Retired" or ("placed" in description and "retired list" in description):
+            status[pid]="retired"
+            memberships.pop(pid,None)
+            evidence[pid]=[stamp,"Retired"]
+            continue
+        if status.get(pid)=="retired" and not (kind=="Signed as Free Agent" or
+                (kind=="Status Change" and "activated" in description and destination)):
+            continue
         if kind in EXITS and affiliated:
             memberships.pop(pid, None)
-            status[pid] = "retired" if kind == "Retired" else "free"
+            status[pid] = "free"
             evidence[pid] = [stamp, kind]
         elif kind in DOMESTIC_MOVES and destination:
             memberships[pid] = destination
@@ -267,9 +276,10 @@ def refresh(stage, as_of):
             born=date.fromisoformat(birthday)
             p["bio"]["birthDate"]=birthday
             p["bio"]["age"]=as_of.year-born.year-((as_of.month,as_of.day)<(born.month,born.day))
-    from explorer_data import enrich_domestic, transaction_history
+    from explorer_data import enrich_domestic, transaction_history, mark_absences
     from international import enrich_international
     enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,download_all)
+    mark_absences(snapshot,events.values())
     transaction_history(snapshot,events.values(),parents,winter_teams)
     enrich_international(snapshot,stage,download_all)
     add_projections(players,tracker,market_year)

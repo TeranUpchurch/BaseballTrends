@@ -55,6 +55,7 @@ const TransactionModel = (() => {
         const pool = groups(player,event.date,preset,basis,days,scope);
         const rankings = Object.keys(snapshot.orgs).map(id => FitModel.compare(player,Number(id),pool,preset,weights))
           .filter(Boolean).sort((a,b) => b.score-a.score || a.org-b.org);
+        if(event.type==="Trade")result[basis+"Best"]=rankings.slice(0,10);
         const match = rankings.find(row => row.org === event.toOrg);
         if (match) {
           // Equal scores share the best occupied rank.

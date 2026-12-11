@@ -30,6 +30,22 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     assert.equal(await page.locator(".percentileRail").count(),3);
     assert.equal(await page.locator(".basisScores strong").count(),2);
     assert.equal(await page.innerText(".basisScores .inUse strong"),await page.locator(".line .number").first().innerText());
+    const example=await page.evaluate(()=>players.find(p=>signing(p)&&p.provisional)?.name);
+    if(example){
+      await page.fill("#filter",example.replaceAll(".",""));
+      assert(!(await page.innerText("#list")).includes("Signed ·"));
+      await page.check("#includeSigned");
+      assert.match(await page.innerText("#list"),/Signed ·/);
+      assert.match(await page.innerText("#identity"),/Small sample/);
+      await page.uncheck("#includeSigned");
+      await page.fill("#filter","");
+    }
+    await page.click('[data-view="transactions"]');
+    await page.click("#trades");
+    assert.equal(await page.innerText("#boardTitle"),"Traded players");
+    assert(await page.evaluate(()=>lastRows.every(r=>r.transaction.type==="Trade"&&r.org===r.audit[$("basis").value+"Best"]?.[0]?.org)));
+    await page.click("#allMoves");
+    await page.click('[data-view="market"]');
     const download=page.waitForEvent("download");
     await page.click("#download");
     const file=await download;
@@ -148,6 +164,10 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
         assert(await page.locator("#inspect").evaluate(el=>el.scrollWidth<=el.clientWidth),section+" clips profile at "+width);
       }
     }
+    await page.click("#rankOptions");
+    assert(await page.isVisible("#profileChoice"));
+    await page.click("#rankOptions");
+    assert(!(await page.isVisible("#profileChoice")));
     await page.locator("#list button").first().click();
     await page.click("#backToList");
     assert.equal(await page.locator("#list button").first().evaluate(el=>el===document.activeElement),true);

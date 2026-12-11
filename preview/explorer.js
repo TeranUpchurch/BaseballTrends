@@ -12,12 +12,12 @@ const entries = Object.entries(orgs).sort((a,b) => a[1].localeCompare(b[1]));
 
 const roles = ["All roles","Hitter","Starter","Reliever"];
 
-const pitches = {FF:"Four-seamer",SI:"Sinker",FC:"Cutter",SL:"Slider",ST:"Sweeper",CU:"Curveball",KC:"Knuckle curve",CH:"Changeup",FS:"Splitter",SV:"Slurve"};
+const pitches = {FF:"Four-seamer",SI:"Sinker",FC:"Cutter",SL:"Slider",ST:"Sweeper",CU:"Curveball",KC:"Knuckle curve",CH:"Changeup",FS:"Splitter",SV:"Slurve",CS:"Slow curve",EP:"Eephus",KN:"Knuckleball",FO:"Forkball",SC:"Screwball",FA:"Fastball"};
 
 const labels = {
  compare:["Head-to-head","Compare two players against the same club or find their strongest shared fit."],
  shortlist:["My shortlist","Save players from any profile. Compare their best fits or rank everyone against one club using the latest roster."],
- market:["Free agent market","Choose a club to rank available players, or see each player’s best fit."],
+ market:["Free agent market","Find the best club for each player or rank the market for one team."],
 
  player:["Player fits","Search for a player above to see how their profile compares with all 30 organizations."],
 
@@ -59,7 +59,7 @@ const presetInfo = {
 
 const dataNames = {AvgBatSpeed:"Bat speed",SwingLength:"Swing length",FastSwingPercent:"Fast-swing rate",AttackAngle:"Attack angle",EV:"Exit velocity",maxEV:"Maximum exit velocity",EV90:"90th-percentile exit velocity",LA:"Launch angle",gamesPlayed:"Games",plateAppearances:"Plate appearances",atBats:"At-bats",hits:"Hits",doubles:"Doubles",triples:"Triples",homeRuns:"Home runs",rbi:"RBI",baseOnBalls:"Walks",strikeOuts:"Strikeouts",stolenBases:"Stolen bases",caughtStealing:"Caught stealing",avg:"AVG",obp:"OBP",slg:"SLG",ops:"OPS",gamesPitched:"Games pitched",gamesStarted:"Starts",inningsPitched:"Innings pitched",battersFaced:"Batters faced",era:"ERA",whip:"WHIP",strikePercentage:"Strike rate",saves:"Saves",holds:"Holds",sp_stuff:"Stuff+",sp_location:"Location+",sp_pitching:"Pitching+",BaseRunning:"Baserunning runs",birth:"Age",height:"Height",weight:"Weight"};
 
-const clean = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const clean = s => String(s||"").replaceAll(".","").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
 const pretty = key => dataNames[key] || (key.startsWith("sp_") ? ({s:"Stuff+",l:"Location+",p:"Pitching+"}[key.split("_")[1]]||"Pitch model")+" · "+(pitches[key.split("_")[2]]||key.split("_")[2]) : key);
 
@@ -112,6 +112,10 @@ function metadata(p) {
 }
 
 function statValue(p,key) {
+  if(key.startsWith("track:")){
+    const [,group,i]=key.split(":");
+    return FitModel.profile(p,group)?.values[i]??null;
+  }
 
   if(key==="bio:birth") return p.bio.age;
 
@@ -135,7 +139,11 @@ function statValue(p,key) {
 
 }
 
-function metricUnit(k) {
+function metricUnit(k,r=role) {
+  if(k.startsWith("track:")){
+    const [,group,i]=k.split(":");
+    return info(group,r)[2].split("|")[i];
+  }
 
   if(k==="bio:height") return "in"; if(k==="bio:weight") return "lb"; if(k==="bio:birth") return "yr";
 
@@ -154,58 +162,15 @@ function metricUnit(k) {
 }
 
 function customBuild(key) {
-
-  const candidates=new Map();
-
   for(const p of players){
-
-    if(p.tracking) delete p.tracking.custom;
-
-    const v=statValue(p,key);
-
-    if(!p.ranks || v==null) continue;
-
-    // Preserve the complete source-season cohort for imported/fallback data.
-    if(p.customRanks && !key.startsWith("bio:")) {
-      if(Number.isFinite(p.customRanks[key])) {
-        p.tracking ||= {};
-        p.tracking.custom={values:[v],ranks:[p.customRanks[key]]};
-      }
-      continue;
+    if(p.tracking)delete p.tracking.custom;
+    const rank=metricRank(p,key),value=statValue(p,key);
+    if(Number.isFinite(rank)&&Number.isFinite(value)){
+      p.tracking ||= {};
+      p.tracking.custom={values:[value],ranks:[rank]};
     }
-
-    const cohort=p.role+":"+p.level+":"+(key.startsWith("bio:")?snapshot.season:(p.performanceYear||snapshot.season));
-
-    if(!candidates.has(cohort)) candidates.set(cohort,[]);
-
-    candidates.get(cohort).push([p,v]);
-
   }
-
-  for(const members of candidates.values()){
-
-    members.sort((a,b)=>a[1]-b[1]);
-
-    for(let i=0;i<members.length;){
-
-      let j=i+1; while(j<members.length && members[j][1]===members[i][1]) j++;
-
-      for(let m=i;m<j;m++){
-
-        const [p,v]=members[m]; p.tracking ||= {};
-
-        p.tracking.custom={values:[v],ranks:[50*(i+j)/members.length]};
-
-      }
-
-      i=j;
-
-    }
-
-  }
-
   groupsCache.clear();transactionModel.clear();
-
 }
 
 function info(key,role) {
@@ -214,15 +179,20 @@ function info(key,role) {
     const parts=selectedGroups.map(g=>info(g.key,role));
     return ["Combined profile",parts.map(d=>d[1]).join("|"),parts.map(d=>d[2]).join("|"),"Complete coverage across selected groups"];
   }
+  if(statcastGroups[key])return [...statcastGroups[key],"MLB + Triple-A · Statcast"];
   const [trait,first,second]=key.split("_");
+  if(pitchDetails[trait]){
+    const [label,names,units]=pitchDetails[trait];
+    return [pitches[first]+" "+label,names,units,"MLB + Triple-A · Statcast"];
+  }
   if(trait==="shape") return [pitches[first]+" shape","Induced vertical break|Horizontal break magnitude","in|in","MLB + Triple-A"];
   if(trait==="velocity") return [pitches[first]+" velocity","Velocity","mph","MLB + Triple-A"];
-  if(trait==="extension") return [pitches[first]+" extension","Release extension","ft","Triple-A"];
-  if(trait==="spin") return [pitches[first]+" spin","Spin rate","rpm","Triple-A"];
+  if(trait==="extension") return [pitches[first]+" extension","Release extension","ft","MLB + Triple-A"];
+  if(trait==="spin") return [pitches[first]+" spin","Spin rate","rpm","MLB + Triple-A"];
   if(trait==="separation") return [pitches[first]+" / "+pitches[second]+" separation","Velocity separation|Vertical separation|Horizontal separation","mph|in|in","MLB + Triple-A"];
-  if(key==="custom") return ["Individual stat",pretty(custom.split(":")[1]),metricUnit(custom),"Percentiles within level and role"];
+  if(key==="custom") return ["Individual stat",statTitle(custom,role),metricUnit(custom,role),"Percentiles within level and role"];
 
-  if(key.startsWith("release_")) return ["Release & spin","Release extension|Spin rate","ft|rpm","Triple-A · "+pitches[key.slice(8)]];
+  if(key.startsWith("release_")) return ["Release & spin","Release extension|Spin rate","ft|rpm","MLB + Triple-A · "+pitches[key.slice(8)]];
 
   if(pitches[key]) return ["Pitch movement","Velocity|Induced vertical break|Horizontal break magnitude","mph|in|in","MLB + Triple-A · "+pitches[key]];
 
@@ -238,6 +208,13 @@ const groupsCache=new Map();
 
 const latestDate=snapshot.dates.length-1;
 let selectedGroups=[];
+let tradesOnly=false;
+function signing(p){
+  return p.activeRoster&&p.acquisitions?.findLast(a=>a.type==="Signed as Free Agent"&&a.date>snapshot.dates[0]&&a.org===p.org);
+}
+function signedMarket(){
+  return view==="market"&&$("marketRegion").value!=="international"&&$("includeSigned").checked;
+}
 let view="market",role="All roles",preset="season",custom="bio:birth",dateIndex=latestDate,page=0,chosen=null;
 
 let active=null;
@@ -295,9 +272,9 @@ window.addEventListener("storage",event=>{
   else savedButton(lastRows[chosen]?.player||(view==="player"?active:null));
 });
 
-function getGroups(p,basis=$("basis").value,at=dateIndex){
+function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
   const same=$("scope").value==="level" && !["NPB","KBO"].includes(p.level);
-  const key=[p.role,preset,same?p.level:"*",basis,$("window").value,at].join("/");
+  const key=[p.role,profile,same?p.level:"*",basis,$("window").value,at].join("/");
   if(!groupsCache.has(key)) {
     let contributors=snapshot.players.filter(x=>x.role===p.role && (!same||x.level===p.level));
     if(basis==="acquisitions") {
@@ -309,7 +286,7 @@ function getGroups(p,basis=$("basis").value,at=dateIndex){
       });
     }
     if(basis==="system"&&at!==dateIndex)contributors=contributors.map(x=>({...x,org:x.members[at]}));
-    groupsCache.set(key,FitModel.buildGroups(contributors,p.role,preset));
+    groupsCache.set(key,FitModel.buildGroups(contributors,p.role,profile));
   }
   return groupsCache.get(key);
 }
@@ -353,6 +330,7 @@ function navigate(next,keep=false){
   if(!Object.hasOwn(labels,next)) next="market";
 
   if(next!==view){
+    $("rankOptions").setAttribute("aria-expanded","false");
     if(!keep)adjustments={};
     $("advanced").hidden=true;
     $("advancedButton").setAttribute("aria-expanded","false");
@@ -393,7 +371,7 @@ let metricChoices=[];
 function filterMetrics() {
   const query=clean(statSearch.value.trim());
   const matches=metricChoices.filter(([k,n])=>clean(n+" "+k).includes(query));
-  const visible=matches.slice(0,35);
+  const visible=matches;
   const current=matches.find(([k])=>k===custom);
   if(current && !visible.some(([k])=>k===custom))visible.unshift(current);
   options(customSelect,visible,custom);
@@ -403,27 +381,31 @@ statSearch.addEventListener("input",()=>{
   filterMetrics();
   if(customSelect.value){
     custom=customSelect.value; customBuild(custom);
-    $("statNote").textContent="Individual stat · "+pretty(custom.split(":")[1]);
+    $("statNote").textContent="Individual stat · "+statTitle(custom,role);
     options($("weight"),[[-1,"Equal weights"]],-1);
     page=0;chosen=null;render();
   }
 });
 statSearch.addEventListener("keydown",e=>{if(e.key==="Enter"&&customSelect.value){custom=customSelect.value;setPreset("custom");}});
 function metricMenu() {
-  const candidates=role==="All roles"?players:players.filter(p=>p.role===role);
+  const candidates=view==="player"&&active?[active]:role==="All roles"?players:players.filter(p=>p.role===role);
   const names=new Set(["bio:birth","bio:height","bio:weight"]);
   for(const p of candidates) {
     for(const k of Object.keys(p.stats||{})) names.add("stats:"+k);
     for(const k of Object.keys(p.fg||{})) names.add("fg:"+k);
+    for(const key of trackingKeys(p)){
+      if(role==="All roles"&&(key.startsWith("track:value:")||key==="track:season:2"))continue;
+      names.add(key);
+    }
   }
-  metricChoices=[...names].map(k=>[k,pretty(k.split(":")[1])+" · "+({fg:"FanGraphs",bio:"Bio",stats:"Season"}[k.split(":")[0]])]).sort((a,b)=>a[1].localeCompare(b[1]));
-  if(!names.has(custom))custom="bio:birth";
+  metricChoices=[...names].map(k=>[k,statTitle(k,role)+" · "+({track:"Profile",fg:"FanGraphs",bio:"Bio",stats:"Season"}[k.split(":")[0]])]).sort((a,b)=>a[1].localeCompare(b[1]));
+  if(!names.has(custom)){custom="bio:birth";statSearch.value="";}
   filterMetrics(); customBuild(custom);
 }
 function blendChoices() {
-  if(role==="Hitter")return ["season","tracked","quality","production","value","expected","batpath","spray","baserunning","speed","versatility"];
-  const keys=["season","runprevention","value","stuff"];
-  for(const pitch of Object.keys(pitches))for(const trait of ["shape","velocity","extension","spin"])keys.push(trait+"_"+pitch);
+  if(role==="Hitter")return ["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility"];
+  const keys=["season","runprevention","command","misses","allowed","delivery","arm","trajectory","balltypes","expectedContact","value","stuff"];
+  for(const pitch of Object.keys(pitches))for(const trait of ["shape","velocity","extension","spin",...Object.keys(pitchDetails)])keys.push(trait+"_"+pitch);
   for(const fast of ["FF","SI","FC"])for(const secondary of ["CU","KC","SL","ST","CH","FS"])keys.push("separation_"+fast+"_"+secondary);
   return keys;
 }
@@ -503,6 +485,7 @@ function controls(){
   if(moves)$("basisNote").textContent="Comparison rosters and acquisitions stop before the transaction date. Select a profile to change the bars; both scores appear on each move.";
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===view?"page":"false"));
 
+  if(document.body.dataset.section!==view)sectionArt(view);
   document.title=labels[view][0]+" · Baseball Trends";
   $("title").textContent=labels[view][0];$("subtitle").textContent=labels[view][1];
 
@@ -513,19 +496,27 @@ function controls(){
   toolbar(view==="roster"||view==="system"||(view==="target"&&$("pool").value==="external"),"prospectBox");toolbar(!playerView&&!moves&&!international,"levelBox");toolbar(!playerView,"findBox");$("settings").hidden=false;
   toolbar(market||(view==="target"&&$("pool").value==="free"),"marketRegionBox");
   toolbar(international,"internationalLeagueBox");toolbar(international,"internationalClubBox");
-  document.querySelector(".toolbar").hidden=duel;
+  const primary=document.querySelector(".toolbar");
+  (moves?$("transactionFilters"):primary).append($("findBox"));
+  primary.hidden=duel||moves;
   $("pairPicker").hidden=$("pairBoard").hidden=!duel;
   if(duel){drawSlot(0);drawSlot(1);}
   sortMenu();
   $("roleBox").hidden=duel||playerView;
-  $("transactionFilters").hidden=!moves;$("transactionAudit").hidden=!moves;
+  $("signedBox").hidden=!market||$("marketRegion").value==="international";
+  $("transactionFilters").hidden=!moves;
+  $("transactionAudit").hidden=!moves||tradesOnly;
+  $("moveType").parentElement.hidden=tradesOnly;
+  $("trades").setAttribute("aria-pressed",String(tradesOnly));
+  $("allMoves").setAttribute("aria-pressed",String(!tradesOnly));
+  if(moves)$("subtitle").textContent=tradesOnly?"Compare each destination with the best fits before the trade.":"See how each acquisition matched its new club.";
   $("internationalNote").hidden=!(international||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international")||(playerView&&(active?.international||active?.sourceLeague)));
   $("internationalNote").textContent="Percentiles use qualifying players in the same league, season and role. Cross-league fit compares statistical tendencies. League strength, park factors and MLB performance translation are not modeled. Roster and overseas free-agency sources are linked on each profile.";
 
 
   options($("rolePick"),roles.map(r=>[r,r==="All roles"?r:r+"s"]),role);
   $("windowBox").hidden=roster||(!moves&&$("basis").value!=="acquisitions");
-  const bat=role==="Hitter";let keys=role==="All roles"?["season","custom"]:bat?["season","tracked","quality","production","value","expected","batpath","spray","baserunning","speed","versatility","custom"]:["season","runprevention","value","stuff","pitch","release","custom"];
+  const bat=role==="Hitter";let keys=role==="All roles"?["season","custom"]:bat?["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility","custom"]:["season","runprevention","command","misses","allowed","delivery","arm","trajectory","balltypes","expectedContact","value","stuff","pitch","release","custom"];
 
   const foreign=international||(playerView&&(active?.international||active?.sourceLeague))||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international");
   if(foreign)keys=role==="All roles"?["season","custom"]:bat?["season","production","value","baserunning","custom"]:["season","custom"];
@@ -552,13 +543,13 @@ function controls(){
 
   const mixed=role==="All roles"&&preset==="season";
 
-  $("statNote").textContent=roster?"Choose a rostered player to open their organization rankings.":mixed?"Walk rate, strikeout rate and power. Choose a role for advanced stats or mix groups.":data[3]+" · "+data[1].split("|").join("  /  ");
+  $("statNote").textContent=roster?"Choose a rostered player to open their organization rankings.":mixed?"Walks, strikeouts & power":data[3]+" · "+data[1].split("|").join("  /  ");
 
   const names=mixed?["Walk rate","Strikeout rate","Power or home run rate"]:data[1].split("|");
 
   options($("weight"),[[-1,"Equal weights"],...names.map((n,i)=>[i,n+" ×3"])],-1);
   if(preset==="blend")renderBlend();
-  $("statNote").hidden=roster;
+  $("statNote").hidden=roster||(mixed&&!duel);
   if(duel&&role==="All roles")$("statNote").textContent="Season fit uses each player’s own role. Choose two hitters, two starters or two relievers to mix advanced groups.";
 
 }
@@ -643,7 +634,7 @@ for(const player of snapshot.players){
 function buildTransactionRows(){
   const until=snapshot.transactionCoverage.asOf;
   const from=new Date(until+"T00:00:00Z");from.setUTCDate(from.getUTCDate()-Number($("moveDays").value)+1);
-  const since=from.toISOString().slice(0,10), org=Number($("moveOrg").value), type=$("moveType").value;
+  const since=from.toISOString().slice(0,10), org=Number($("moveOrg").value), type=tradesOnly?"Trade":$("moveType").value;
   const query=clean($("filter").value.trim());
   return (snapshot.transactions||[]).filter(e=>e.date>=since&&e.date<=until
     &&($("moveScope").value==="all"||e.majorLeague)
@@ -658,8 +649,8 @@ function buildTransactionRows(){
         id:event.playerId,name:event.name,role:"Unknown",level:"Unrated",sample:0,bio:{},members:[],discoverable:false
       };
       const audit=transactionModel.assess(player,event,preset,profileWeights(player),$("window").value,$("scope").value);
-      const match=audit[$("basis").value];
-      return [{...match,player,org:event.toOrg||event.fromOrg,transaction:event,audit}];
+      const match=tradesOnly?audit[$("basis").value+"Best"]?.[0]:audit[$("basis").value];
+      return [{...match,player,org:tradesOnly?match?.org:event.toOrg||event.fromOrg,transaction:event,audit}];
     }).sort((a,b)=>b.transaction.date.localeCompare(a.transaction.date)||b.transaction.id-a.transaction.id);
 }
 
@@ -686,14 +677,28 @@ function renderTransactionDetail(row,box){
   section.append(element("h3",event.type+" · "+event.date),element("p",event.description));
   const source=element("a","MLB transaction record");source.href=event.source;section.append(source);
   if(event.arrival){
-    section.append(element("p","Destination · "+orgs[event.toOrg]+". Rosters and acquisition windows stop before "+event.date+"; the incoming player and all same-day additions are excluded."));
+    section.append(element("p","Destination · "+orgs[event.toOrg]));
     for(const [basis,label] of [["system","Overall system"],["acquisitions","Prior "+$("window").value+" days of acquisitions"]]){
       const match=row.audit[basis];
       section.append(element("p",label+" · "+(match?match.score.toFixed(1)+" fit · #"+match.rank+" of "+match.total+" eligible organizations · "+match.size+" contributors":"Insufficient comparable data")));
     }
   }
+  if(tradesOnly){
+    const best=row.audit[$("basis").value+"Best"]||[];
+    if(best.length){
+      section.append(element("h3","Best fits before the trade"));
+      const ranking=element("ol",null,"tradeRanking");
+      for(const match of best){
+        const li=element("li",orgs[match.org]);
+        li.append(element("strong",match.score.toFixed(1)));
+        if(match.org===event.toOrg)li.className="actual";
+        ranking.append(li);
+      }
+      section.append(ranking);
+    }
+  }
   if(row.audit.reason)section.append(element("p",row.audit.reason));
-  section.append(element("p","Performance uses completed-season statistics. Membership is reconstructed from dated rosters and reported transactions and may miss unreported changes. This comparison was not logged as a prediction before the move."));
+  section.append(expandable("About pre-move fits",element("p","Retrospective scores use completed seasons and reconstructed rosters. Same-day moves are excluded. Unreported changes may be missing.")));
   box.append(section);
 }
 
@@ -732,7 +737,7 @@ function buildRows(){
       &&(view!=="international"||!$("internationalLeague").value||p.level===$("internationalLeague").value)
       &&(view!=="international"||!$("internationalClub").value||p.internationalTeam===$("internationalClub").value)
       &&(!market||$("marketRegion").value==="all"||Boolean(p.international)===($("marketRegion").value==="international"))
-      &&passesFilters(p)&&(!market||p.free)&&(!["system","roster"].includes(view)||p.org===source)
+      &&passesFilters(p)&&(!market||p.free||(signedMarket()&&signing(p)))&&(!["system","roster"].includes(view)||p.org===source)
 
       &&(view!=="target"||p.org!==target)&&(!query||clean(p.name+" "+(p.nativeName||"")+" "+p.bio.position+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
 
@@ -759,6 +764,7 @@ function buildRows(){
 }
 
 function render(){
+  $("rankOptions").textContent="Rank by · "+info(preset,role)[0]+($("basis").value==="acquisitions"?" · Recent":"");
 
   if(!Object.hasOwn(labels,view))return;
 
@@ -781,18 +787,23 @@ function render(){
   $("download").hidden=true;
   if(prompt){$("levelTabs").hidden=true;lastRows=[];return;}
 
-  lastRows=buildRows(); const size=Number($("pageSize").value), pages=Math.max(1,Math.ceil(lastRows.length/size));
+  lastRows=buildRows();
+  const all=$("pageSize").value==="all";
+  const size=all?Math.max(lastRows.length,1):Number($("pageSize").value);
+  const pages=Math.max(1,Math.ceil(lastRows.length/size));
+  $("paging").hidden=all;
+  $("list").classList.toggle("continuous",all);
 
   page=Math.min(page,pages-1); const start=page*size;
 
   const source=orgs[$("source").value],target=orgs[$("target").value];
   const titles={
     shortlist:bestPerPlayer()?"Saved players":"Shortlist for "+target,
-    transactions:"Latest moves",
+    transactions:tradesOnly?"Traded players":"Latest moves",
     international:bestPerPlayer()?"Best international fits":"International fits for "+target,
     player:active?.name,
     roster:source,
-    market:bestPerPlayer()?"Available free agents":"Free agents for "+target,
+    market:signedMarket()?(bestPerPlayer()?"Free agents & signings":"Free agents & signings for "+target):bestPerPlayer()?"Available free agents":"Free agents for "+target,
     system:source+" to "+target,
     target:"Fits for "+target
   };
@@ -815,14 +826,15 @@ function render(){
     if($("sort").value==="contract")$("boardInfo").textContent+=" · Crowd estimates, median years × median AAV";
     if($("sort").value==="aav")$("boardInfo").textContent+=" · Estimated annual value";
   }
-  if(view==="transactions")$("boardInfo").textContent=lastRows.length+" transactions · newest first · checked "+snapshot.transactionCoverage.asOf+" · bars show destination fit";
+  if(view==="transactions")$("boardInfo").textContent=lastRows.length+(tradesOnly?" moves · bars show best pre-trade fit":" transactions · bars show destination fit");
 
-  if(view==="transactions")renderTransactionAudit(lastRows);
+  if(view==="transactions"&&!tradesOnly)renderTransactionAudit(lastRows);
   const list=$("list");list.replaceChildren();list.scrollTop=0;
   const legend=document.querySelector(".chartlegend");
   legend.firstElementChild.textContent=view==="player"?"Organization":bestPerPlayer()?"Player / best fit":view==="transactions"?"Player / move":"Player / position";
   legend.lastElementChild.textContent=view==="roster"?"Select for fits":"Percentile fit · 0–100";
 
+  const fragment=document.createDocumentFragment();
   lastRows.slice(start,start+size).forEach((row,i)=>{
 
     const p=row.player; const line=button("",()=>{
@@ -840,18 +852,23 @@ function render(){
 
     }, "line");line.setAttribute("aria-pressed","false");
 
+    line.dataset.index=start+i;
     const title=element("span",view==="player"?orgs[row.org]:p.name);
 
-    title.append(element("small",row.transaction?row.transaction.date+" · "+row.transaction.type+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
+    title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
 
+    if(row.transaction&&tradesOnly)title.append(element("span",row.org?"Best · "+orgs[row.org]:"No pre-trade score","sortValue"));
+    if(signedMarket()&&!p.free)title.append(element("span","Signed · "+orgs[p.org],"sortValue"));
+    if(p.provisional&&view!=="player")title.append(element("small","2025 · Small sample"));
     const caption=sortCaption(p);
     if(caption&&view!=="player"&&view!=="transactions")title.append(element("span",caption,"sortValue"));
     const track=element("span",null,"track");if(row.score!=null){const fill=element("i");fill.style.width=row.score+"%";track.append(fill);}else track.style.visibility="hidden";
 
-    line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));list.append(line);
+    line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
 
   });
 
+  list.append(fragment);
   if(!lastRows.length)list.append(element("p",view==="transactions"?"No transactions with these filters. Try a longer date range or include affiliated minors.":"No matches with this selection. Try a broader acquisition window, fewer stat groups, or another level.","empty"));
 
   $("pages").textContent=(page+1)+" of "+pages;$("prev").disabled=page===0;$("next").disabled=page+1>=pages;
@@ -879,7 +896,7 @@ function csvCell(value){
   return '"'+text.replaceAll('"','""')+'"';
 }
 $("download").addEventListener("click",()=>{
-  const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Window days","Scope","Metrics","Emphasis","Move date","Move"];
+  const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Window days","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample"];
   const rows=lastRows.map((row,i)=>{
     const p=row.player,t=row.transaction;
     const metrics=preset==="blend"?selectedGroups.map(g=>info(g.key,p.role)[0]+" ("+g.weight+")").join(" / "):
@@ -889,7 +906,7 @@ $("download").addEventListener("click",()=>{
       t?(orgs[t.fromOrg]||""):(orgs[p.org]||p.internationalTeam||(p.free&&dateIndex===latestDate?"Free agent":"")),orgs[row.org]||"",row.score==null?"":row.score.toFixed(1),row.size,
       view==="roster"?"":basis,view!=="roster"&&basis==="acquisitions"?$("window").value:"",
       view==="roster"?"":(["NPB","KBO"].includes(p.level)?"all":$("scope").value),view==="roster"?"":metrics,
-      view==="roster"?"":JSON.stringify({relative:profileWeights(p)===-1?"equal":profileWeights(p)}),t?.date,t?.type];
+      view==="roster"?"":JSON.stringify({relative:profileWeights(p)===-1?"equal":profileWeights(p)}),t?.date,t?.type,orgs[t?.toOrg],p.provisional?"Yes":""];
   });
   const contents=[header,...rows].map(row=>row.map(csvCell).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob(["\uFEFF",contents],{type:"text/csv;charset=utf-8"}));
@@ -939,7 +956,8 @@ function comparisonHeader(row){
   box.append(element("h3",orgs[row.org]));
   const grid=element("div",null,"basisScores");
   for(const basis of ["system","acquisitions"]){
-    const other=basis===selected?row:row.transaction?row.audit[basis]:
+    const other=basis===selected?row:row.transaction?FitModel.compare(p,row.org,
+      transactionModel.groups(p,row.transaction.date,preset,basis,$("window").value,$("scope").value),preset,profileWeights(p)):
       FitModel.compare(p,row.org,getGroups(p,basis),preset,profileWeights(p));
     const tile=element("div",null,basis===selected?"inUse":"");
     const label=basis==="system"?($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?"Same level":"Overall system"):"Acquisitions · "+$("window").value+" days";
@@ -992,11 +1010,13 @@ function showDetail(){
   $("detailTabs").replaceChildren();
   const box=$("detail");box.replaceChildren();$("name").textContent=p?.name||"No selection";$("identity").textContent=p?metadata(p):"";
 
-  [...$("list").querySelectorAll("button")].forEach((b,i)=>b.setAttribute("aria-pressed",String(i+page*Number($("pageSize").value)===chosen)));
+  $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+  $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
 
   savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
 
+  if(p.provisional)$("identity").append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
   const bio=element("div"),statistics=element("div");
   const content=element("div");
   const quick=element("div",null,"quickStats");
@@ -1030,6 +1050,8 @@ function showDetail(){
   if(p.sourceLeague){const source=element("a",p.sourceLeague+" source-league statistics and percentiles");source.href=p.statSource;bio.append(source,element("p","Percentile cohort · "+p.sourceLeague+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players"));}
   bio.append(element("p","Performance season · "+(p.performanceYear||snapshot.season)+(p.fallbackReason?" · 2025 fallback":"")));
   if(p.fallbackReason)bio.append(element("p",p.fallbackReason));
+  if(p.injuryHistory)bio.append(element("p","Last IL or rehab transaction · "+p.injuryHistory));
+  if(signing(p))bio.append(element("p","Signed with "+orgs[p.org]+" · "+signing(p).date));
   if(row?.transaction)renderTransactionDetail(row,box);
   renderSalary(p,bio);
 
@@ -1094,12 +1116,13 @@ function showDetail(){
     statistics.append(expandable("FanGraphs statistics ("+Object.keys(p.fg).length+")",section));
   }
 
-  const measured=Object.entries(p.tracking||{}).filter(([k])=>k!=="custom"&&k!=="blend");
+  const measuredKeys=new Set(trackingKeys(p).map(key=>key.split(":")[1]));
+  const measured=Object.entries(p.tracking||{}).filter(([k])=>measuredKeys.has(k));
 
   if(measured.length){
     const menu=element("select"),metrics=element("div");
     const label=element("label","Measured stat groups");
-    const pairs=measured.map(([key])=>[key,pitches[key]?pitches[key]+" movement":key.startsWith("release_")?pitches[key.slice(8)]+" release":info(key,p.role)[0]]);
+    const pairs=measured.map(([key])=>[key,groupLabel(key,p.role)]);
     options(menu,pairs,preset);
     label.append(menu);
     const show=()=>{
@@ -1120,11 +1143,14 @@ function showDetail(){
   const fit=element("div");
   fit.append(...box.childNodes);
   const tabs=$("detailTabs");
-  const panes=[["Fit",fit],["Stats",statistics]];
+  const panes=[["Fit",fit],["Stats",statistics],["All metrics",null]];
+  const seeAll=button("Compare all metrics →",()=>{choose(2);$("inspect").scrollTop=0;tabs.scrollIntoView({block:"nearest"});},"seeMetrics");
+  const summary=fit.querySelector(".fitOverview");
+  if(summary)summary.append(seeAll);else fit.prepend(seeAll);
   if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",null]);
   panes.push(["Bio & pay",bio]);
   const choose=(index)=>{
-    if(!panes[index][1])panes[index][1]=historyPanel([p],row.org);
+    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):historyPanel([p],row.org);
     content.replaceChildren(panes[index][1]);
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
@@ -1188,7 +1214,17 @@ pitchSelect.addEventListener("change",()=>setPreset((preset.startsWith("release_
 
 for(const id of ["pool"])$(id).addEventListener("change",()=>{if(view==="market"||$("pool").value==="free")setDate(latestDate);$("level").value="";preset="season";controls();page=0;chosen=null;render();});
 
-for(const id of ["source","target","level","prospects","weight","scope","pageSize","filter","internationalLeague","internationalClub","moveOrg","moveType","moveScope","moveDays"])$(id).addEventListener(id==="filter"?"input":"change",()=>{page=0;chosen=null;render();});
+$("rankOptions").onclick=()=>{
+  const toggle=$("rankOptions");
+  toggle.setAttribute("aria-expanded",String(toggle.getAttribute("aria-expanded")!=="true"));
+};
+for(const id of ["trades","allMoves"])$(id).onclick=()=>{
+  tradesOnly=id==="trades";
+  if(tradesOnly){$("moveDays").value="90";$("moveScope").value="all";}
+  else $("moveType").value="";
+  page=0;chosen=null;controls();render();
+};
+for(const id of ["includeSigned","source","target","level","prospects","weight","scope","pageSize","filter","internationalLeague","internationalClub","moveOrg","moveType","moveScope","moveDays"])$(id).addEventListener(id==="filter"?"input":"change",()=>{page=0;chosen=null;render();});
 
 for(const [id,step] of [["prev",-1],["next",1]]){
   $(id).addEventListener("click",()=>{page+=step;chosen=null;render();jumpToResults();});
@@ -1211,10 +1247,12 @@ $("marketRegion").addEventListener("change",()=>{preset="season";$("level").valu
 options($("source"),[["","Choose organization"],...entries],"");
 options($("target"),[["","Choose organization"],...entries],"");
 options($("rosterDate"),snapshot.dates.map((d,i)=>[i,d]).reverse(),latestDate);setDate(latestDate);
-$("freshness").textContent="Roster & market checked "+snapshot.dates[latestDate]+" · "+(snapshot.refresh?.available||players.filter(p=>p.free).length).toLocaleString()+" domestic free agents · "+(snapshot.internationalPlayers||[]).filter(p=>p.free).length+" international free agents · "+snapshot.season+" / 2025 performance";
+document.querySelector(".introcopy").append($("freshness"));
+$("freshness").textContent="Updated "+snapshot.dates[latestDate];
 $("marketCoverage").textContent=(snapshot.marketCoverage||"Dated market snapshot.")+" Availability may lag unreported, independent-league or international agreements. Salaries are source-reported base amounts for the labeled year, with estimates and options marked.";
 
-$("coverage").textContent="2026 regular-season tracking includes "+snapshot.coverage.pitches.toLocaleString()+" Triple-A pitch records across "+snapshot.coverage.games.toLocaleString()+" games. Tracked batting requires at least 50 observed swings, out-of-zone pitches and located batted balls in Triple-A. Pitch movement requires 50 measured pitches of the selected type. All-level season comparisons require 100 PA or BF.";
+const pitchCoverage=snapshot.coverage.statcast;
+$("coverage").textContent=(pitchCoverage?Object.entries(pitchCoverage).map(([level,d])=>level+" · "+d.pitches.toLocaleString()+" pitch records in "+d.games.toLocaleString()+" games").join(" / "):"Triple-A · "+snapshot.coverage.pitches.toLocaleString()+" pitch records")+". Season profiles require 100 PA or BF." ;
 
 navigate(location.hash.slice(1)||"market");
 

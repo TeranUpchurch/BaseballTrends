@@ -22,10 +22,12 @@ Shortlist keys pair player identity with role so two-way players can have separa
 
 ## Scoring
 
-1. Use the highest qualifying performance level for a role family. Season profiles require 100 PA or BF. A pitcher starting at least half of appearances is a starter. Two-way players can have two profiles. The current build uses 2026 performance with labeled 2025 fallback where needed.
+1. Use the highest qualifying performance level for a role family. Standard season profiles require 100 PA or BF. When neither year qualifies, a larger single-level 2025 line gets a provisional fit from 25 PA or BF using qualified 2025 peers. Smaller lines remain visible without fits. Check roster or offseason signing/trade evidence independently of performance. Dated rehab and IL moves are historical evidence only. Retirement closes eligibility until reactivation or a new signing. A pitcher starting at least half of appearances is a starter. Two-way players can have two profiles. The current build uses 2026 performance with labeled 2025 fallback where needed.
 2. Convert each metric to a midpoint percentile among eligible peers by season, level or league, and role. A high percentile means a high observed value, even for strikeouts or chase. Preserve the reference population when display filters change.
 3. For every metric, average the percentiles of qualifying organization members in the same role. Whole-system comparisons use relative standing across levels. Same-level comparisons restrict contributors. The acquisitions option uses signings, trades, waiver claims and Rule 5 additions over the selected window and can include departed players. Exclude the evaluated player, deduplicate contributors and require at least three remaining players.
 4. For each metric take the absolute difference between the player's percentile and the organization mean. Fit equals `100 − sum(weight × gap) / sum(weight)`. Group weights and within-group stat weights range from one to ten. Normalize the latter inside each group before applying the group weight. The default gives each group equal influence. Require every selected measurement and keep missing values missing. Rank highest score first.
+
+The signed market switch covers current domestic signings since the baseline roster. The traded-player view ranks up to ten eligible clubs per move from pre-move membership using the selected scoring controls. These are retrospective comparisons.
 
 The season profile uses walk and strikeout rates plus hitter isolated power or pitcher home run rate. More advanced comparisons include plate approach, contact quality, pitch shape, extension, speed, single stats and combinations. Coverage varies by role and source. A small cohort, an average-looking profile or missing tracking can change the ranking substantially. Roster need, price, player preferences and league strength are outside the model.
 
@@ -82,3 +84,7 @@ Transaction scoring reconstructs the roster before the effective date, excludes 
 - Audit seasonal rollover and international identity matching. Expand advanced metrics only when source quality, coverage and reuse terms support them.
 - Profile the cost of initial download and all-club comparisons on phones. Use aggregate section counts to prioritize usability work without collecting player queries.
 - Keep the daily refresh deterministic, local and inexpensive. Add synthetic tests for new data rules so CI can run without private caches or live downloads.
+
+## Statcast maintenance
+
+Use `python -B research/statcast.py download` for the MLB pitch cache. Run `python -B research/statcast.py aggregate --aaa PATH` with the Triple-A pitch cache, then `python -B research/statcast.py apply` on the matching 2026 snapshot. The daily roster refresh retains these measurements. Rebuild after replacing the performance snapshot. Raw files and compressed level summaries stay under ignored data directories. All metrics compares each measurement independently with at least three eligible teammates or acquisition peers.

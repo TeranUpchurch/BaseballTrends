@@ -138,7 +138,7 @@ function blendToggle(){
 }
 function popularGroups(){
   const foreign=view==="international"||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international");
-  let keys=role==="Hitter"?blendChoices():["season","runprevention","value","stuff","shape_FF","velocity_FF","extension_FF","spin_FF","separation_FF_CU"];
+  let keys=role==="Hitter"?blendChoices():["season","runprevention","command","misses","allowed","delivery","arm","value","stuff","shape_FF","velocity_FF","extension_FF","spin_FF","separation_FF_CU"];
   if(foreign)keys=role==="Hitter"?["season","production","value","baserunning"]:["season"];
   return keys;
 }
@@ -168,8 +168,8 @@ function blendButtons(){
   if(role==="Hitter"||subjects.length||keys.length<2){
     fullMix(subjects.length?"All shared groups":"All groups above",available);
   }else{
-    fullMix("MLB mix",keys.filter(k=>!k.startsWith("extension_")&&!k.startsWith("spin_")));
-    fullMix("Triple-A mix",keys.filter(k=>!["stuff","value"].includes(k)));
+    fullMix("MLB mix",keys);
+    fullMix("Triple-A mix",keys.filter(k=>!["stuff","value","arm"].includes(k)));
   }
   $("addGroup").parentElement.parentElement.hidden=role==="Hitter"||keys.length===1;
   const covered=snapshot.players.filter(p=>p.role===role&&p.org&&p.tracking?.blend).length;

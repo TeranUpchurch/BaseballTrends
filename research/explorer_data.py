@@ -32,7 +32,9 @@ def custom_percentiles(profiles):
                     continue
                 groups[p["level"],p.get("performanceYear"),p["role"],kind+":"+key].append((p,number))
     for (*_,key),members in groups.items():
-        distribution=sorted(v for _,v in members)
+        distribution=sorted(v for player,v in members if not player.get("provisional"))
+        if not distribution:
+            continue
         for p,v in members:
             p["customRanks"][key]=round(percentile(v,distribution),5)
 
@@ -59,14 +61,35 @@ def enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,downlo
         p["statusChecked"]=snapshot["dates"][-1]
     # The stored 2025 league distributions include players who have since left,
     # while eligibility to use their profile is established from current evidence.
-    previous=json.loads((ROOT/"preview/snapshot.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
-    old_profiles={(p["id"],"bat" if p["role"]=="Hitter" else "pit"):p for p in previous["players"]}
-    fallback=[p for p in snapshot["players"] if p["discoverable"] and not p.get("ranks")]
     cache=ROOT/"data/seasonal-2025"
     cache.mkdir(parents=True,exist_ok=True)
     jobs=[(f"{sport}-{side}.json",API+f"stats?stats=season&group={side}&sportIds={sport}&season={season-1}&playerPool=ALL&gameType=R&limit=30000")
           for sport in LEVELS for side in ("hitting","pitching")]
     download_all(cache,jobs)
+    restore_season(snapshot,cache)
+
+
+def mark_absences(snapshot,events):
+    # A dated transaction is evidence of a past IL stint, never a diagnosis.
+    history={}
+    for event in events:
+        pid=event.get("person",{}).get("id")
+        stamp=event.get("effectiveDate") or event["date"]
+        text=event.get("description","").lower()
+        if stamp[:4]!=str(snapshot["season"]) or stamp>snapshot["dates"][-1]:
+            continue
+        if "injured list" in text or "rehab assignment" in text:
+            history[pid]=max(stamp,history.get(pid,""))
+    for p in snapshot["players"]:
+        p.pop("injuryHistory",None)
+        if p["id"] in history and p.get("performanceYear")!=snapshot["season"]:
+            p["injuryHistory"]=history[p["id"]]
+
+
+def restore_season(snapshot,cache):
+    season=snapshot["season"]
+    previous=json.loads((ROOT/"preview/snapshot.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
+    old_profiles={(p["id"],"bat" if p["role"]=="Hitter" else "pit"):p for p in previous["players"]}
     rows={}
     for sport,level in LEVELS.items():
         for side in ("hitting","pitching"):
@@ -78,7 +101,39 @@ def enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,downlo
     for old in previous["players"]:
         old["stats"]=rows.get((old["id"],old["level"],"hitting" if old["role"]=="Hitter" else "pitching"),{})
         old["performanceYear"]=season-1
-    custom_percentiles(previous["players"])
+    samples=defaultdict(list)
+    refs=defaultdict(list)
+    for old in previous["players"]:
+        refs[old["level"],old["role"]].append(old["values"])
+    distributions={k:[sorted(col) for col in zip(*values)] for k,values in refs.items()}
+    for (pid,level,side),stats in rows.items():
+        bat=side=="hitting"
+        n=stats.get("plateAppearances" if bat else "battersFaced",0)
+        if n:
+            samples[pid,"bat" if bat else "pit"].append((n,level,stats))
+    extra=[]
+    for p in snapshot["players"]:
+        if not p["discoverable"] or (p.get("ranks") and not p.get("provisional")):
+            continue
+        key=p["id"],"bat" if p["role"]=="Hitter" else "pit"
+        if key in old_profiles or not samples[key]:
+            continue
+        n,level,stats=max(samples[key],key=lambda row:row[0])
+        if p.get("performanceYear")==season and n<=p.get("sample",0):
+            continue
+        bat=key[1]=="bat"
+        role="Hitter" if bat else ("Starter" if 2*stats["gamesStarted"]>=stats["gamesPitched"] else "Reliever")
+        dist=distributions.get((level,role))
+        values=ranks=None
+        if n>=25 and dist and (not bat or stats.get("atBats")):
+            power=(stats["totalBases"]-stats["hits"])/stats["atBats"] if bat else stats["homeRuns"]/n
+            values=[round(v,6) for v in (stats["baseOnBalls"]/n,stats["strikeOuts"]/n,power)]
+            ranks=[round(percentile(v,d),5) for v,d in zip(values,dist)]
+        old=dict(role=role,level=level,sample=n,stats=stats,values=values,ranks=ranks,
+                 provisional=True,performanceYear=season-1)
+        old_profiles[key]=old
+        extra.append(old)
+    custom_percentiles(previous["players"]+extra)
     # Also restore source-cohort ranks on repeat runs of an existing fallback.
     fallback=[p for p in snapshot["players"] if p["discoverable"] and
               (not p.get("ranks") or p.get("performanceYear")==season-1)]
@@ -90,6 +145,8 @@ def enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,downlo
         for key in ("role","level","sample","values","ranks","tracking"):
             p[key]=old.get(key,{} if key=="tracking" else None)
         p["stats"]=rows.get((p["id"],p["level"],"hitting" if family=="bat" else "pitching"),{})
+        if old.get("provisional"):
+            p["provisional"]=True
         p["fg"]={}
         p["customRanks"]=old.get("customRanks",{})
         p["positions"]={}

@@ -1,0 +1,187 @@
+"use strict";
+
+// Keep source-season ranks intact. Only raw statistics without stored ranks
+// need a distribution here. The compact sorted arrays are shared across clubs.
+const metricDistributions=new Map();
+const rankCohorts=new Map();
+function cohortMembers(p,bio){
+  const key=[p.role,p.level,bio?"bio":p.performanceYear||snapshot.season].join("/");
+  if(!rankCohorts.has(key)){
+    rankCohorts.set(key,players.filter(q=>q.ranks&&q.role===p.role&&q.level===p.level&&
+      (bio||(q.performanceYear||snapshot.season)===(p.performanceYear||snapshot.season))));
+  }
+  return [key,rankCohorts.get(key)];
+}
+
+function midrank(sorted,value){
+  function boundary(after){
+    let low=0,high=sorted.length;
+    while(low<high){
+      const middle=(low+high)>>1;
+      if(sorted[middle]<value||(after&&sorted[middle]===value))low=middle+1;
+      else high=middle;
+    }
+    return low;
+  }
+  return sorted.length?50*(boundary(false)+boundary(true))/sorted.length:null;
+}
+function metricRank(p,key){
+  if(!p.ranks)return null;
+  if(key.startsWith("track:")){
+    const [,group,i]=key.split(":");
+    return FitModel.profile(p,group)?.ranks[i]??null;
+  }
+  const bio=key.startsWith("bio:");
+  if(!bio&&p.customRanks)return p.customRanks[key]??null;
+  const value=statValue(p,key);
+  if(!Number.isFinite(value))return null;
+  const [cohort,members]=cohortMembers(p,bio),id=cohort+"/"+key;
+  if(!metricDistributions.has(id)){
+    const numbers=members.map(q=>statValue(q,key)).filter(Number.isFinite);
+    metricDistributions.set(id,Float64Array.from(numbers).sort());
+  }
+  return midrank(metricDistributions.get(id),value);
+}
+function groupLabel(group,r){
+  if(pitches[group])return pitches[group]+" movement";
+  if(group.startsWith("release_"))return pitches[group.slice(8)]+" release";
+  return info(group,r)[0];
+}
+function statTitle(key,r){
+  const [kind,name,i]=key.split(":");
+  if(kind!=="track")return pretty(name);
+  const metric=info(name,r)[1].split("|")[i];
+  const group=groupLabel(name,r);
+  return group===metric?metric:group+" · "+metric;
+}
+function trackingKeys(p){
+  const keys=[];
+  for(const name of ["season",...Object.keys(p.tracking||{})]){
+    if(["custom","blend"].includes(name))continue;
+    const pitch=name.split("_")[1];
+    if(/^(shape|velocity)_/.test(name)&&p.tracking[pitch])continue;
+    if(name.startsWith("release_")&&p.tracking["extension_"+pitch]&&p.tracking["spin_"+pitch])continue;
+    const d=FitModel.profile(p,name);
+    if(!d)continue;
+    d.values.forEach((_,i)=>keys.push("track:"+name+":"+i));
+  }
+  return keys;
+}
+function metricKeys(p){
+  const keys=trackingKeys(p);
+  for(const type of ["stats","fg"]){
+    for(const name of Object.keys(p[type]||{}))keys.push(type+":"+name);
+  }
+  keys.push("bio:birth","bio:height","bio:weight");
+  return keys.filter(k=>Number.isFinite(statValue(p,k)));
+}
+function metricPeers(p,row,club){
+  const groups=row?.transaction?
+    transactionModel.groups(p,row.transaction.date,"season",$("basis").value,$("window").value,$("scope").value):
+    getGroups(p,$("basis").value,dateIndex,"season");
+  const ids=groups.get(club)?.ids;
+  return ids?snapshot.players.filter(q=>q.role===p.role&&q.id!==p.id&&ids.has(q.id)):[];
+}
+function metricRows(p,peers){
+  return metricKeys(p).map(key=>{
+    const [kind,group,i]=key.split(":");
+    const name=statTitle(key,p.role);
+    const label=kind==="track"?groupLabel(group,p.role):{stats:"Season statistics",fg:"FanGraphs",bio:"Player attributes"}[kind];
+    const source=kind==="track"?((p.tracking?.[group]?.n||statcastGroups[group])?"Statcast":"Profiles"):label;
+    const value=statValue(p,key);
+    const raw=key==="stats:inningsPitched"?p.stats.inningsPitched:rawFmt(value,metricUnit(key,p.role));
+    const rank=metricRank(p,key);
+    let n=0,sum=0;
+    for(const q of peers){
+      const other=metricRank(q,key);
+      if(Number.isFinite(other)){sum+=other;n++;}
+    }
+    const mean=n>=3?sum/n:null;
+    const gap=Number.isFinite(mean)&&Number.isFinite(rank)?Math.abs(mean-rank):null;
+    return {key,name,source,label,raw,rank,mean,n,gap,sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
+  });
+}
+function allMetrics(p,row){
+  const panel=element("section",null,"metricExplorer");
+  const org=element("select"),group=element("select"),search=element("input"),order=element("select");
+  const controls=element("div",null,"metricTools");
+  function field(text,control){
+    const label=element("label",text);label.append(control);controls.append(label);
+  }
+  const initial=row?.org||(view==="roster"?$("source").value:"")||$("target").value;
+  options(org,[["","Choose club"],...entries],initial);
+  options(order,[["original","By group"],["near","Closest first"],["far","Widest gap"],["high","Highest percentile"],["alpha","Name A–Z"]],"original");
+  field("Compare against",org);field("Show metrics",group);
+  search.type="search";search.placeholder="Search by name or abbreviation";
+  field("Find a stat",search);field("Order",order);
+  const summary=element("p"),results=element("div");
+  summary.setAttribute("role","status");
+  const basis=$("basis").value==="acquisitions"?"Acquisitions · "+$("window").value+" days":"Overall system";
+  panel.append(controls,element("small",basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
+    (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex])),summary,results);
+  let metrics=[];
+  function display(){
+    const query=clean(search.value.trim());
+    const selected=metrics.filter(m=>(!group.value||m.source===group.value||"group:"+m.label===group.value)&&
+      (!query||clean([m.name,m.key,m.label,m.source].join(" ")).includes(query)));
+    const sort=order.value;
+    if(sort==="alpha")selected.sort((a,b)=>a.name.localeCompare(b.name));
+    else if(sort!=="original"){
+      const key=sort==="high"?"rank":"gap";
+      selected.sort((a,b)=>Scout.order(a[key],b[key],sort==="near"));
+    }
+    const count=selected.filter(m=>m.gap!=null).length;
+    summary.textContent=selected.length+" of "+metrics.length+" stats · "+count+" comparable. "+(org.value?
+      "Each club mean uses at least 3 other players with that stat. A dash means insufficient data.":"Choose a club for percentile gaps.");
+    results.replaceChildren();
+    if(!selected.length){results.append(element("p","No matching stats. Clear the search or choose All metrics."));return;}
+    const table=element("table",null,"metricTable");
+    const head=table.createTHead().insertRow();
+    for(const text of ["Metric · value","Player","Club","Gap"])head.append(element("th",text));
+    const body=table.createTBody();
+    const number=x=>Number.isFinite(x)?x.toFixed(1):"—";
+    for(const m of selected){
+      const tr=body.insertRow(),name=element("th",m.name);
+      name.scope="row";
+      name.append(element("small",m.raw+" · "+m.source+(m.sample?" · n="+m.sample:"")));
+      const mean=element("td",number(m.mean));
+      mean.append(element("small","n="+m.n));
+      const gap=element("td",number(m.gap));
+      if(m.gap!=null)gap.className=m.gap<=5?"near":m.gap>=25?"far":"";
+      tr.append(name,element("td",number(m.rank)),mean,gap);
+    }
+    results.append(table);
+  }
+  function load(){
+    metrics=metricRows(p,metricPeers(p,row,Number(org.value)));
+    const groups=[...new Set(metrics.filter(m=>m.key.startsWith("track:")).map(m=>m.label))];
+    const sources=[...new Set(metrics.map(m=>m.source))];
+    options(group,[["","All metrics"],...sources.map(s=>[s,s]),...groups.sort().map(s=>["group:"+s,s])],group.value);
+    display();
+  }
+  org.onchange=load;
+  search.oninput=group.onchange=order.onchange=display;
+  load();
+  return panel;
+}
+
+const statcastGroups={
+  decisions:["Swing decisions","Swing rate|First-pitch swing rate|Zone swing rate","%|%|%"],
+  zonecontact:["Contact by zone","In-zone contact|Chase contact|Whiff rate","%|%|%"],
+  trajectory:["Launch profile","Launch angle|Sweet-spot rate","°|%"],
+  balltypes:["Batted-ball mix","Ground ball rate|Line drive rate|Fly ball rate|Popup rate","%|%|%|%"],
+  expectedContact:["Expected contact","xwOBA on contact","avg"],
+  peakEV:["Peak exit velocity","Max exit velocity","mph"],
+  command:["Zone & chase","Zone rate|Chase induced|Called strikes + whiffs","%|%|%"],
+  misses:["Swing & miss","Whiff rate|Swinging strike rate|Zone contact allowed","%|%|%"],
+  allowed:["Contact allowed","Exit velocity allowed|Hard-hit allowed|Barrels allowed","mph|%|%"],
+  delivery:["Delivery","Release height|Lateral release distance|Extension","ft|ft|ft"],
+  arm:["Arm angle","Arm angle","°"]
+};
+const pitchDetails={
+  usage:["usage","Pitch usage","%"],
+  whiff:["whiffs","Whiff rate","%"],
+  location:["location","Zone rate|Called strikes + whiffs","%|%"],
+  origin:["release point","Release height|Lateral release distance","ft|ft"],
+  effective:["effective speed","Effective speed","mph"]
+};
