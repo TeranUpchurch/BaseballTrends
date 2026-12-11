@@ -54,4 +54,5 @@ class ExportTest(unittest.TestCase):
                 pages.build(digest)
                 self.assertEqual(json.loads((pages.WEB/"refresh.json").read_bytes()),sample["refresh"])
                 self.assertFalse((pages.WEB/"_headers").exists())
+                self.assertIn(b"explorer.js?v=",(pages.WEB/"index.html").read_bytes())
                 self.assertNotIn('name="activity"',(pages.WEB/"index.html").read_text(encoding="utf8"))

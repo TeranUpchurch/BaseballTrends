@@ -70,11 +70,7 @@ main{padding-block:32px 30px}.intro{display:flex;align-items:center;justify-cont
   .work{grid-template-columns:minmax(0,1fr)}
   #backToList{display:block;width:100%;border:0;border-radius:0;color:var(--green)}
 }
-@media(max-width:990px){
-  .ready .navinner{display:none}
-  .ready #mobileView{display:block;border:0;margin:auto;width:94%;color:var(--green);font-weight:600;background-color:transparent}
-  #mobileView option{background:var(--surface);color:var(--ink)}
-}
+
 @media(max-width:720px){
   .mast{flex-wrap:wrap;gap:12px;padding-block:14px}
   .global{order:3;flex-basis:100%;max-width:none}
@@ -98,4 +94,55 @@ main{padding-block:32px 30px}.intro{display:flex;align-items:center;justify-cont
   .facts{grid-template-columns:1fr}
   .profileBody{padding:16px}
   h1{font-size:2.4rem}
+}
+
+/* Saved profiles and result actions */
+.navinner{gap:clamp(14px,2.1vw,32px)}
+.navinner a:last-child{margin-left:auto}
+#savedCount{font-size:.74rem;padding:2px 7px;background:var(--mint);color:var(--green);border-radius:12px}
+.profileActions,.resultsTools,.basisScores{display:flex;align-items:center;gap:10px}
+.profileActions{justify-content:space-between}
+.detailhead .profileActions span{color:#c6e7d4}
+#savePlayer{border:1px solid #b4dfcb70;color:#f6faf8;background:#102e2240;padding:6px 14px;font-size:.85rem;min-height:36px;border-radius:22px}
+#savePlayer[aria-pressed=true],#savePlayer:hover{background:#dcf5e7;color:#1b4936}
+.resultsTools{flex-wrap:wrap;justify-content:space-between}
+.resultsTools .leveltabs{margin-bottom:14px}
+#download{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;min-height:36px;font-size:.85rem;color:var(--green);margin:0 0 14px auto}
+#download svg{width:17px;height:17px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.6;fill:none}
+#list .line:focus-visible{outline:2px solid var(--green)}
+/* The circle is the player. The larger hollow ring represents the club mean. */
+.fitOverview h3{font-size:1.18rem;letter-spacing:-.035em;margin-bottom:15px}
+.basisScores{align-items:stretch}
+.basisScores>div{flex:1;min-width:0;border:1px solid var(--rule);border-radius:15px;padding:12px 15px;color:var(--muted)}
+.basisScores .inUse{background:var(--mint);border-color:transparent;color:var(--green)}
+.basisScores span{font-size:.82rem;font-weight:600}
+.basisScores strong{display:block;font-size:1.9rem;font-weight:650;line-height:1.15;letter-spacing:-.055em;margin:5px 0;font-variant-numeric:tabular-nums}
+.basisScores small{font-size:.78rem}
+.fitOverview .gapNote{font-size:.85rem;margin:14px 0;line-height:1.55}
+.gapNote strong{font-weight:600;color:var(--ink)}
+.percentiles{--club-ink:#93631c}
+[data-palette="dark"] .percentiles{--club-ink:#f4c578}
+.profileBody .percentiles tbody :is(td,th){border:0;padding-bottom:5px}
+.profileBody .percentiles tbody .plotCell{padding:8px 10px 18px;border-bottom:1px solid var(--rule)}
+.profileBody .percentiles tbody th{width:47%;overflow-wrap:anywhere}
+.percentileRail{height:5px;position:relative;background:var(--rule);border-radius:20px}
+.percentileRail i{display:block;position:absolute;height:100%;background:var(--green);opacity:.45}
+.percentileRail:before,.percentileRail:after,.percentiles thead th:is(:nth-child(2),:nth-child(3)):before{content:"";display:inline-block;box-sizing:border-box;width:10px;height:10px;border-radius:50%;background:var(--green)}
+.percentileRail:after,.percentileRail:before{position:absolute;top:50%;transform:translate(-50%,-50%);z-index:1}
+.percentileRail:after{left:var(--player)}
+.percentileRail:before,.percentiles thead th:nth-child(3):before{background:var(--surface);border:2px solid var(--club-ink);width:15px;height:15px;left:var(--club)}
+.percentiles thead th:is(:nth-child(2),:nth-child(3)):before{width:9px;height:9px;margin-right:4px}
+.percentiles thead th{white-space:nowrap}
+@media(max-width:1110px){
+  .ready .navinner{display:none}
+  .ready #mobileView{display:block;border:0;margin:auto;width:94%;color:var(--green);font-weight:600;background-color:transparent}
+  #mobileView option{background:var(--surface);color:var(--ink)}
+}
+@media(max-width:600px){
+  .profileBody .percentiles tbody th{width:auto}
+  .basisScores>div{padding:10px}
+  .basisScores span,.basisScores small{font-size:.75rem}
+  .resultsTools{gap:0}
+  .basisScores strong{font-size:1.65rem}
+  #savePlayer{min-height:40px}
 }

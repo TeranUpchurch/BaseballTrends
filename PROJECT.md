@@ -2,7 +2,7 @@
 
 ## Product decisions
 
-Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The seven views answer different scouting questions.
+Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The eight views answer different scouting questions.
 
 | View | Question |
 | --- | --- |
@@ -12,9 +12,12 @@ Build a neutral research tool for any of the 30 MLB organizations. A named match
 | Compare systems | Which players from one club match a different club? Narrow by level, prospects or role. |
 | Organization targets | Which external players or available free agents resemble a selected club's roster or acquisitions? |
 | International | How do players rank against their own NPB/KBO peers and compare with MLB systems? |
+| Shortlist | Which of my saved profiles match a target club? Save a player from the profile header. Compare against the latest roster or export the complete filtered ranking. |
 | Transactions | How did a player's actual destination rank against its peers using pre-move membership? |
 
 Keep search and scoring in the browser. The default screen should be useful with no filter setup. Keep advanced controls behind role and metric choices. Support keyboard navigation, reduced motion, OS appearance changes and narrow screens. On a wide, tall viewport the rankings list and profile scroll independently. On narrow or short screens use document scrolling and a return button that restores focus to the selected result.
+
+Shortlist keys pair player identity with role so two-way players can have separate selections. Only profiles with current discovery evidence appear. The browser recalculates fits using the latest available roster. A filled circle shows the player percentile and a hollow ring shows the organization mean. Both basis scores use the selected metrics and comparison scope. The highlighted basis drives the bars, metric gaps and export.
 
 ## Scoring
 
@@ -36,7 +39,7 @@ The season profile uses walk and strikeout rates plus hitter isolated power or p
 | `research/fetch_current.py`, `build_current.py`, `extend_profiles.py`, `triple_a.py` | Season imports, tracking, extended metrics, snapshot and local database |
 | `research/international.py`, `explorer_data.py` | International sources, eligibility, cohort ranks and dated membership |
 | `research/refresh_daily.py`, `run_daily.py` | Source staging, transaction reconciliation, market refresh and validation |
-| `research/build_public.py`, `research/activity/` | Allowlisted static or server-backed export, daily counters and local test tools |
+| `research/build_public.py`, `research/pages.py`, `research/activity/` | Allowlisted static or server-backed export, daily counters and local test tools |
 | `preview/2025.html`, `research/build_preview.py`, `research/fit_pilot.py` | Historical experiments, excluded from the live export |
 
 ## Data lifecycle

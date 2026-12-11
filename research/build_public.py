@@ -103,6 +103,14 @@ def scan(output):
 def pages_export(snapshot):
     output=render(snapshot)
     output.pop("_headers")
+    # A daily data change should reuse unchanged UI assets. A code release
+    # should fetch matching scripts even while the previous version is cached.
+    for name,content in output.items():
+        if name.startswith("data-") or not name.endswith((".css",".js",".svg")):
+            continue
+        version=hashlib.sha256(content).hexdigest()[:12]
+        output["index.html"]=output["index.html"].replace(
+            f'="{name}"'.encode(),f'="{name}?v={version}"'.encode())
     output["refresh.json"]=encoded(snapshot["refresh"]).encode()
     output["404.html"]=output["404.html"].replace(b'href="/"',b'href="/BaseballTrends/"')
     scan(output)
