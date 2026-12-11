@@ -25,3 +25,9 @@ assert.equal(model.assess(incoming,event,"season",-1,90,"all").system.score,100)
 // International performance uses whole-org comparisons, even in level mode.
 assert.equal(model.assess({...incoming,level:"NPB"},event,"season",-1,90,"level").system.score,100);
 console.log("Passed pre-move membership, same-day exclusion, acquisition cutoff, self-exclusion and source-league comparison checks");
+
+const signing=model.assess(incoming,{...event,type:"Signed as Free Agent"},"season",-1,90,"mlb","neighbors");
+assert.equal(signing.systemBest[0].org,event.toOrg);
+assert.equal(signing.neighbors.rank,1);
+assert.deepEqual(Array.from(signing.neighbors.neighbors,n=>n.id).sort(),[1,2,3]);
+assert.equal(model.assess(incoming,event,"season",-1,90,"milb").system,undefined);

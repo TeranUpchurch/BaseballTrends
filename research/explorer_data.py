@@ -91,13 +91,18 @@ def restore_season(snapshot,cache):
     previous=json.loads((ROOT/"preview/snapshot.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
     old_profiles={(p["id"],"bat" if p["role"]=="Hitter" else "pit"):p for p in previous["players"]}
     rows={}
+    clubs={}
     for sport,level in LEVELS.items():
         for side in ("hitting","pitching"):
             data=json.loads((cache/f"{sport}-{side}.json").read_bytes())["stats"][0]
             if len(data["splits"])!=data["totalSplits"]:
                 raise ValueError("Incomplete 2025 fallback season")
             for row in data["splits"]:
-                rows[row["player"]["id"],level,side]=row["stat"]
+                key=row["player"]["id"],level,side
+                rows[key]=row["stat"]
+                team=row.get("team",{}).get("id")
+                if str(team) in snapshot["orgs"] and row.get("numTeams",1)==1:
+                    clubs[key]=team
     for old in previous["players"]:
         old["stats"]=rows.get((old["id"],old["level"],"hitting" if old["role"]=="Hitter" else "pitching"),{})
         old["performanceYear"]=season-1
@@ -152,6 +157,20 @@ def restore_season(snapshot,cache):
         p["positions"]={}
         p["performanceYear"]=season-1
         p["fallbackReason"]=f"{season} has fewer than 100 PA or BF, or no recorded line."
+    # Keep the performance club separate from current and dated memberships.
+    for p in snapshot["players"]:
+        p.pop("priorLine",None)
+        if not p["discoverable"]:
+            continue
+        family="bat" if p["role"]=="Hitter" else "pit"
+        old=old_profiles.get((p["id"],family))
+        if not old:
+            continue
+        key=p["id"],old["level"],"hitting" if family=="bat" else "pitching"
+        stats=rows.get(key,{})
+        fields=("plateAppearances","avg","obp","slg","ops","homeRuns","baseOnBalls","strikeOuts") if family=="bat" else ("battersFaced","inningsPitched","era","whip","strikeOuts","baseOnBalls","homeRuns")
+        p["priorLine"]=dict(year=season-1,level=old["level"],org=clubs.get(key,old.get("org")),
+                            stats={field:stats[field] for field in fields if field in stats})
     snapshot["eligibilityCoverage"]={"checked":snapshot["dates"][-1],
         "fallback":sum(p.get("performanceYear")==season-1 and p["discoverable"] for p in snapshot["players"]),
         "active":sum(p["activeRoster"] for p in snapshot["players"]),

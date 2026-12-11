@@ -1,0 +1,193 @@
+"use strict";
+
+function playerQueryText(value){
+  return clean(value.trim()).replace(/^(aj )?puck$/,"$1puk");
+}
+function hideSearch(){
+  $("suggest").hidden=$("playerResults").hidden=true;
+}
+function bindLookup(input,panel,teams){
+  const aliases="LAA ARI BAL BOS CHC CIN CLE COL DET HOU KC LAD WSH NYM OAK PIT SD SEA SF STL TB TEX TOR MIN PHI ATL CWS MIA NYY MIL".split(" ");
+  const ids=[108,109,110,111,112,113,114,115,116,117,118,119,120,121,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,158];
+  function update(){
+    hideSearch();
+    panel.replaceChildren();
+    const q=playerQueryText(input.value);
+    if(!q)return;
+    function add(title,text,go){
+      const result=button(title,()=>{
+        input.value="";
+        hideSearch();
+        if(teams)setDate(latestDate);
+        go();
+      });
+      result.append(element("small",text));panel.append(result);
+    }
+    if(teams){
+      const clubs=entries.filter(([id,name])=>clean(name).includes(q)||aliases[ids.indexOf(Number(id))]?.toLowerCase()===q||(id==="120"&&["was","wsn","nats"].includes(q)));
+      for(const [id,name] of clubs.slice(0,4)){
+        add(name,"Team · Roster, fits & trends",()=>{$("source").value=id;navigate("roster");});
+      }
+    }
+    const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
+      .sort((a,b)=>Number(!clean(a.name).startsWith(q))-Number(!clean(b.name).startsWith(q))||Number(!a.ranks)-Number(!b.ranks)||a.name.localeCompare(b.name));
+    for(const p of matches.slice(0,8)){
+      const club=teams?p.members[latestDate]:p.org;
+      add(p.name,[orgs[club]||p.internationalTeam||(p.free?"Free agent":""),p.role,p.level].filter(Boolean).join(" · "),()=>pickPlayer(p));
+    }
+    if(!panel.childElementCount)panel.append(element("p",teams?"No matching player or team.":"No matching player."));
+    panel.hidden=false;
+  }
+  input.oninput=input.onfocus=update;
+  input.onkeydown=e=>{
+    if(e.key==="Escape")hideSearch();
+    if(panel.hidden)return;
+    if(e.key==="Enter")panel.querySelector("button")?.click();
+    if(e.key==="ArrowDown"){e.preventDefault();panel.querySelector("button")?.focus();}
+  };
+  panel.onkeydown=e=>{
+    const current=document.activeElement;
+    if(e.key==="Escape"){input.focus();hideSearch();}
+    if(["ArrowDown","ArrowUp"].includes(e.key)){
+      e.preventDefault();
+      (e.key==="ArrowDown"?current.nextElementSibling:current.previousElementSibling||input)?.focus();
+    }
+  };
+}
+function setupDirectory(){
+  bindLookup($("search"),$("suggest"),true);
+  bindLookup($("playerQuery"),$("playerResults"),false);
+  for(const event of ["click","focusin"])document.addEventListener(event,e=>{
+    if(!e.target.closest(".global,#localLookup"))hideSearch();
+  });
+}
+
+function openClubView(id,next){
+  $("target").value=String(id);
+  $("scope").value="all";$("basis").value="system";
+  $("pool").value="external";
+  $("includeSigned").checked=false;$("marketRegion").value="domestic";
+  if(next==="transactions"){
+    tradesOnly=signingsOnly=false;
+    $("moveType").value="";$("moveDays").value="90";
+    $("moveScope").value="all";$("moveOrg").value=id;
+  }
+  navigate(next);
+}
+
+function clubOverview(){
+  const hub=$("clubHub"),id=Number($("source").value);
+  hub.hidden=view!=="roster"||!id;
+  if(hub.hidden)return;
+  $("title").textContent=orgs[id];
+  $("subtitle").textContent="Organization overview · "+snapshot.dates[dateIndex];
+  const key=id+"/"+dateIndex;
+  if(hub.dataset.club===key)return;
+  hub.dataset.club=key;hub.replaceChildren();
+  const nav=element("div",null,"clubActions");
+  for(const [next,label] of [["market","Free-agent fits"],["target","Best targets"],["transactions","Transactions"],["system","Compare systems"]]){
+    nav.append(button(label,()=>{
+      if(next==="system"){$("target").value="";navigate(next);}
+      else openClubView(id,next);
+    }));
+  }
+  const panel=element("details",null,"clubRanks");
+  const heading=element("summary","League ranks & trends");
+  const controls=element("div",null,"clubActions");
+  const roleMenu=element("select"),group=element("select"),table=element("table"),level=element("select");
+  level.setAttribute("aria-label","Ranking level");
+  options(level,[["all","MLB + MiLB"],["mlb","MLB only"],["milb","MiLB only"]],"all");
+  roleMenu.setAttribute("aria-label","Team ranking role");
+  group.setAttribute("aria-label","Team ranking metrics");
+  options(roleMenu,roles.slice(1).map(r=>[r,r+"s"]),"Hitter");
+  controls.append(roleMenu,group,level);
+  function draw(){
+    const r=roleMenu.value,profile=group.value;
+    const names=info(profile,r)[1].split("|");
+    const cohort=snapshot.players.filter(p=>p.role===r&&FitModel.inLevel(p,level.value)&&FitModel.profile(p,profile));
+    const roster=FitModel.buildGroups(cohort,r,profile);
+    const start=FitModel.buildGroups(cohort.map(p=>({...p,org:p.members[0]})),r,profile);
+    const through=snapshot.dates[dateIndex],since=new Date(Date.parse(through)-180*86400000).toISOString().slice(0,10);
+    const additions=FitModel.buildGroups(cohort.filter(p=>p.acquisitions?.some(a=>a.org===id&&a.date>since&&a.date<=through)).map(p=>({...p,org:id})),r,profile);
+    table.replaceChildren();
+    const header=table.createTHead().insertRow();
+    for(const text of ["Metric","Rank","Club","Change","New"])header.append(element("th",text));
+    const body=table.createTBody();
+    names.forEach((name,i)=>{
+      const mean=g=>g?.size>=3?g.sums[i]/g.size:null;
+      const now=mean(roster.get(id)),prior=mean(start.get(id)),recent=mean(additions.get(id));
+      const peers=[...roster.values()].map(mean).filter(Number.isFinite);
+      const rank=now==null?"—":"#"+(1+peers.filter(v=>v>now+1e-8).length)+"/"+peers.length;
+      const delta=now==null||prior==null?"—":(now>prior?"+":"")+(now-prior).toFixed(1);
+      const row=body.insertRow();
+      for(const text of [name,rank,now?.toFixed(1)??"—",delta,recent?.toFixed(1)??"—"])row.insertCell().textContent=text;
+    });
+  }
+  function menu(){
+    const r=roleMenu.value;
+    const keys=new Set(["season"]);
+    for(const p of snapshot.players)if(p.role===r&&p.org===id){
+      for(const k of Object.keys(p.tracking||{}))if(!["blend","custom"].includes(k))keys.add(k);
+    }
+    options(group,[...keys].map(k=>[k,groupLabel(k,r)]),"season");
+    draw();
+  }
+  roleMenu.onchange=menu;group.onchange=level.onchange=draw;
+  panel.ontoggle=()=>{if(panel.open&&!group.value)menu();};
+  panel.append(heading,controls,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". New shows acquisitions in the prior 180 days. At least three players required. Higher means more of a stat, including strikeouts."));
+  const history=element("details",null,"clubRanks");
+  const prior=snapshot.players.filter(p=>p.discoverable&&p.priorLine?.org===id).sort((a,b)=>a.name.localeCompare(b.name));
+  const find=element("input"),list=element("div",null,"contributors");
+  find.type="search";find.placeholder="Search 2025 players";find.setAttribute("aria-label",find.placeholder);
+  function showPrior(limit=6){
+    const q=playerQueryText(find.value);
+    const filtered=prior.filter(p=>clean(p.name).includes(q));
+    list.replaceChildren();
+    for(const p of filtered.slice(0,limit)){
+      const line=p.priorLine;
+      const item=button(p.name,()=>{setDate(latestDate);pickPlayer(p);$("detailTabs").children[1].click();$("inspect").scrollIntoView({block:"start"});});
+      const stats=line.stats;
+      const summary=stats.battersFaced!=null?[stats.inningsPitched+" IP",stats.era+" ERA"]:[stats.plateAppearances+" PA",stats.ops+" OPS"];
+      item.append(element("small",[line.level,...summary].join(" · ")));
+      list.append(item);
+    }
+    if(filtered.length>limit)list.append(button("Show all "+filtered.length,()=>showPrior(filtered.length)));
+    if(!filtered.length)list.append(element("p","No matching 2025 lines."));
+  }
+  find.oninput=()=>showPrior();
+  history.ontoggle=()=>{if(history.open)showPrior();};
+  history.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
+  hub.append(nav,panel,history);
+}
+
+function similarPlayers(p){
+  const panel=element("div",null,"contributors");
+  const data=FitModel.profile(p,preset);
+  if(!data){panel.textContent="No measurements for this selection.";return panel;}
+  const weights=profileWeights(p);
+  const scores=players.filter(q=>q.id!==p.id&&q.role===p.role&&q.discoverable!==false&&FitModel.profile(q,preset))
+    .map(q=>{
+      const ranks=FitModel.profile(q,preset).ranks;
+      const w=Array.isArray(weights)?weights:ranks.map(()=>1);
+      const loss=ranks.reduce((sum,v,i)=>sum+w[i]*Math.abs(v-data.ranks[i]),0);
+      return {q,score:100-loss/w.reduce((a,b)=>a+b,0)};
+    }).sort((a,b)=>b.score-a.score);
+  panel.append(element("p","Closest "+p.role.toLowerCase()+"s by weighted percentile distance across all levels."));
+  for(const {q,score} of scores.slice(0,10)){
+    const item=button(q.name,()=>pickPlayer(q));
+    item.append(element("small",score.toFixed(1)+" similarity · "+metadata(q)));panel.append(item);
+  }
+  return panel;
+}
+
+function signingRecap(p){
+  const deal=signing(p);
+  if(!deal)return null;
+  const transaction={date:deal.date,toOrg:deal.org,type:deal.type,arrival:true,
+    description:p.name+" signed with "+orgs[deal.org]+".",source:"https://www.mlb.com/transactions/"+deal.date.replaceAll("-","/")};
+  const audit=transactionModel.assess(p,transaction,preset,profileWeights(p),$("window").value,$("scope").value,$("basis").value);
+  const match=audit[$("basis").value];
+  const box=element("div");
+  renderTransactionDetail({transaction,audit},box);
+  return expandable("Before signing · "+orgs[deal.org]+(match?" #"+match.rank+" of "+match.total:" · Unranked"),box);
+}

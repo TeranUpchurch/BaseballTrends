@@ -88,3 +88,9 @@ Transaction scoring reconstructs the roster before the effective date, excludes 
 ## Statcast maintenance
 
 Use `python -B research/statcast.py download` for the MLB pitch cache. Run `python -B research/statcast.py aggregate --aaa PATH` with the Triple-A pitch cache, then `python -B research/statcast.py apply` on the matching 2026 snapshot. The daily roster refresh retains these measurements. Rebuild after replacing the performance snapshot. Raw files and compressed level summaries stay under ignored data directories. All metrics compares each measurement independently with at least three eligible teammates or acquisition peers.
+
+### Player and club pages
+
+Global search resets dated affiliations to the latest saved roster. Player Fits has a separate player-only search. The Stats tab and team historical list show the performance club when known. The prior-season list is limited to currently discoverable profiles with a matched line and does not reconstruct a full historical roster. Market and organization levels use the profile's performance level, not contractual status. Unrated players remain in the combined pool.
+
+The nearest-player basis averages weighted absolute percentile distances to the three closest distinct same-role players in each club, excluding the subject. The table shows mean percentiles and mean individual absolute gaps. Signings use the same exclusive transaction-date cutoff as trades. Ranks use only measurable teams. Club trends compare baseline and selected membership with fixed performance data.

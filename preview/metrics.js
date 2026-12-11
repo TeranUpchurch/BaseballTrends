@@ -79,7 +79,12 @@ function metricPeers(p,row,club){
   const groups=row?.transaction?
     transactionModel.groups(p,row.transaction.date,"season",$("basis").value,$("window").value,$("scope").value):
     getGroups(p,$("basis").value,dateIndex,"season");
-  const ids=groups.get(club)?.ids;
+  let ids=groups.get(club)?.ids;
+  if($("basis").value==="neighbors"){
+    const pool=row?.transaction?transactionModel.groups(p,row.transaction.date,preset,"neighbors",$("window").value,$("scope").value):getGroups(p);
+    const result=FitModel.compare(p,club,pool,preset,profileWeights(p));
+    ids=new Set(result?.neighbors.map(q=>q.id));
+  }
   return ids?snapshot.players.filter(q=>q.role===p.role&&q.id!==p.id&&ids.has(q.id)):[];
 }
 function metricRows(p,peers){
@@ -116,7 +121,7 @@ function allMetrics(p,row){
   field("Find a stat",search);field("Order",order);
   const summary=element("p"),results=element("div");
   summary.setAttribute("role","status");
-  const basis=$("basis").value==="acquisitions"?"Acquisitions · "+$("window").value+" days":"Overall system";
+  const basis=$("basis").value==="neighbors"?"Nearest players":$("basis").value==="acquisitions"?"Acquisitions · "+$("window").value+" days":"Overall system";
   panel.append(controls,element("small",basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
     (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex])),summary,results);
   let metrics=[];

@@ -24,10 +24,10 @@ const TransactionModel = (() => {
 
     function groups(player,date,preset,basis,days,scope) {
       if (date <= coverage.baselineDate || date <= coverage.performanceThrough) return new Map();
-      const level = scope === "level" && !["NPB","KBO"].includes(player.level) ? player.level : "*";
+      const level = scope === "level" && !["NPB","KBO"].includes(player.level) ? player.level : ["mlb","milb"].includes(scope)?scope:"*";
       const key = [date,preset,player.role,level,basis,days].join("/");
       if (cache.has(key)) return cache.get(key);
-      let contributors = players.filter(p => p.role === player.role && (level === "*" || p.level === level));
+      let contributors = players.filter(p => p.role === player.role && FitModel.inLevel(p,level));
       if (basis === "acquisitions") {
         const start = new Date(date+"T00:00:00Z");
         start.setUTCDate(start.getUTCDate()-Number(days));
@@ -40,22 +40,22 @@ const TransactionModel = (() => {
         const roster = rosterBefore(date);
         contributors = contributors.map(p => ({...p,org:roster.get(p.id)}));
       }
-      const result = FitModel.buildGroups(contributors,player.role,preset);
+      const result = FitModel.buildGroups(contributors,player.role,preset,basis==="neighbors");
       cache.set(key,result);
       return result;
     }
 
-    function assess(player,event,preset,weights,days,scope) {
+    function assess(player,event,preset,weights,days,scope,selected="system") {
       if (!event.arrival || !event.toOrg) return {reason:"This transaction does not add a player to a new organization."};
       if (event.date <= coverage.performanceThrough || event.date <= coverage.baselineDate) {
         return {reason:"Pre-move scoring begins after the 2026 regular season and the first saved roster."};
       }
       const result = {};
-      for (const basis of ["system","acquisitions"]) {
+      for (const basis of new Set(["system","acquisitions",selected])) {
         const pool = groups(player,event.date,preset,basis,days,scope);
         const rankings = Object.keys(snapshot.orgs).map(id => FitModel.compare(player,Number(id),pool,preset,weights))
           .filter(Boolean).sort((a,b) => b.score-a.score || a.org-b.org);
-        if(event.type==="Trade")result[basis+"Best"]=rankings.slice(0,10);
+        if(event.type==="Trade"||event.type==="Signed as Free Agent")result[basis+"Best"]=rankings.slice(0,10);
         const match = rankings.find(row => row.org === event.toOrg);
         if (match) {
           // Equal scores share the best occupied rank.
