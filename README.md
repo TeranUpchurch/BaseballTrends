@@ -6,6 +6,14 @@ Baseball Trends compares player tendencies with the percentile averages of all 3
 
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
+## Compare and rank
+
+On [Free agents](https://teranupchurch.github.io/BaseballTrends/#market), choose a team directly in **Free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).
+
+Open [Head-to-head](https://teranupchurch.github.io/BaseballTrends/#compare) or select **Compare** on a player profile. Search twice or pick saved players. Leave the club blank to find the highest mean fit among teams that score both players. Select a specific club to see its results, even with partial coverage. Club history uses a fixed performance profile and dated membership. Use the **Trends** tab on a scored player for single-player history.
+
+Choose **Rank by stat group** for one profile or **Mix stat groups** to blend several. Group weights set their relative shares. **Weights & scope** changes individual stat weights within each group. For example, select Hitters and combine Plate approach with Batted ball quality. Pitchers have separate MLB and Triple-A mixes because some sources have different coverage.
+
 ## Working on the site
 
 Keep the daily publishing checkout on `main`. Develop in a separate checkout of `dev`. Push a tested batch to `dev` or open a PR into it. Release through a same-repository `dev` → `main` PR with **Validate site** passing. Use a merge commit and keep `dev`. Fast-forward the publisher's checkout before preparing the next publication. Publication is a separate step after merging.

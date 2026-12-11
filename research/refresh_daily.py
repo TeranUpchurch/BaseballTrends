@@ -5,6 +5,7 @@ Network inputs are staged per run. Failed refreshes preserve the published snaps
 """
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -124,6 +125,31 @@ def salaries(stage, season):
             by_year[row["year"]] = row
         result[pid] = list(by_year.values())
     return result
+
+
+def add_projections(players, tracker, year):
+    """Attach only unique free-agent matches. Reset the prior day's estimates."""
+    by_name=defaultdict(set)
+    rows=defaultdict(list)
+    for p in players:
+        p.pop("projection",None)
+        by_name[norm(p["name"])].add(p["id"])
+    for row in tracker:
+        rows[norm(row["playerName"])].append(row)
+    for p in players:
+        name=norm(p["name"])
+        if not p.get("free") or len(by_name[name])!=1 or len(rows[name])!=1:
+            continue
+        row=rows[name][0]
+        if row.get("free_agent_status")!="IS_FA" or any(row.get(k) for k in ("team_new","ContractType","qo_accepted")):
+            continue
+        values={}
+        for original,key in (("war_proj","war"),("med_aav","aav"),("med_years","years")):
+            value=row.get(original)
+            if type(value) in (int,float) and math.isfinite(value) and (key=="war" or value>0):
+                values[key]=value
+        if values:
+            p["projection"]={"year":year,**values}
 
 
 def refresh(stage, as_of):
@@ -246,6 +272,7 @@ def refresh(stage, as_of):
     enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,download_all)
     transaction_history(snapshot,events.values(),parents,winter_teams)
     enrich_international(snapshot,stage,download_all)
+    add_projections(players,tracker,market_year)
     available={p["id"] for p in players if p["free"]}
     now=datetime.now(timezone.utc).isoformat()
     snapshot["refresh"]=dict(asOf=stamp,completedAt=now,transactionStart=start.isoformat(),

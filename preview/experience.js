@@ -29,6 +29,8 @@ function countActivity(event){
     cache:"no-store",redirect:"error",keepalive:true}).catch(()=>{});
 }
 function jumpToResults(){
+  const pairResults=document.getElementById("pairBoard");
+  if(!pairResults.hidden){pairResults.scrollIntoView({block:"start"});return;}
   const target=document.getElementById("selection").hidden?
     document.getElementById("boardTitle"):document.querySelector("#findPlayer:not([hidden]),.toolbar label:not([hidden]) select");
   if(!target)return;
