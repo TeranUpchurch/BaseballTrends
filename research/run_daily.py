@@ -16,6 +16,12 @@ def main():
         import sys
         sys.argv=[sys.argv[0]]
         refresh()
+    snapshot=checked_snapshot()
+    export()
+    print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
+
+
+def checked_snapshot():
     snapshot=json.loads((ROOT/"preview/current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
     assert snapshot["refresh"]["asOf"]==pacific_today().isoformat(),"Snapshot is not today's Pacific date"
     validate_snapshot(snapshot)
@@ -25,7 +31,7 @@ def main():
         assert stored["completedAt"]==snapshot["refresh"]["completedAt"],"Database and published snapshot disagree"
         for table,key in (("profiles","players"),("international_profiles","internationalPlayers"),("transactions","transactions")):
             assert db.execute("select count(*) from "+table).fetchone()[0]==len(snapshot[key]),"Database row count mismatch"
-    export()
-    print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
+    return snapshot
+
 
 if __name__=="__main__":main()

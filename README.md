@@ -1,12 +1,12 @@
 # Baseball Trends
 
-[Open Baseball Trends](https://baseball-trends.relaxedmuffin32.chatgpt.site) · [Project guide](PROJECT.md) · [Workflow](AGENTS.md)
+[Open Baseball Trends](https://teranupchurch.github.io/BaseballTrends/) · [Project guide](PROJECT.md) · [Workflow](AGENTS.md)
 
 Baseball Trends compares player tendencies with the percentile averages of all 30 MLB organizations. Explore free agents, search a player, compare farm systems, or see how a recent acquisition lined up with its destination. Every score has a metric breakdown. The project measures similarity. A score of 90 means a ten-point average percentile gap and says nothing about the probability of a signing.
 
 ## Working on the site
 
-Keep the daily publishing checkout on `main`. Develop in a separate checkout of `dev`. Push a tested batch to `dev` or open a PR into it. Release through a same-repository `dev` → `main` PR with **Validate site** passing. Use a merge commit and keep `dev`. Fast-forward the publisher's checkout before preparing the next publication. A GitHub merge alone does not deploy to Sites.
+Keep the daily publishing checkout on `main`. Develop in a separate checkout of `dev`. Push a tested batch to `dev` or open a PR into it. Release through a same-repository `dev` → `main` PR with **Validate site** passing. Use a merge commit and keep `dev`. Fast-forward the publisher's checkout before preparing the next publication. Publication is a separate step after merging.
 
 The application uses plain JavaScript and Python's standard library. Use Python 3.13 and Node 24 or newer for the checks. From the repository root, run these before pushing.
 
@@ -59,8 +59,8 @@ node research/activity/local.mjs --report
 
 ## Publishing
 
-The daily job runs locally at 7 AM Pacific and requires the publishing computer and Codex app to be running. From a current `main` checkout, `python -B research/run_daily.py` refreshes the market and validates the snapshot, SQLite integrity and export. Use `--reuse-current` to validate today's existing data without downloading it again. On failure keep the last good version and investigate. The separate Sites workflow packages, saves and deploys the release. Verify the public URL, refresh date and UI after deployment. Local operator notes stay outside Git.
+The daily job runs locally at 7 AM Pacific and requires the publishing computer and Codex app to be running. From a current `main` checkout, `python -B research/run_daily.py` refreshes the market and validates the snapshot, SQLite integrity and export. Use `--reuse-current` to validate today's existing data without downloading it again. On failure keep the last good version and investigate. Then run `python -B research/pages.py publish` from the clean publishing checkout. This checks the local database and the remote main revision, replaces the compressed public data in the rolling `public-data` prerelease and dispatches the Pages workflow. The runner verifies the SHA-256 digest, rebuilds the allowlisted UI from main, and uploads just the public files. Generated data stays outside Git. A failed build leaves the previous deployment live. Verify the public URL, refresh date and UI after deployment. Local operator notes stay outside Git.
 
-To enable counters once, open the existing **Sites** checkout with publishing access, validate the release and run `python -B research/build_public.py --enable-activity` from the project root. This changes the isolated deployment manifest from static hosting to a Worker with the `DB` binding and a schema migration. Check the generated client, Worker and migration before publishing through the normal Sites workflow. Verify HTTP 204 for an allowed count and confirm the row in the private table. Later exports preserve this configuration. Without that migration the exporter stays static and sends no activity requests.
+GitHub Pages is static and does not collect activity. For the separate server-backed deployment, open the existing **Sites** checkout with publishing access, validate the release and run `python -B research/build_public.py --enable-activity` from the project root. This changes the isolated deployment manifest from static hosting to a Worker with the `DB` binding and a schema migration. Check the generated client, Worker and migration before publishing through the normal Sites workflow. Verify HTTP 204 for an allowed count and confirm the row in the private table. Later exports preserve this configuration. Without that migration the exporter stays static and sends no activity requests.
 
 Never publish the repository root. Only reviewed assets and public baseball fields enter the client export. Keep source caches, generated snapshots, databases, hosting checkouts, logs and credentials out of Git. Review source terms and redistribution permissions before expanding publication.

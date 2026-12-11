@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import build_public
+import pages
 
 
 class ExportTest(unittest.TestCase):
@@ -38,3 +39,19 @@ class ExportTest(unittest.TestCase):
                 (dist/"client/unreviewed.txt").write_text("unexpected")
                 with self.assertRaisesRegex(ValueError,"Unexpected public asset"):
                     build_public.main()
+
+    def test_pages_uses_public_data_and_checks_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
+                        refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
+            with patch.multiple(pages,BUNDLE=folder/"public.gz",WEB=folder/"public"):
+                with self.assertRaisesRegex(ValueError,"snapshot fields"):
+                    pages.package(dict(sample,unreviewed="test"))
+                digest=pages.package(sample)
+                with self.assertRaisesRegex(ValueError,"digest"):
+                    pages.build("invalid")
+                pages.build(digest)
+                self.assertEqual(json.loads((pages.WEB/"refresh.json").read_bytes()),sample["refresh"])
+                self.assertFalse((pages.WEB/"_headers").exists())
+                self.assertNotIn('name="activity"',(pages.WEB/"index.html").read_text(encoding="utf8"))
