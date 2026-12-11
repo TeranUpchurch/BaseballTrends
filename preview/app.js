@@ -62,6 +62,14 @@ function render() {
     if (player) results = orgEntries.map(([org]) => FitModel.compare(player, Number(org), groups, preset, weight)).filter(Boolean);
     description = player ? player.level+" · "+player.role+" · "+player.sample+" "+(role==="Hitter"?"PA":"batters faced") : "No matching player";
   } else {
+    if (!target || (view === "system" && (!source || source === target))) {
+      el("heading").textContent = view === "system" ? "Choose two different organizations" : "Choose a target organization";
+      el("bars").replaceChildren();
+      el("meta").textContent = "";
+      visibleRows = [];
+      selectRow(0);
+      return;
+    }
     el("heading").textContent = view === "system" ? orgs[source]+" to "+orgs[target] : "Free agents for "+orgs[target];
     const candidates = pool.filter(p => view === "system" ? p.org === source : p.elected);
     results = candidates.map(p => FitModel.compare(p, target, groups, preset, weight)).filter(Boolean);
@@ -118,9 +126,9 @@ function selectRow(index) {
     detail.append(jump);
   }
 }
-options(el("source"),orgEntries,158);
-options(el("target"),orgEntries,111);
-presets(); weights(); playerOptions(680757);
+options(el("source"),[["","Choose an organization"],...orgEntries],"");
+options(el("target"),[["","Choose an organization"],...orgEntries],"");
+presets(); weights(); playerOptions();
 buttons.forEach(b => b.addEventListener("click",() => setView(b.dataset.view)));
 el("role").addEventListener("change",() => {presets(); weights(); el("search").value=""; playerOptions(); render();});
 el("preset").addEventListener("change",() => {weights(); playerOptions(); render();});
