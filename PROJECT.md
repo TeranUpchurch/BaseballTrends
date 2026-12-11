@@ -94,3 +94,17 @@ Use `python -B research/statcast.py download` for the MLB pitch cache. Run `pyth
 Global search resets dated affiliations to the latest saved roster. Player Fits has a separate player-only search. The Stats tab and team historical list show the performance club when known. The prior-season list is limited to currently discoverable profiles with a matched line and does not reconstruct a full historical roster. Market and organization levels use the profile's performance level, not contractual status. Unrated players remain in the combined pool.
 
 The nearest-player basis averages weighted absolute percentile distances to the three closest distinct same-role players in each club, excluding the subject. The table shows mean percentiles and mean individual absolute gaps. Signings use the same exclusive transaction-date cutoff as trades. Ranks use only measurable teams. Club trends compare baseline and selected membership with fixed performance data.
+
+## Destination replay and stat search
+
+Run `python -B research/backtest.py` for the four November–February windows starting in 2021–24, then add `--test` for the 2025–26 holdout. Inputs are MLB Stats API regular-season MLB lines and transactions cached under ignored data/backtest. A winter ends February 28. Only the first eligible MLB-club transaction per player counts, including MLB-reported minor deals. The replay uses the highest-volume single-team role with at least 100 PA/BF, excludes the player from the comparison clubs and omits the old club for trades. The shortlist metric is top five, with fractional credit for ties. The working sample is selective and excludes players without qualifying stats or three peers at destination.
+
+| Signal | First four winters, signings (471) | Holdout signings (124) | Holdout trades (26) |
+| --- | ---: | ---: | ---: |
+| Random eligible club | 16.67% | 16.67% | 17.24% |
+| Mean season fit | 18.90% | 19.35% | 15.38% |
+| Three nearest | 17.52% | 15.32% | 15.38% |
+| Fewest same-role peers | 19.44% | 22.79% | 26.15% |
+| Prior club, then season fit | 26.75% | 33.87% | N/A |
+
+The replay is a retrospective test of a heuristic. It cannot establish accuracy for an unrestricted market. Previous club first changes order, leaves fit scores intact and uses only verified single-team lines. Do not substitute a player's new roster entry. The live UI can also use current rosters and custom groups. Page preferences and selections stay in memory for the open tab. Stat search uses hard limits plus equal-weight nearest targets, with raw distances mapped through same-level, same-role, same-season searchable peers. Missing measurements fail the rule.

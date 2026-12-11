@@ -5,6 +5,7 @@ function sectionArt(view){
   const player='<circle cy="-6" r="6"/><path d="M-12 10q12-15 24 0"/>';
   const card='<rect x="-26" y="-31" width="52" height="68" rx="8" class="paper"/>'+player+'<path d="M-14 19h28m-28 8h17"/>';
   const icon={
+    finder:card+baseball(42,12,21),
     market:'<ellipse rx="90" ry="23" transform="rotate(-14)" class="dash"/><circle r="43" class="dash"/><path d="M-84 7h32m-24 10h29m77-30h49M46-23h24"/>'+baseball(0,0,30)+'<circle cx="72" cy="1" r="5" class="hot"/>',
     player:'<path class="dash" d="M0-48 45-15 28 40H-28L-45-15ZM0 0v-48m0 48 45-15M0 0l28 40M0 0l-28 40M0 0l-45-15"/><path d="M0-38 23-7 25 36-12 17-42-14Z" class="wash"/><circle cy="-38" r="4" class="hot"/><path d="M55-6h33M55 3h24M55 12h16"/>',
     compare:'<circle cx="-20" r="36" class="wash"/><circle cx="20" r="36" class="dash"/><g transform="translate(-28)">'+player+'</g><g transform="translate(28)">'+player+'</g><path class="hot" d="m1-15-8 16h7l-2 14L8-3H1Z"/>',

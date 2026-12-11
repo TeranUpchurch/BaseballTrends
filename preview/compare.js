@@ -28,7 +28,7 @@ function drawSlot(index){
   box.replaceChildren();
   if(p){
     const item=element("div",null,"slotValue");
-    const title=element("strong",p.name);
+    const title=linkedText("strong",p.name,p);
     title.append(element("small",p.role+" · "+p.level+" · "+(p.performanceYear||snapshot.season)));
     const change=button("Change",()=>pickSlot(index,null));
     change.setAttribute("aria-label","Change "+p.name);
@@ -86,7 +86,7 @@ function historyPanel(subjects,club){
   const end=snapshot.dates[dateIndex];
   const dates=Scout.dates(snapshot.dates,end);
   const points=dates.map(d=>subjects.map(p=>historicalFit(p,club,d)));
-  box.append(element("h3",orgs[club]+" · fit over time"));
+  box.append(linkedText("h3",orgs[club]+" · fit over time",club));
   const recent=$("basis").value==="acquisitions";
   box.append(element("p",(recent?"Rolling "+$("window").value+"-day acquisitions":"Roster membership")+" · "+dates[0]+" to "+end+". Performance stays fixed. Dates between saved rosters use reported transactions."));
   const chart=element("div",null,"historyChart");
@@ -133,7 +133,7 @@ function historyPanel(subjects,club){
   axis.append(element("span",dates[0]),element("span",end));chart.append(axis);box.append(chart);
   const table=element("table");
   const header=table.createTHead().insertRow();
-  header.append(element("th","Date"),...subjects.map(p=>element("th",p.name)));
+  header.append(element("th","Date"),...subjects.map(p=>linkedText("th",p.name,p)));
   const body=table.createTBody();
   dates.forEach((d,i)=>{
     const tr=body.insertRow();
@@ -172,12 +172,12 @@ function renderPair(){
   }
   const {id,matches}=current;
   const left=element("div",null,"duelPanel"),right=element("div",null,"duelPanel");
-  left.append(element("span",$("pairClub").value?"Selected club":"Highest average fit","eyebrow"),element("h2",orgs[id]));
+  left.append(element("span",$("pairClub").value?"Selected club":"Highest average fit","eyebrow"),linkedText("h2",orgs[id],id));
   const cards=element("div",null,"duelCards");
   for(const [i,p] of pair.entries()){
     const row=matches[i],card=element("article",null,i?"second":"first");
     const ranked=results.map(r=>r.matches[i]).filter(Boolean);
-    card.append(element("h3",p.name),element("strong",row?row.score.toFixed(1):"—"),
+    card.append(linkedText("h3",p.name,p),element("strong",row?row.score.toFixed(1):"—"),
       element("small",row?"#"+(1+ranked.filter(r=>r.score>row.score+1e-8).length)+" of "+ranked.length+" · "+row.size+" peers":"Insufficient data"),
       button("Player profile",()=>pickPlayer(p)));
     cards.append(card);
@@ -185,7 +185,7 @@ function renderPair(){
   left.append(cards);
   if(role==="All roles")left.append(element("p","Each player is compared with their own role. Hitter power and pitcher home run rate are different stats."));
   const table=element("table"),head=table.createTHead().insertRow();
-  head.append(element("th","Stat"),...pair.map(p=>element("th",p.name)));
+  head.append(element("th","Stat"),...pair.map(p=>linkedText("th",p.name,p)));
   const body=table.createTBody();
   const names=metricGroups(pair[0].role).flatMap(g=>g.names.map(n=>preset==="blend"?info(g.key,pair[0].role)[0]+" · "+n:n));
   const values=pair.map(p=>FitModel.profile(p,preset));
@@ -203,9 +203,10 @@ function renderPair(){
   right.append(historyPanel(pair,Number(id)));
   const clubs=element("div",null,"clubRanks");
   for(const r of results){
-    const b=button(orgs[r.id],()=>{$("pairClub").value=r.id;renderPair();board.scrollIntoView({block:"start"});});
+    const b=button("",()=>{$("pairClub").value=r.id;renderPair();board.scrollIntoView({block:"start"});});
     b.append(...r.matches.map(m=>element("span",m?m.score.toFixed(1):"—")));
-    clubs.append(b);
+    b.setAttribute("aria-label","Compare against "+orgs[r.id]);
+    const line=element("div",null,"pairLink");line.append(teamLink(r.id),b);clubs.append(line);
   }
   right.append(expandable("All clubs · sorted by average fit",clubs));
   board.append(left,right);
