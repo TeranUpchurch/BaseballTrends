@@ -4,6 +4,8 @@
 
 Baseball Trends compares player tendencies with the percentile averages of all 30 MLB organizations. Explore free agents, search a player, compare farm systems, or see how a recent acquisition lined up with its destination. Every score has a metric breakdown. The project measures similarity. A score of 90 means a ten-point average percentile gap and says nothing about the probability of a signing.
 
+Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
+
 ## Working on the site
 
 Keep the daily publishing checkout on `main`. Develop in a separate checkout of `dev`. Push a tested batch to `dev` or open a PR into it. Release through a same-repository `dev` → `main` PR with **Validate site** passing. Use a merge commit and keep `dev`. Fast-forward the publisher's checkout before preparing the next publication. Publication is a separate step after merging.
@@ -37,7 +39,7 @@ node research/check_ui.cjs
 
 ## Activity report
 
-The activity-enabled build records one daily row with page loads, visits to each of the seven sections and explicit result selections. Read `daily_activity` through the **Sites database tools** for the deployed project. Ask Codex in the owning workspace to “Show Baseball Trends daily activity for the last seven UTC days, totals by section and the busiest day.” The table is private. There is no public reporting route. A static build has no collection endpoint.
+The optional server-backed build records one daily row with page loads, visits to the seven research sections and explicit result selections. Shortlist membership and visits to the shortlist stay private. Read `daily_activity` through the **Sites database tools** for the deployed project. Ask Codex in the owning workspace to “Show Baseball Trends daily activity for the last seven UTC days, totals by section and the busiest day.” The table is private. There is no public reporting route. A static build has no collection endpoint.
 
 Counts describe actions, not unique people. The starting section counts once per load. Automatic highlighting of the first result does not count as a selection. Bots, retries, blocked requests and opt-outs can affect counts. We omit user IDs, IP addresses, player names, team choices, query strings and search terms from the database. The host can still process ordinary request logs. The browser honors Global Privacy Control, Do Not Track and **Privacy → Disable activity counts**. System appearance is the default. Explicit appearance and opt-out settings use local storage.
 
