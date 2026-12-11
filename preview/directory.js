@@ -26,7 +26,7 @@ function bindLookup(input,panel,teams){
     if(teams){
       const clubs=entries.filter(([id,name])=>clean(name).includes(q)||aliases[ids.indexOf(Number(id))]?.toLowerCase()===q||(id==="120"&&["was","wsn","nats"].includes(q)));
       for(const [id,name] of clubs.slice(0,4)){
-        add(name,"Team · Roster, fits & trends",()=>{$("source").value=id;navigate("roster");});
+        add(name,"Team · Roster, fits & trends",()=>{$("source").value=id;navigate("roster",false,true);});
       }
     }
     const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
@@ -66,13 +66,13 @@ function openClubView(id,next){
   $("target").value=String(id);
   $("scope").value="all";$("basis").value="system";
   $("pool").value="external";
-  $("includeSigned").checked=false;$("marketRegion").value="domestic";
+  $("includeSigned").checked=false;$("marketRegion").value="mlb";
   if(next==="transactions"){
     tradesOnly=signingsOnly=false;
     $("moveType").value="";$("moveDays").value="90";
     $("moveScope").value="all";$("moveOrg").value=id;
   }
-  navigate(next);
+  navigate(next,false,true);
 }
 
 function clubOverview(){
@@ -87,7 +87,7 @@ function clubOverview(){
   const nav=element("div",null,"clubActions");
   for(const [next,label] of [["market","Free-agent fits"],["target","Best targets"],["transactions","Transactions"],["system","Compare systems"]]){
     nav.append(button(label,()=>{
-      if(next==="system"){$("target").value="";navigate(next);}
+      if(next==="system"){$("target").value="";navigate(next,false,true);}
       else openClubView(id,next);
     }));
   }
@@ -190,4 +190,96 @@ function signingRecap(p){
   const box=element("div");
   renderTransactionDetail({transaction,audit},box);
   return expandable("Before signing · "+orgs[deal.org]+(match?" #"+match.rank+" of "+match.total:" · Unranked"),box);
+}
+
+function transactionText(event,player){
+  const line=element("p");
+  let text=event.description;
+  const names=new Map(entries.map(([id,label])=>[label,()=>teamLink(id)]));
+  if(player?.name)names.set(player.name,()=>personLink(player));
+  while(text){
+    const first=[...names.keys()].filter(name=>text.includes(name)).sort((a,b)=>text.indexOf(a)-text.indexOf(b))[0];
+    if(!first){line.append(text);break;}
+    const at=text.indexOf(first);
+    line.append(text.slice(0,at),names.get(first)());text=text.slice(at+first.length);
+  }
+  return line;
+}
+function routeLink(label,path,go){
+  const link=element("a",label,"routeLink");
+  link.href="#"+path;
+  link.onclick=e=>{
+    e.stopPropagation();
+    if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
+    e.preventDefault();go();
+  };
+  return link;
+}
+function personLink(p){
+  return routeLink(p.name,"player/"+encodeURIComponent(profileKey(p)),()=>{
+    const match=lastRows.find(row=>row.player===p);
+    if(match&&view!=="finder"&&view!=="compare")rememberPick(match);
+    pickPlayer(p);
+  });
+}
+function teamLink(id){
+  return routeLink(orgs[id],"roster/"+id,()=>{
+    $("source").value=id;setDate(latestDate);navigate("roster",false,true);
+  });
+}
+function linkedText(tag,text,subject,cls){
+  const node=element(tag,null,cls);
+  const label=typeof subject==="object"?subject?.name:orgs[subject];
+  if(!label||!text.includes(label)){node.textContent=text;return node;}
+  const at=text.indexOf(label);
+  node.append(text.slice(0,at),typeof subject==="object"?personLink(subject):teamLink(subject),text.slice(at+label.length));
+  return node;
+}
+
+// Keep selections within the open tab. No searches or profile history are sent.
+const views=new Map(),picked=new Map();
+let carry=null,restoreRow=null,finderReady=false;
+const remembered=["filter","source","target","pool","level","prospects","marketRegion","position","throws","bats","minSample","maxAge","maxSalary","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+function saveBoard(){
+  views.set(view,{role,preset,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
+    dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});
+}
+function rememberPick(row){
+  if(!row)return;
+  carry=row.player;
+  picked.set(view,{key:profileKey(carry),club:row.org,move:row.transaction?.id});
+}
+function restoreBoard(next,keep,explicit){
+  const old=views.get(next);
+  restoreRow=null;
+  if(!keep&&!explicit&&old){
+    for(const [id,v] of Object.entries(old.values))if(id!=="sort")$(id).value=v;
+    if(!["market","international","transactions","shortlist","compare"].includes(next))setDate(old.dateIndex);
+    page=old.page;
+    if((next!=="player"||old.role===active?.role)&&(next!=="compare"||pairRole()===old.role)){
+      role=old.role;preset=old.preset;custom=old.custom;
+      selectedGroups=structuredClone(old.selectedGroups);adjustments={...old.adjustments};
+      if(preset==="blend")buildBlend();
+      if(preset==="custom")customBuild(custom);
+    }
+  }else if(!keep){
+    $("level").value=["roster","system","target"].includes(next)?"MLB":"";
+    if(next==="market"||next==="target")$("marketRegion").value="mlb";
+    if(next==="transactions")$("moveScope").value="mlb";
+  }
+  if(!explicit&&!keep){
+    restoreRow=picked.get(next)||(carry?{key:profileKey(carry)}:null);
+    if(next==="compare"&&!pair[0]&&carry&&carry.discoverable!==false)pair[0]=carry;
+    if(next==="roster"&&!old&&carry?.org)$("source").value=carry.org;
+    if(!old&&carry&&["roster","system","target"].includes(next)&&!carry.international)$("level").value=carry.level;
+    if(next==="player"&&!active&&carry){active=carry;role=active.role;}
+  }
+  if(next==="compare")role=pairRole();
+}
+function returnMode(){
+  return $("returnFirst").checked&&!$("returnBox").hidden;
+}
+function returnOrder(a,b){
+  if(returnMode())return Number(b.score!=null&&b.player.previousMLB===b.org)-Number(a.score!=null&&a.player.previousMLB===a.org);
+  return 0;
 }

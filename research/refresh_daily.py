@@ -279,6 +279,8 @@ def refresh(stage, as_of):
     from explorer_data import enrich_domestic, transaction_history, mark_absences
     from international import enrich_international
     enrich_domestic(snapshot,bios,roster_sets,status,evidence,market_free,download_all)
+    from backtest import attach_previous
+    attach_previous(snapshot)
     mark_absences(snapshot,events.values())
     transaction_history(snapshot,events.values(),parents,winter_teams)
     enrich_international(snapshot,stage,download_all)

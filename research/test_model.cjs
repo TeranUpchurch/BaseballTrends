@@ -42,3 +42,10 @@ assert.equal(match.score,100-100/6);
 assert.equal(match.gaps[0],40/3);
 assert.equal(model.compare(pool[0],111,nearest,"season",-1).neighbors.some(q=>q.id===1),false);
 assert.equal(model.compare(outsider,111,nearest,"season",[1,0]).neighbors[0].id,2);
+
+vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/finder.js"),"utf8")+";this.rule=evaluateRule",context);
+for(const op of ["min","max","equal","near"])assert.equal(context.rule(70,op,70),true);
+for(const op of ["above","below"])assert.equal(context.rule(70,op,70),false);
+assert.equal(context.rule(null,"near",20),false);
+assert.equal(context.rule(79,"max",80),true);
+assert.equal(context.rule(79,"min",80),false);

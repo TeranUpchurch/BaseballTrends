@@ -470,3 +470,41 @@ nav a[aria-current=page]:after{background:var(--tone)}
 #localLookup{z-index:3}
 [data-section=roster] .clubRanks+.clubRanks{margin-top:6px}
 [data-palette=dark] .profileBody .contributors button:hover{background:var(--mint)}
+
+.routeLink{color:inherit;text-decoration:none;font-weight:inherit}
+.routeLink:hover,.routeLink:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.line{position:relative;cursor:pointer;font-weight:550;font-size:.92rem}
+.line .routeLink{position:relative;z-index:1}
+.line .order{padding:0;border:0;background:transparent;min-height:0;position:static}
+.line .order:after{position:absolute;inset:0;content:""}
+.line:has(.order[aria-pressed=true]){background:var(--tint);box-shadow:inset 3px 0 var(--tone)}
+.line:has(.order:focus-visible){outline:2px solid var(--tone);outline-offset:-3px}
+[data-palette=dark] .line:hover{background:var(--mint)}
+#returnBox{display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
+#returnBox input{width:16px;height:16px;min-height:0;accent-color:var(--tone)}
+#returnBox[hidden]{display:none}
+.queryPanel{background:var(--surface);border-radius:20px;border:1px solid var(--rule);padding:20px;margin:12px 0}
+.queryPanel p,.queryPanel small{display:block;color:var(--muted);font-size:.82rem}
+.queryHead,.queryRule{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.queryRule{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;align-items:end;border-top:1px solid var(--rule);margin-top:14px;padding-top:12px}
+.queryPanel :is(select,input){display:block;width:100%;min-width:0;margin-top:5px}
+.queryActions{display:flex;gap:10px;margin-top:16px}
+#addRule{background:var(--tint);color:var(--tone)}
+.queryTable{overflow:auto;margin-block:12px}
+.queryTable table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+.queryTable :is(th,td){padding:10px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+.queryTable :is(th,td):nth-child(-n+2){text-align:left}
+.queryTable a{font-weight:600;color:var(--tone)}
+@media(max-width:850px){
+  .queryPanel{padding:14px}
+  .queryHead,.queryRule{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .queryRule label:first-child{grid-column:1/-1}
+}
+
+.pairLink{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;border-bottom:1px solid var(--rule)}
+.pairLink button{width:auto;grid-template-columns:3em 3em;border:0}
+.queryPanel label{min-width:0}
+.queryRule>label:first-child{display:grid;grid-template-columns:1fr 1.6fr;gap:5px}
+.queryRule>label:first-child input{grid-column:1}
+.queryRule>label:first-child select{grid-column:2}
+@media(max-width:1050px){.queryRule>label:first-child{display:block}}
