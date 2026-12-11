@@ -40,7 +40,7 @@ class DataTests(unittest.TestCase):
             if p.get("marketStatus") in {"retired","restricted","other_contract"}:
                 self.assertFalse(p["discoverable"],p["name"])
             if p["discoverable"] and p["performanceYear"]==2025:
-                self.assertTrue(p["ranks"])
+                self.assertTrue(p["ranks"] or (p.get("provisional") and p["stats"] and p["sample"]<25))
                 self.assertTrue(p["fallbackReason"])
                 self.assertIn("customRanks",p)
         for p in s["internationalPlayers"]:

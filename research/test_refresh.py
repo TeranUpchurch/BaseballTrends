@@ -16,6 +16,24 @@ class TransactionsTest(unittest.TestCase):
     def run_events(self,events,roster=None):
         return reconcile(roster or {},events,self.parents,"2026-12-10",{695})
 
+    def test_retirement_survives_admin_moves_until_new_contract(self):
+        retired=dict(event(1,"Status Change",111),description="Club placed player on the retired list.")
+        rows=[retired,event(2,"Assigned",533),event(3,"Released",533)]
+        members,status,_,_=self.run_events(rows,{7:111})
+        self.assertEqual(status[7],"retired")
+        self.assertNotIn(7,members)
+        members,status,_,_=self.run_events(rows+[event(4,"Signed as Free Agent",158)])
+        self.assertEqual((members[7],status[7]),(158,"signed"))
+
+    def test_rehab_is_not_retirement(self):
+        from explorer_data import mark_absences
+        row=dict(event(1,"Assigned",533),description="Sent player on a rehab assignment.")
+        player=dict(id=7,performanceYear=2025)
+        snapshot=dict(season=2026,dates=["2026-12-10"],players=[player])
+        mark_absences(snapshot,[row])
+        self.assertEqual(player["injuryHistory"],row["date"])
+        self.assertEqual(self.run_events([row])[0][7],111)
+
     def test_market_projections(self):
         p=dict(name="Test Player",id=1,free=True)
         line=dict(playerName=p["name"],free_agent_status="IS_FA",med_years=3,med_aav=9000000,war_proj=0)
