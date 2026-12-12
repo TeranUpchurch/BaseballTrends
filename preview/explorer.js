@@ -328,13 +328,17 @@ function pickPlayer(p) {
 
 }
 
-function navigate(next,keep=false,explicit=false){
+function navigate(next,keep=false,explicit=false,part=""){
+  closeMenus();
+  if(next==="transactions"&&part){
+    tradesOnly=part==="trades";signingsOnly=part==="signings";
+  }
 
   if(!Object.hasOwn(labels,next)) next="market";
   if(!keep&&next!==view)setDate(latestDate);
 
   if(next!==view){
-    $("rankOptions").setAttribute("aria-expanded","false");
+    closeEditors();
     if(!keep)adjustments={};
     $("advanced").hidden=true;
     $("advancedButton").setAttribute("aria-expanded","false");
@@ -351,10 +355,15 @@ function navigate(next,keep=false,explicit=false){
   if(!keep){$("level").value="";$("prospects").value="";role=next==="player"?(active?.role||"All roles"):"All roles";preset="season";clearFilters(false);}
 
   restoreBoard(next,keep,explicit);
-  const route=next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
+  if(next==="transactions"&&part){
+    $("moveType").value="";$("moveDays").value="90";$("moveOrg").value="";$("filter").value="";
+    page=0;restoreRow=null;
+  }
+  const route=part?next+"/"+part:next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
     next==="roster"&&$("source").value?"roster/"+$("source").value:next;
   if(location.hash!=="#"+route)history.pushState(null,"","#"+route);
 
+  if(next==="predictions")openScores(part==="accuracy");
   controls();
   if(!keep&&!explicit&&views.has(next)&&[...$("sort").options].some(o=>o.value===views.get(next).values.sort))$("sort").value=views.get(next).values.sort;
   render();
@@ -476,7 +485,7 @@ function setPreset(key){
 
   if(preset!==key)adjustments={};
   preset=key;page=0;chosen=null;
-  if(key==="blend")buildBlend();
+  if(key==="blend"){buildBlend();$("blendPanel").hidden=false;}
 
   controls();render();
 
@@ -516,6 +525,7 @@ function controls(){
   $("transactionFilters").hidden=!moves;
   $("transactionAudit").hidden=!moves||tradesOnly||signingsOnly;
   $("moveType").parentElement.hidden=tradesOnly||signingsOnly;
+  if(moves)$("mobileView").value=signingsOnly?"signings":tradesOnly?"trades":"transactions";
   $("signings").setAttribute("aria-pressed",String(signingsOnly));
   $("trades").setAttribute("aria-pressed",String(tradesOnly));
   $("allMoves").setAttribute("aria-pressed",String(!tradesOnly&&!signingsOnly));
@@ -537,7 +547,7 @@ function controls(){
   groupMenu(keys);
   $("mix").hidden=roster||(duel&&role==="All roles")||(playerView&&role==="Unknown");
   $("mix").textContent=preset==="blend"?"Edit mix · "+selectedGroups.length:"Mix stat groups";
-  $("blendPanel").hidden=roster||preset!=="blend";
+  if(roster||preset!=="blend")$("blendPanel").hidden=true;
   $("blendRole").hidden=true;$("blendEditor").hidden=false;
   $("mix").setAttribute("aria-expanded",String(!$("blendPanel").hidden));
   weightEditor();
@@ -614,8 +624,8 @@ function renderSalary(p,box) {
   box.append(expandable("Salary & contract",section));
 }
 
-$("viewMatches").addEventListener("click",jumpToResults);
-$("quickResults").addEventListener("click",jumpToResults);
+$("viewMatches").addEventListener("click",viewResults);
+$("quickResults").addEventListener("click",viewResults);
 $("swapClubs").addEventListener("click",()=>{
   const source=$("source"),target=$("target");
   [source.value,target.value]=[target.value,source.value];
@@ -788,7 +798,7 @@ function render(){
   if(view==="finder"||view==="predictions"){
     $("clubHub").hidden=true;
     for(const selector of [".toolbar","#settings","#selection",".work",".filters","#levelTabs","#download"])document.querySelector(selector).hidden=true;
-    if(view==="predictions"){openForecast();return;}
+    if(view==="predictions"){if(!$("projectionBoard").hidden)openForecast();return;}
     if(!finderReady){setupFinder();finderReady=true;}
     return;
   }
@@ -815,6 +825,8 @@ function render(){
   $("findPlayer").hidden=view!=="shortlist";
   $("selection").hidden=!prompt||(view==="player"&&!active);
   $("settings").hidden=!!prompt;
+  const filtersUsed=["position","throws","bats","minSample","maxAge","maxSalary"].filter(id=>$(id).value).length;
+  document.querySelector(".filters summary").textContent=filtersUsed?"More filters · "+filtersUsed+" active":"More filters";
   $("swapClubs").hidden=view!=="system"||!!prompt;
   document.querySelector(".work").hidden=!!prompt;
   document.querySelector(".filters").hidden=!!prompt||["player","transactions"].includes(view);
@@ -850,8 +862,8 @@ function render(){
   };
   $("boardTitle").textContent=titles[view];
   if(view==="system")$("boardTitle").replaceChildren(teamLink($("source").value)," to ",teamLink($("target").value));
-  else if(view==="player")$("boardTitle").replaceChildren(personLink(active));
-  else if(view==="roster")$("boardTitle").replaceChildren(teamLink($("source").value));
+  else if(view==="player")$("boardTitle").textContent=active.name;
+  else if(view==="roster")$("boardTitle").textContent=source;
   else if(target&&titles[view]?.includes(target))$("boardTitle").replaceChildren(linkedText("span",titles[view],$("target").value));
   $("download").hidden=!lastRows.length;
   $("download").title="Export all "+lastRows.length.toLocaleString()+" filtered results";
@@ -879,48 +891,37 @@ function render(){
   const list=$("list");list.replaceChildren();list.scrollTop=0;
   const legend=document.querySelector(".chartlegend");
   legend.firstElementChild.textContent=view==="player"?"Organization":bestPerPlayer()?"Player / best fit":view==="transactions"?"Player / move":"Player / position";
-  legend.lastElementChild.textContent=view==="roster"?"Select for fits":"Percentile fit · 0–100";
+  legend.lastElementChild.textContent=view==="roster"?"Select to preview":"Percentile fit · 0–100";
 
   const fragment=document.createDocumentFragment();
   lastRows.slice(start,start+size).forEach((row,i)=>{
 
-    const p=row.player; const line=element("div",null,"line");
-    const select=button(String(start+i+1).padStart(2,"0"),()=>{
+    const p=row.player;
+    const line=button("",()=>{
       rememberPick(row);
-
-      if(view==="roster"){countActivity("profile");pickPlayer(p);return;}
-
       chosen=start+i;showDetail();countActivity("profile");
-
       if(window.matchMedia("(max-width:850px), (max-height:599px)").matches){
         $("inspect").focus({preventScroll:true});
         $("inspect").scrollIntoView({block:"start"});
-      }else if($("inspect").getBoundingClientRect().top<55){
-        document.querySelector(".work").scrollIntoView({block:"start"});
       }
-
-    }, "order");
-    select.setAttribute("aria-label","Inspect "+(view==="player"?orgs[row.org]:p.name));
-    select.setAttribute("aria-pressed","false");
-
-    select.dataset.index=start+i;
-    const title=element("span");title.append(view==="player"?teamLink(row.org):personLink(p));
-
-    title.append(linkedText("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role)),row.transaction?(row.transaction.toOrg||row.transaction.fromOrg):row.org));
-
+    }, "line");
+    line.setAttribute("aria-label","Inspect "+(view==="player"?orgs[row.org]:p.name));
+    line.setAttribute("aria-pressed","false");
+    line.dataset.index=start+i;
+    const title=element("span",view==="player"?orgs[row.org]:p.name);
+    title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
     if(row.transaction?.type==="Signed as Free Agent"){
       const actual=row.audit[$("basis").value];
       title.append(element("span",actual?"Signing club · #"+actual.rank+" of "+actual.total:row.audit.reason?"Before coverage":"Insufficient data","sortValue"));
     }
-    if(row.transaction&&tradesOnly)title.append(linkedText("span",row.org?"Best · "+orgs[row.org]:"No pre-trade score",row.org,"sortValue"));
-    if(signedMarket()&&!p.free)title.append(linkedText("span","Signed · "+orgs[p.org],p.org,"sortValue"));
+    if(row.transaction&&tradesOnly)title.append(element("span",row.org?"Best · "+orgs[row.org]:"No pre-trade score","sortValue"));
+    if(signedMarket()&&!p.free)title.append(element("span","Signed · "+orgs[p.org],"sortValue"));
     if(p.provisional&&view!=="player")title.append(element("small","2025 · Small sample"));
     if(returnMode()&&p.previousMLB&&p.previousMLB===row.org)title.append(element("small","Previous club · priority"));
     const caption=sortCaption(p);
     if(caption&&view!=="player"&&view!=="transactions")title.append(element("span",caption,"sortValue"));
     const track=element("span",null,"track");if(row.score!=null){const fill=element("i");fill.style.width=row.score+"%";track.append(fill);}else track.style.visibility="hidden";
-
-    line.append(select,title,track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
+    line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
 
   });
 
@@ -938,7 +939,7 @@ function render(){
 // Keyboard navigation follows the same selection path as pointer clicks.
 $("list").addEventListener("keydown",event=>{
   if(!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
-  const rows=[...$("list").querySelectorAll(".line .order")];
+  const rows=[...$("list").querySelectorAll(".line")];
   if(!rows.length)return;
   event.preventDefault();
   const index=rows.indexOf(document.activeElement);
@@ -1073,8 +1074,8 @@ function showDetail(){
   savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
 
-  $("name").replaceChildren(personLink(p));
-  if(p.org)$("identity").replaceChildren(linkedText("span",metadata(p),p.org));
+  if(view!=="player")$("name").replaceChildren(personLink(p));
+  if(p.org&&view!=="roster")$("identity").replaceChildren(linkedText("span",metadata(p),p.org));
   if(p.provisional)$("identity").append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
   const bio=element("div"),statistics=element("div");
   const content=element("div");
@@ -1210,11 +1211,22 @@ function showDetail(){
   }
   const fit=element("div");
   fit.append(...box.childNodes);
+  if(view==="roster"){
+    const ranks=allTeams(p).slice(0,5);
+    const top=element("section",null,"rosterPreview");
+    top.append(element("h3",ranks.length?"Top team fits":"No rated fits for this profile"));
+    for(const match of ranks){
+      const line=element("div");
+      line.append(teamLink(match.org),element("strong",match.score.toFixed(1)));
+      top.append(line);
+    }
+    fit.prepend(top);
+  }
   const tabs=$("detailTabs");
   const panes=[["Fit",fit],["Stats",statistics],["All metrics",null]];
   const seeAll=button("Compare all metrics →",()=>{choose(2);$("inspect").scrollTop=0;tabs.scrollIntoView({block:"nearest"});},"seeMetrics");
   const summary=fit.querySelector(".fitOverview");
-  if(summary)summary.append(seeAll);else fit.prepend(seeAll);
+  if(summary)summary.append(seeAll);else fit.append(seeAll);
   if(!row?.transaction&&dateIndex===latestDate&&signing(p))fit.prepend(signingRecap(p));
   if(view==="player"){
     if(p.forecast)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
@@ -1240,10 +1252,21 @@ function showDetail(){
 }
 
 setupDirectory();
+setupMenus();
+$("showScores").onclick=()=>openScores(true,true);
+$("showProjections").onclick=()=>{openScores(false,true);openForecast();};
+document.querySelectorAll("[data-kind]").forEach(a=>a.onclick=e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();navigate("transactions",false,false,a.dataset.kind);
+});
 
 document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEventListener("click",e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();
+  if(a.dataset.view==="transactions"){
+    tradesOnly=signingsOnly=false;
+    navigate("transactions",false,true);$("moveType").value="";render();return;
+  }
   navigate(a.dataset.view||"market");
 }));
 
@@ -1254,14 +1277,27 @@ function routeFromHash(){
     setDate(latestDate);
   }
   if(section==="roster"){$("source").value=orgs[key]?key:"";setDate(latestDate);}
-  navigate(section||"market",false,!!key);
+  const part=section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
+  if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
+  navigate(section||"market",false,!!key&&!part,part);
 }
 window.addEventListener("popstate",routeFromHash);
 
-const sections=[...document.querySelectorAll("[data-view]")];
-options($("mobileView"),sections.map(a=>[a.dataset.view,a.textContent]),"market");
+for(const item of document.querySelector(".navinner").children){
+  if(item.dataset.view)$("mobileView").add(new Option(item.textContent,item.dataset.view));
+  else{
+    const group=element("optgroup");group.label=item.querySelector("button").textContent;
+    for(const a of item.querySelectorAll("a"))group.append(new Option(a.textContent,a.dataset.view||a.dataset.kind));
+    $("mobileView").append(group);
+  }
+}
 readSaved();savedCount();
-$("mobileView").addEventListener("change",()=>navigate($("mobileView").value));
+$("mobileView").addEventListener("change",()=>{
+  const next=$("mobileView").value;
+  if(["trades","signings"].includes(next))navigate("transactions",false,false,next);
+  else if(next==="transactions")document.querySelector('[data-view="transactions"]').click();
+  else navigate(next);
+});
 
 $("advancedButton").addEventListener("click",()=>{const a=$("advanced");a.hidden=!a.hidden;$("advancedButton").setAttribute("aria-expanded",String(!a.hidden));});
 
@@ -1280,6 +1316,7 @@ $("rankOptions").onclick=()=>{
 for(const id of ["trades","allMoves","signings"])$(id).onclick=()=>{
   tradesOnly=id==="trades";
   signingsOnly=id==="signings";
+  history.replaceState(null,"",id==="allMoves"?"#transactions":"#transactions/"+id);
   if(tradesOnly||signingsOnly){$("moveDays").value="90";}
   else $("moveType").value="";
   page=0;chosen=null;controls();render();

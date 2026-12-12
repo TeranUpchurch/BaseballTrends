@@ -75,15 +75,15 @@ function showForecast(){
   }
   for(const row of rows){
     const {p,best}=row;
-    const line=element("div",null,"forecastLine");
-    const names=element("div");
+    const line=button("",()=>select(row,true),"forecastLine");
+    const names=element("span");
     const dest=element("small");
-    dest.append(p.forecast.position+" · ",teamLink(best.org));
-    names.append(personLink(p),dest);
-    row.control=button(shareLabel(best.share)+"  ›",()=>select(row,true));
+    dest.append(p.forecast.position+" · "+orgs[best.org]);
+    names.append(p.name,dest);
+    row.control=line;
     row.control.setAttribute("aria-label","Predictions for "+p.name+" · "+shareLabel(best.share));
     row.control.setAttribute("aria-pressed","false");
-    line.append(names,row.control);list.append(line);
+    line.append(names,element("strong",shareLabel(best.share)+"  ›"));list.append(line);
   }
   select(selected,false);
   list.scrollTop=Math.max(0,selected.control.offsetTop-list.clientHeight/2);
@@ -98,7 +98,11 @@ function forecastDetail(p,ranked,best){
   const meta=element("div",null,"forecastMeta");
   meta.append(element("strong","Destination"),element("small","Model share"));
   const explanation=element("section",null,"forecastWhy"),chart=element("div",null,"forecastChart");
-  detail.append(heading,meta,chart,explanation);
+  const back=button("↑ Back to players",()=>{
+    const selected=$("forecastList").querySelector('[aria-pressed="true"]');
+    selected?.focus({preventScroll:true});selected?.scrollIntoView({block:"center"});
+  },"forecastBack");
+  detail.append(back,heading,meta,chart,explanation);
   const more=element("details",null,"forecastMore");
   more.append(element("summary","Other destinations ("+(ranked.length-10)+")"));
   function explain(row,index){
@@ -127,7 +131,7 @@ function forecastDetail(p,ranked,best){
     const item=element("div",null,"forecastRank");
     const control=button("",()=>{
       explain(row,i);
-      if(explanation.getBoundingClientRect().bottom>innerHeight)explanation.scrollIntoView({block:"nearest"});
+      item.after(explanation);
     });
     const bar=element("span",null,"track"),fill=element("i");
     fill.style.width=100*row.share/ranked[0].share+"%";
@@ -141,8 +145,8 @@ function forecastDetail(p,ranked,best){
   chart.append(more);
   more.open=ranked.indexOf(best)>=10;
   explain(best,ranked.indexOf(best));
-  const methods=button("View test results",()=>{
-    $("forecastStudy").open=true;$("forecastStudy").scrollIntoView({block:"start"});
+  const methods=button("Compare model accuracy",()=>{
+    openScores(true,true);$("showScores").focus();
   },"seeMetrics");
   detail.append(methods);
 }

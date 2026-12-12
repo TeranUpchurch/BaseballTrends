@@ -29,6 +29,8 @@ function countActivity(event){
     cache:"no-store",redirect:"error",keepalive:true}).catch(()=>{});
 }
 function jumpToResults(){
+  const standalone=document.querySelector("#finder:not([hidden]) #found,#predictions:not([hidden]) #accuracy:not([hidden]) #scoreSummary,#predictions:not([hidden]) #projectionBoard:not([hidden]) #forecastListTitle");
+  if(standalone){standalone.tabIndex=-1;standalone.scrollIntoView({block:"center"});standalone.focus({preventScroll:true});return;}
   const pairResults=document.getElementById("pairBoard");
   if(!pairResults.hidden){pairResults.scrollIntoView({block:"start"});return;}
   const target=document.getElementById("selection").hidden?
