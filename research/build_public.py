@@ -9,9 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
-ASSETS=("explorer.css","explorer.js","model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","experience.js","brand.svg","field.svg","refresh.json")
+ASSETS=("explorer.css","explorer.js","model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","experience.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
-PLAYER_FIELDS=set("previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
+PLAYER_FIELDS=set("forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
 CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests"
@@ -30,6 +30,12 @@ def reviewed_player(player):
         raise ValueError("Review new biography fields before publishing")
     if set(out.get("projection",{}))-{"year","war","years","aav"}:
         raise ValueError("Review new projection fields before publishing")
+    prediction=out.get("forecast")
+    if prediction:
+        if set(prediction)!={"position","previous","price","teams"} or len(prediction["teams"])!=29:
+            raise ValueError("Review destination fields")
+        if any(len(row)!=10 or any(type(n)!=int for n in row) for row in prediction["teams"]):
+            raise ValueError("Unexpected club signal")
     prior=out.get("priorLine",{})
     if set(prior)-{"year","level","org","stats"} or set(prior.get("stats",{}))-set("plateAppearances avg obp slg ops homeRuns baseOnBalls strikeOuts battersFaced inningsPitched era whip".split()):
         raise ValueError("Review historical season fields")
@@ -88,7 +94,7 @@ def render(snapshot):
         scripts.append(f'<script src="{name}" defer></script>')
     html=(SOURCE/"index.html").read_text(encoding="utf8")
     html=html.replace('<script src="current.js"></script>',"".join(scripts))
-    for name in ("model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","explorer.js"):
+    for name in ("model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","explorer.js"):
         html=html.replace(f'<script src="{name}">',f'<script src="{name}" defer>')
     html=html.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">')
     output["index.html"]=html.encode("utf8")

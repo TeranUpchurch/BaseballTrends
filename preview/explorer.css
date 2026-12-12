@@ -508,3 +508,53 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .queryRule>label:first-child input{grid-column:1}
 .queryRule>label:first-child select{grid-column:2}
 @media(max-width:1050px){.queryRule>label:first-child{display:block}}
+
+body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
+[data-palette=dark] body[data-section=predictions]{--tone:#b9baff}
+.forecastControls,.forecastPanel{background:var(--surface);border:1px solid var(--rule);border-radius:19px;min-width:0}
+.forecastControls{display:grid;grid-template-columns:1fr 1.15fr .9fr 1.3fr auto;align-items:end;padding:18px;gap:14px}
+.forecastControls label{min-width:0}
+.forecastControls :is(input,select){display:block;width:100%;min-width:0;margin-top:6px}
+#returnChoice{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+#returnChoice[hidden]{display:none}
+#returnChoice input{width:17px;height:17px;min-height:0;margin:0;accent-color:var(--tone)}
+#forecastContext,.forecastPanel small,.forecastWhy p{font-size:.82rem;color:var(--muted)}
+#forecastContext{margin:12px 0 16px}
+.forecastWork{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:start;gap:18px}
+.forecastPanel{overflow:hidden;font-variant-numeric:tabular-nums;scroll-margin-top:70px}
+#forecastListTitle,.forecastLine,.forecastMeta,.forecastFactor{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--rule)}
+#forecastListTitle small{text-align:right}
+#forecastList{position:relative;overflow:auto;max-height:min(75vh,800px)}
+.forecastLine{position:relative;cursor:pointer;font-weight:600;font-size:.94rem}
+.forecastLine small,.forecastFactor small{display:block;font-weight:400;margin-top:3px}
+.forecastLine button{position:static;border:none;background:transparent;color:var(--tone);white-space:nowrap}
+.forecastLine button:after{content:"";position:absolute;inset:0}
+.forecastLine a{position:relative;z-index:1}
+.forecastLine:has([aria-pressed=true]),.forecastRank:has([aria-pressed=true]),.forecastLine:hover,.forecastRank:hover{background:var(--tint)}
+.forecastHero{background:linear-gradient(125deg,#242739,#3b4067);color:#fff;padding:22px}
+.forecastHero h2{font-size:1.7rem;margin:0;letter-spacing:-.04em}
+.forecastHero p{font-size:.86rem;margin:5px 0 0;color:#e4e6ff}
+.forecastMeta,.forecastRank,.forecastFactor{font-size:.87rem}
+.forecastRank{display:grid;grid-template-columns:24px minmax(0,1.2fr) minmax(0,1fr);padding:0 18px;align-items:center;gap:6px}
+.forecastRank button{background:none;display:flex;gap:12px;padding:0;align-items:center;border:none;min-height:38px;font-size:.85rem}
+.forecastRank .track{flex:1;height:6px}
+.forecastRank .track i{display:block;height:100%;background:var(--tone)}
+.forecastRank button strong{min-width:4em;text-align:right}
+.forecastMore summary{padding:12px 18px;font-size:.86rem}
+.forecastWhy{margin:6px 18px;border-top:1px solid var(--rule)}
+.forecastWhy h3{margin:14px 0 0}
+.forecastFactor{padding:10px 0}
+.forecastFactor strong{font-size:.8rem;color:var(--tone);white-space:nowrap}
+.forecastWhy>small{display:block;margin-top:8px}
+#forecastDetail>.seeMetrics{margin:8px 16px 16px}
+#forecastStudy{scroll-margin-top:72px}
+@media(max-width:1100px){.forecastControls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.forecastWork{grid-template-columns:1fr}#forecastList{max-height:38vh}}
+@media(max-width:520px){
+  .forecastControls{padding:12px;gap:8px}
+  .forecastControls :is(input,select){font-size:.84rem}
+  #returnChoice{grid-column:1/-1}
+  .forecastRank{padding:4px 10px;grid-template-columns:18px minmax(0,1.4fr) minmax(0,1fr);font-size:.8rem}
+  .forecastRank button{gap:3px}
+  .forecastLine,#forecastListTitle{padding:11px 12px}
+}
