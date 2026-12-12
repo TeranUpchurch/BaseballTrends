@@ -224,7 +224,9 @@ def transaction_history(snapshot,events,parents,winter_teams=()):
         if when<cutoff or not affiliated:
             continue
         arrival=kind in acquisition_types and bool(destination) and (kind=="Signed as Free Agent" or source!=destination)
-        transactions.append(dict(id=event["id"],playerId=pid,name=event["person"].get("fullName","Player "+str(pid)),
+        # MLB assigns the same event ID to every player in a package.
+        row_id=event["id"]*10_000_000+pid
+        transactions.append(dict(id=row_id,playerId=pid,name=event["person"].get("fullName","Player "+str(pid)),
             date=when,type=kind,fromOrg=source,toOrg=destination,arrival=arrival,
             majorLeague=to_id in orgs or from_id in orgs,
             description=event.get("description",kind),

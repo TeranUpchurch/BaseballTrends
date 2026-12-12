@@ -184,7 +184,7 @@ def refresh(stage, as_of):
                if t.get("parentOrgId",t["id"]) in SLUGS}
     if len(set(parents.values())) != 30:
         raise ValueError("Incomplete MLB organization directory")
-    events = {e["id"]:e for name,_ in tx_jobs for e in read_json(stage,name,"transactions")}
+    events = {(e["id"],(e.get("person") or {}).get("id")):e for name,_ in tx_jobs for e in read_json(stage,name,"transactions")}
     if not events:
         raise ValueError("Empty transaction history")
     roster_sets, bios = defaultdict(set), {}

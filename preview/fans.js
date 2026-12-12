@@ -45,7 +45,7 @@ const FanDesk=(()=>{
     return block;
   }
   const previous=new Map();
-  function timeline(parent,items,topic){
+  function timeline(parent,items,topic,limit=12){
     if(topic&&items.length){
       const marker="bt.seen."+topic;
       if(!previous.has(marker))previous.set(marker,preference(marker));
@@ -55,7 +55,7 @@ const FanDesk=(()=>{
       remember(marker,items[0].date);
     }
     if(!items.length)parent.append(node("p","No moves in the current transaction window."));
-    for(const t of items){
+    for(const t of items.slice(0,limit)){
       const line=node("div",null,"fanEvent");
       line.append(node("small",t.date+" · "+t.type),node("div",t.description||t.name));parent.append(line);
     }
@@ -108,6 +108,7 @@ const FanDesk=(()=>{
     hero.append(node("p",major+" MLB profiles   ·   "+(members.length-major)+" other levels   ·   "+events.filter(t=>t.arrival&&t.toOrg==team).length+" arrivals in the transaction window"));
     const actions=node("div",null,"fanBar");
     actions.append(teamLink(team),button("Free agents",()=>openClubView(team,"market")),button("Transactions",()=>openClubView(team,"transactions")),button("Simulate trade",()=>start(team)));
+    actions.append(button("Team needs",()=>goClub("needs",team)),button("Control calendar",()=>goClub("control",team)));
     actions.firstChild.textContent="Roster & trends";hero.append(actions);box().append(hero);
     const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),feed=card("Recent moves"),watch=card("On your radar");
     targets.append(select("Target role",[["","All roles"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
@@ -115,7 +116,7 @@ const FanDesk=(()=>{
     for(const [p,n] of top)targets.append(row(identity(p),score(n),save(p)));
     if(!top.length)targets.append(node("p","No scored free agents for this role."));
     targets.append(node("small","Season fit out of 100 · All levels contribute to the club profile."));
-    timeline(feed,events.slice(0,5),"club."+team);
+    timeline(feed,events,"club."+team,5);
     const watching=known().filter(p=>saved.has(profileKey(p))||state.lists.some(l=>l.keys.includes(profileKey(p))));
     for(const p of watching.slice(0,6))watch.append(row(identity(p),score(fit(p,team))));
     if(!watching.length)watch.append(node("p","Save a player to see their fit here."));
@@ -169,16 +170,328 @@ const FanDesk=(()=>{
     }
     if(!watching.length)profiles.append(node("p","Search above to add your first player."));
     const ids=new Set(watching.map(p=>p.id));
-    timeline(feed,moves().filter(t=>ids.has(t.playerId)).slice(0,12),list?null:"shortlist");
+    timeline(feed,moves().filter(t=>ids.has(t.playerId)),list?null:"shortlist");
     grid.append(profiles,feed);box().append(panel,grid);
   }
 
+  // The stock on hand is calculated from current assignments, once per roster.
+  const terms=window.currentFit.office?.terms||{},season=window.currentFit.season;
+  const money=n=>n==null?"Unknown":(n<0?"−":"")+"$"+Math.abs(n).toFixed(1)+"M";
+  const amount=n=>n>0?"+"+money(n):money(n);
+  let depthCache,roleNeed="",pool="free",expiry="1",auditCache;
+  function depths(){
+    return depthCache??=Office.depth(snapshot.players,Object.keys(orgs),season);
+  }
+  function goClub(next,id){
+    team=String(id);roleNeed="";navigate(next,false,true,team);
+  }
+  function clubHeader(next){
+    const id=location.hash.split("/")[1];
+    team=clubs(id)?id:team||state.teams[0]||"";
+    const bar=node("div",null,"fanBar");
+    bar.append(select("Choose organization",[["","Choose a team"],...entries],team,v=>{
+      team=v;roleNeed="";history.replaceState(null,"","#"+next+(v?"/"+v:""));draw();
+    }));
+    if(team){
+      bar.append(button("Team dashboard",()=>openClub(team)),button(next==="needs"?"Control calendar":"Team needs",()=>goClub(next==="needs"?"control":"needs",team)),button("Simulate trade",()=>start(team)));
+      document.title=orgs[team]+" · "+labels[next][0]+" · Baseball Trends";
+    }
+    box().append(bar);
+    if(!team){
+      const grid=node("div",null,"fanClubs");
+      for(const [id,name] of entries){
+        const b=button(name,()=>goClub(next,id));b.prepend(clubMark(id));grid.append(b);
+      }
+      box().append(grid);
+    }
+    return Boolean(team);
+  }
+  function startTarget(p){
+    sides=[team,String(p.org)];packages=[[],[p]];edits={};scenarios={};navigate("trade");
+  }
+  let partnerPosition="";
+  function partners(){
+    if(!clubHeader("partners"))return;
+    const board=card("Where rosters line up"),table=depths();
+    const offered=(from,to,pos="")=>Office.positions.flatMap(k=>{
+      const source=table[from][k],target=table[to][k];
+      if((pos&&k!==pos)||source.thin||!source.players.length||target.score<=source.score)return [];
+      const gap=target.score-source.score;
+      return source.players.filter(p=>!terms[p.id]?.restriction).map(p=>({
+        p,gap,k,v:Office.asset(p,terms,{season})?.value,fit:fit(p,to)
+      })).filter(a=>a.v>0&&a.fit!=null);
+    });
+    const results=[];
+    for(const [id] of entries){
+      if(id===team)continue;
+      const returns=offered(id,team,partnerPosition),send=offered(team,id);
+      let best=null;
+      for(const a of returns)for(const b of send){
+        if(a.p.id===b.p.id)continue;
+        const balance=1-Office.gap(a.v,b.v);
+        if(balance<.65)continue;
+        const index=.4*(a.gap+b.gap)/2+.4*balance*100+.2*(a.fit+b.fit)/2;
+        if(!best||best.index<index)best={id,a,b,index};
+      }
+      if(best)results.push(best);
+    }
+    const bar=node("div",null,"fanBar");
+    bar.append(select("Position to acquire",[["","All positions"],...Office.positions.map(k=>[k,k])],partnerPosition,v=>{partnerPosition=v;draw();}));
+    board.append(bar,node("p","One hypothetical swap per club. Each side receives a player at a position where its need score is higher. Filters exclude unpriced players, negative or zero values and flagged restrictions."));
+    board.append(node("small","Ranked by relative need gaps (40%), value balance (40%) and season fit (20%). Default assumptions only. Availability is unverified."));
+    box().append(board);
+    const grid=node("div",null,"fanGrid");
+    if(!results.length)board.append(node("p","No matching pairs. Try another position or build a trade manually."));
+    for(const {id,a,b} of results.sort((x,y)=>y.index-x.index)){
+      const panel=card();
+      const heading=node("h3");heading.append(clubMark(id),teamLink(id));panel.append(heading);
+      for(const [label,candidate] of [["Receive",a],["Send",b]]){
+        const info=identity(candidate.p);
+        const receiver=label==="Receive"?team:id;
+        info.append(node("small",money(candidate.v)+" · "+candidate.fit.toFixed(1)+" fit · "+candidate.k+" need #"+table[receiver][candidate.k].rank));
+        panel.append(row(node("strong",label),info));
+      }
+      panel.append(row(button("Try this deal",()=>{
+        sides=[team,id];packages=[[b.p],[a.p]];levels=["MLB","MLB"];edits={};scenarios={};assumptions={season};navigate("trade");
+      },"fanPrimary"),node("small",money(Math.abs(a.v-b.v))+" gap")));
+      grid.append(panel);
+    }
+    box().append(grid);
+  }
+  function control(){
+    if(!clubHeader("control"))return;
+    const panel=card("Control calendar");
+    const current=roster(team).filter(p=>p.level==="MLB");
+    const sections=[["1","One year"],["2","Two years"],["3","3+ years"],["option","Decision due"],["none","Unknown"]];
+    function category(p){
+      const t=terms[p.id];
+      if(!t)return "none";
+      return t.stages.length?String(Math.min(3,t.stages.length)):"option";
+    }
+    panel.append(node("p","Seasons from "+(season+1)+" through the last listed year before free agency or an option. Arbitration years assume a tender. A short horizon does not guarantee departure."));
+    const bar=node("div",null,"fanBar");
+    for(const [key,title] of sections){
+      const b=button(title+" · "+current.filter(p=>category(p)===key).length,()=>{expiry=key;draw();});
+      b.setAttribute("aria-pressed",String(key===expiry));bar.append(b);
+    }
+    panel.append(bar);
+    const rows=current.filter(p=>category(p)===expiry).sort((a,b)=>(b.fg?.WAR??-99)-(a.fg?.WAR??-99));
+    for(const p of rows){
+      const line=identity(p);line.append(node("small",contractText(p)));
+      const b=button("Explore replacements",()=>{goClub("needs",team);roleNeed=Office.position(p);draw();});
+      panel.append(row(line,b));
+    }
+    if(!rows.length)panel.append(node("p","No players in this group."));
+    box().append(panel);
+  }
+  function needs(){
+    if(!clubHeader("needs"))return;
+    const grid=node("div",null,"fanGrid"),board=card("Needs by position");
+    const cells=Object.values(depths()[team]).sort((a,b)=>b.score-a.score);
+    const g=cells.find(c=>c.pos===roleNeed)||cells[0];
+    board.append(node("small","Higher scores suggest a thinner position. #1 is the highest need among 30 clubs."));
+    for(const c of cells){
+      const b=button("",()=>{roleNeed=c.pos;draw();},"needBar");
+      const rail=node("span",null,"needRail"),fill=node("i");fill.style.width=c.score+"%";rail.append(fill);
+      b.append(node("strong",c.pos),rail,node("strong",Math.round(c.score)),node("span","#"+c.rank));
+      b.setAttribute("aria-pressed",String(c===g));board.append(b);
+    }
+    const detail=card(g.pos+" · Current depth");
+    const seasonWAR=g.known?g.war.toFixed(1):"Unknown";
+    detail.append(node("p",seasonWAR+" WAR · "+g.sample.toLocaleString()+" "+(["SP","RP"].includes(g.pos)?"BF":"PA")+" · "+g.known+" of "+g.players.length+" with current WAR"));
+    if(g.thin)detail.append(node("small","Low coverage. Missing production is treated as league median."));
+    if(!g.players.length)detail.append(node("p","No MLB primary-position profiles here. Check secondary positions on the roster."));
+    for(const p of [...g.players].sort((a,b)=>b.sample-a.sample)){
+      const item=identity(p);item.append(node("small",contractText(p)));
+      detail.append(row(item,node("strong",p.performanceYear===season&&p.fg?.WAR!=null?p.fg.WAR.toFixed(1)+" WAR":"—")));
+    }
+    const rankings=node("details",null,"officeBreak");
+    rankings.append(node("summary","Compare all clubs at "+g.pos));
+    for(const [id,values] of Object.entries(depths()).sort((a,b)=>b[1][g.pos].score-a[1][g.pos].score)){
+      const c=values[g.pos];
+      const b=button("#"+c.rank+"  "+orgs[id],()=>{goClub("needs",id);roleNeed=g.pos;draw();});
+      rankings.append(row(b,node("small",(c.known?c.war.toFixed(1)+" WAR":"WAR unavailable")+" · "+c.sample+" "+(["SP","RP"].includes(c.pos)?"BF":"PA"))));
+    }
+    board.append(rankings);
+    grid.append(board,detail);box().append(grid);
+    const targets=card("Options at "+g.pos),bar=node("div",null,"fanBar");
+    for(const [k,label] of [["free","MLB free agents"],["farm","In-house · AAA & AA"],["trade","Other clubs"]]){
+      const b=button(label,()=>{pool=k;draw();});b.setAttribute("aria-pressed",String(pool===k));bar.append(b);
+    }
+    bar.append(button("Trade partners",()=>{partnerPosition=g.pos;goClub("partners",team);}));
+    targets.append(bar);
+    const candidates=pool==="farm"?g.farm:snapshot.players.filter(p=>p.discoverable!==false&&p.level==="MLB"&&Office.position(p)===g.pos&&
+      (pool==="free"?p.free:p.org&&p.org!=team&&!p.free));
+    const rows=candidates.map(p=>[p,fit(p,team)]).sort((a,b)=>(b[1]??-1)-(a[1]??-1));
+    targets.append(node("small",rows.length+" players · Sorted by season fit. Other clubs’ players are hypothetical targets."));
+    let shown=0;
+    const more=button("Show more",expand);
+    function expand(){
+      more.remove();
+      for(const [p,n] of rows.slice(shown,shown+8)){
+        const line=identity(p);
+        const value=Office.asset(p,terms,{season});
+        if(value)line.append(node("small",money(value.value)+" model value"));
+        targets.append(row(line,score(n),pool==="trade"?button("Build trade",()=>startTarget(p)):save(p)));
+      }
+      shown+=8;if(shown<rows.length)targets.append(more);
+    }
+    expand();box().append(targets);
+    box().append(node("p","Needs compare current members’ "+season+" MLB workload (55%) and summed WAR (45%) with the same position across all clubs. Primary positions only. Outfield is pooled. No playing-time forecast or injury adjustment.","officeNote"));
+  }
+  let assumptions={season},edits={},scenarios={};
+  function contractText(p){
+    const t=terms[p.id];
+    if(!t)return p.level==="MLB"?"Control unknown":"Minor league · MLB service unverified";
+    const years=t.stages.length;
+    return [years?years+" yr through "+(season+years):"Conditional",
+      t.fixed?money(t.total/1e6)+" fixed base":"",years>t.fixed?"Arb / pre-arb":"",
+      Office.optionNames[t.option],t.restriction?"Trade terms to verify":""].filter(Boolean).join(" · ");
+  }
+  function estimate(p){
+    const override=edits[profileKey(p)];
+    if(override!=null)return {value:override,low:override,high:override,label:"Manual value"};
+    const manual=scenarios[profileKey(p)];
+    if(manual){
+      const {years,war,pay}=manual;
+      const factor=Office.sum(Array.from({length:years},(_,i)=>1/1.08**i));
+      const cost=pay*factor,production=war*(assumptions.price??9)*factor,value=production-cost;
+      return {years,production,cost,value,low:value,high:value,label:"Custom contract"};
+    }
+    return Office.asset(p,terms,assumptions);
+  }
+  function adjustment(p){
+    const v=estimate(p),details=node("details",null,"officeBreak");
+    const title=node("summary",v?money(v.value)+" · "+v.label:"Unknown value · Enter estimate");
+    details.append(title);
+    if(terms[p.id]){
+      const t=terms[p.id];
+      const labels=t.stages.map((code,i)=>(season+i+1)+" "+(code===0?"fixed":code===-1?"pre-arb":code===5?"arb":"arb "+code));
+      if(labels.length)details.append(node("small",labels.join(" · ")));
+    }
+    if(v?.years){
+      details.append(node("p",money(v.production)+" output less "+money(v.cost)+" pay, in present dollars."));
+    }else if(v?.minor){
+      details.append(node("p","Rank tier, age, level and role set this prospect estimate. No verified service clock or individual scouting grade."));
+    }else if(!v){
+      details.append(node("p","Missing WAR, contract horizon or prospect inputs. No automatic zero assigned."));
+    }
+    if(v&&v.low!==v.high)details.append(node("small","Scenario range "+money(v.low)+" to "+money(v.high)));
+    const key=profileKey(p),edit=scenarios[key];
+    const form=node("details",null,"scenarioInputs");
+    form.append(node("summary","Model different terms"),node("small","Use flat WAR and annual pay across the chosen term. Replaces the base projection."));
+    const inputs=[];
+    for(const [label,value,min,max,step] of [
+      ["Years of control",edit?.years??(terms[p.id]?.stages.length||""),1,20,1],
+      ["WAR per year",edit?.war??(p.fg?.WAR!=null?Number(p.fg.WAR.toFixed(1)):""),-5,20,.1],
+      ["Annual cost ($M)",edit?.pay??((p.salary?.find(r=>r.year===season+1)?.base||0)/1e6||""),0,150,.001]]){
+      const control=node("input");control.type="number";control.min=min;control.max=max;control.step=step;
+      control.value=value;control.required=true;inputs.push(control);form.append(field(label,control));
+    }
+    form.append(button("Use terms",()=>{
+      if(!inputs.every(i=>i.reportValidity()))return;
+      const [years,war,pay]=inputs.map(i=>i.valueAsNumber);
+      delete edits[key];scenarios[key]={years,war,pay};draw();
+    }));
+    if(edit)form.append(button("Restore model",()=>{delete scenarios[key];draw();}));
+    details.append(form);
+    const input=node("input");input.type="number";input.step="0.1";input.min="-1000";input.max="1000";
+    input.value=edits[profileKey(p)]??"";input.placeholder="Use model";
+    details.append(field("Override net value ($M)",input),button("Apply",()=>{
+      if(!input.reportValidity())return;
+      delete scenarios[key];
+      if(input.value==="")delete edits[profileKey(p)];else edits[profileKey(p)]=input.valueAsNumber;
+      draw();
+    }));
+    const source=p.salary?.find(r=>r.year===season+1)?.source||p.salary?.[0]?.source;
+    if(source&&source.startsWith("https://www.fangraphs.com/")){
+      const a=node("a","Payroll source");a.href=source;a.target="_blank";a.rel="noopener noreferrer";details.append(a);
+    }
+    return details;
+  }
+  function assumptionsPanel(){
+    const panel=card(),bar=node("div",null,"fanBar");
+    bar.append(button("Find trade partners",()=>goClub("partners",sides[0]||team||state.teams[0]||"")));
+    bar.append(field("Market price per WAR",select("Price per WAR",[[7,"$7M"],[9,"$9M"],[11,"$11M"]],assumptions.price??9,v=>{assumptions.price=+v;draw();})),
+      field("Prospect outlook",select("Prospect outlook",[[.6,"Conservative"],[1,"Base case"],[1.4,"Optimistic"]],assumptions.prospects??1,v=>{assumptions.prospects=+v;draw();})),
+      button("Reset estimates",()=>{assumptions={season};edits={};scenarios={};draw();}));
+    panel.append(bar);
+    const about=node("details",null,"officeBreak");
+    about.append(node("summary","How values work"),node("p","In millions of dollars. For MLB players, 78% of current WAR plus 22% of a role baseline, with age adjustments, priced over listed control seasons. Pay and output are discounted 8% annually. Non-guaranteed pay is modeled. Options stop the horizon. No buyouts, deferrals or retained cash adjustments."),
+      node("p","Minor-league values start at $24M, $11M, $5M, $3M or $1M for organization ranks 1–3, 4–10, 11–20, 21–30 or unranked. Level, age and pitcher risk adjust the result. These are editable assumptions, not scouting grades. Ranges are stress tests, not confidence intervals."));
+    panel.append(about);return panel;
+  }
+  function incentive(id,incoming,outgoing){
+    const a=incoming.map(estimate),b=outgoing.map(estimate);
+    const box=node("div",null,"incentive");
+    const bucket=depths()[id];
+    const priorities=incoming.filter(p=>p.level==="MLB").map(p=>bucket[Office.position(p)]).filter(g=>g&&g.rank<=10&&!g.thin);
+    const givingUp=outgoing.filter(p=>p.level==="MLB"&&bucket[Office.position(p)]?.rank<=10&&!incoming.some(q=>q.level==="MLB"&&Office.position(q)===Office.position(p)));
+    const restricted=[...outgoing,...incoming].some(p=>terms[p.id]?.restriction);
+    if([...a,...b].every(Boolean)){
+      const total=(xs,key="value")=>Office.sum(xs.map(v=>v[key]));
+      const received=total(a),sent=total(b),net=received-sent;
+      const threshold=Math.max(2,.15*(Math.abs(received)+Math.abs(sent)));
+      const stance=net < -threshold?"Seek more value":net>threshold?"Favorable on value":"Within negotiating range";
+      box.dataset.stance=net < -threshold?"down":net>threshold?"up":"flat";
+      box.append(node("strong",stance+" · "+amount(net)),node("small","In "+money(received)+" · Out "+money(sent)+" · Stress range "+amount(total(a,"low")-total(b,"high"))+" to "+amount(total(a,"high")-total(b,"low"))));
+      const examples=auditCache??=Office.audit(snapshot.office?.deals||[],snapshot.players,terms,season);
+      const margins=[];
+      for(const q of examples.rows){
+        for(const i of [0,1]){
+          if(q.sides[i].length!==outgoing.length||q.sides[1-i].length!==incoming.length)continue;
+          margins.push((i===0?q.y-q.x:q.x-q.y)/(5+Math.abs(q.x)+Math.abs(q.y)));
+        }
+      }
+      if(margins.length>=10){
+        const worse=margins.filter(x=>x<=net/(5+Math.abs(sent)+Math.abs(received))).length;
+        box.append(node("small",worse+" of "+margins.length+" comparable club returns had this relative margin or less. Matched by package size."));
+      }
+      if(net < -threshold)box.append(node("small","About "+money(-net)+" more incoming value would close the gap."));
+    }else box.append(node("strong","Incomplete · "+[...a,...b].filter(x=>!x).length+" missing values"),node("small","Open a player's value to supply an estimate."));
+    if(priorities.length)box.append(node("small","Addresses a top-ten league need at "+[...new Set(priorities.map(g=>g.pos))].join(", ")));
+    if(givingUp.length)box.append(node("small","Would thin an existing need at "+[...new Set(givingUp.map(Office.position))].join(", ")));
+    if(restricted)box.append(node("small","Review possible trade restrictions before treating this deal as feasible."));
+    return box;
+  }
+  function auditPanel(){
+    const panel=card("Real trade check");
+    const data=auditCache??=Office.audit(snapshot.office?.deals||[],snapshot.players,terms,season);
+    if(!data.n){panel.append(node("p","Insufficient priced trades for comparison."));return panel;}
+    const lists=snapshot.office.deals;
+    panel.append(node("p",data.rows.length+" of "+lists.length+" two-club packages priced · "+lists[0][0]+" to "+lists.at(-1)[0]),
+      node("strong",(100*data.rate).toFixed(1)+"% closer than shuffled returns"),
+      node("p","For "+data.n+" deals, we compared the value gap against alternate returns with the same number of players. Ties count half. 50% is chance. These are today's base estimates, including later performance and contracts. Rejected offers are unobserved. Club verdicts describe incentives, not acceptance probabilities."));
+    if(packages.every(p=>p.length)&&packages.flat().every(estimate)){
+      const [a,b]=packages.map(side=>Office.sum(side.map(p=>estimate(p).value)));
+      const wider=data.rows.filter(r=>r.gap>=Office.gap(a,b)).length;
+      panel.append(node("strong",wider+" of "+data.rows.length+" historical deals had an equal or wider relative gap."));
+    }
+    panel.append(node("small","Relative margin = net value ÷ ($5M + both absolute package values). Review threshold = the larger of $2M or 15% of those absolute values. Comparisons include only fully priced deals."));
+    const detail=node("details",null,"officeBreak");
+    detail.append(node("summary","Explore completed trades"));
+    const results=node("div");
+    function show(id){
+      results.replaceChildren();
+      const matches=data.rows.filter(r=>!id||r.a==id||r.b==id).reverse();
+      for(const r of matches){
+        const item=node("div",null,"fanEvent");
+        item.append(node("strong",r.date+" · "+clubCodes[r.a][0]+" / "+clubCodes[r.b][0]));
+        r.sides.forEach((side,i)=>item.append(node("small",clubCodes[i?r.b:r.a][0]+" sent "+side.map(p=>p.name).join(", ")+" · "+money(i?r.y:r.x))));
+        results.append(item);
+      }
+      if(!matches.length)results.append(node("p","No fully priced trades."));
+    }
+    detail.append(select("Historical trade team",[["","All clubs"],...entries],"",show),results);
+    detail.ontoggle=()=>{if(detail.open&&!results.childElementCount)show("");};
+    panel.append(detail);return panel;
+  }
   let sides=["",""],packages=[[],[]],levels=["MLB","MLB"];
   function start(id){
-    sides=[String(id),""];packages=[[],[]];navigate("trade");
+    edits={};scenarios={};sides=[String(id),""];packages=[[],[]];navigate("trade");
   }
   function storeDeal(){
-    state.deal={teams:[...sides],players:packages.map(side=>side.map(profileKey))};
+    state.deal={scenarios:structuredClone(scenarios),estimates:structuredClone(edits),settings:{...assumptions},teams:[...sides],players:packages.map(side=>side.map(profileKey))};
     persist();draw();
   }
   function trade(){
@@ -192,13 +505,14 @@ const FanDesk=(()=>{
       const unavailable=lineup.some((side,i)=>side.length!==deal.players[i].length);
       const label=deal.teams.map(id=>clubCodes[id][0]).join(" / ");
       const load=button("Load saved trade · "+label,()=>{
-        sides=[...deal.teams];packages=lineup;draw();
+        sides=[...deal.teams];packages=lineup;assumptions={...deal.settings,season};edits={...deal.estimates};scenarios={...deal.scenarios};draw();
       });
       load.disabled=unavailable;
       restore.append(row(load,button("Forget trade",()=>{delete state.deal;persist();draw();})));
       if(unavailable)restore.append(node("p","A player has changed rosters or is no longer listed. Build a new trade."));
       box().append(restore);
     }
+    box().append(assumptionsPanel());
     if(!sides[0]&&!sides[1]&&state.teams.length)sides[0]=state.teams[0];
     const grid=node("div",null,"fanGrid");
     for(const i of [0,1]){
@@ -211,7 +525,9 @@ const FanDesk=(()=>{
         panel.append(field("Player pool",select("Level for team "+(i+1),[["MLB","MLB"],["MiLB","MiLB"],["","All levels"]],levels[i],v=>{levels[i]=v;draw();})));
         const eligible=pool.filter(p=>!levels[i]||FitModel.inLevel(p,levels[i]));
         const add=p=>{packages[i].push(p);draw();};
+        if(packages[i].length)panel.append(node("small","Search above to add another player."));
         lookup(panel,eligible,add,"Search "+clubCodes[team][0]+" players…");
+        if(!eligible.length)panel.append(node("small","No more players in this pool. Try All levels."));
         if(!packages[i].length){
           const suggestions=eligible.sort((a,b)=>Number(saved.has(profileKey(b)))-Number(saved.has(profileKey(a)))||(b.fg?.WAR??-100)-(a.fg?.WAR??-100)||b.sample-a.sample);
           panel.append(node("small","Quick picks · Saved players first"));
@@ -221,6 +537,7 @@ const FanDesk=(()=>{
           const item=identity(p);
           const value=sides[other]?fit(p,sides[other]):null;
           item.append(node("small",sides[other]?(value==null?"Unrated":value.toFixed(1)+" fit for "+clubCodes[sides[other]][0]):"Choose a destination"));
+          item.append(node("small",contractText(p)),adjustment(p));
           panel.append(row(item,button("Remove",()=>{packages[i]=packages[i].filter(q=>q!==p);draw();})));
         }
       }
@@ -230,6 +547,15 @@ const FanDesk=(()=>{
     const result=card("Trade impact");
     result.setAttribute("aria-live","polite");
     if(packages.every(side=>side.length)){
+      if(packages.flat().every(estimate)){
+        const [a,b]=packages.map(side=>Office.sum(side.map(p=>estimate(p).value)));
+        const meter=node("div",null,"dealMeter");
+        const needle=node("i");needle.style.left=(50+Math.sign(a-b)*Office.gap(a,b)*48)+"%";
+        meter.append(needle);
+        const legend=node("div",null,"dealLegend");
+        legend.append(node("span",clubCodes[sides[0]][0]+" benefits"),node("strong",money(Math.abs(a-b))+" gap"),node("span",clubCodes[sides[1]][0]+" benefits"));
+        result.append(legend,meter);
+      }
       result.append(button(state.deal?"Replace saved trade":"Save trade",storeDeal,"fanPrimary"));
       for(const i of [0,1]){
         const id=sides[i],incoming=packages[1-i],outgoing=packages[i];
@@ -244,18 +570,44 @@ const FanDesk=(()=>{
         for(const [title,value] of [["Incoming fit",avg.every(Number.isFinite)?(avg.reduce((a,b)=>a+b)/avg.length).toFixed(1):"Unrated"],["WAR change",delta(p=>p.performanceYear===snapshot.season?p.fg?.WAR:null,n=>n.toFixed(1))],["Base pay change",delta(baseSalary,moneyShort)]]){
           const tile=node("div");tile.append(node("small",title),node("strong",value));stats.append(tile);
         }
-        const heading=node("h3",orgs[id]+" receives "+incoming.map(p=>p.name).join(", "));heading.prepend(clubMark(id));result.append(heading,stats);
+        const heading=node("h3",orgs[id]+" receives "+incoming.map(p=>p.name).join(", "));heading.prepend(clubMark(id));result.append(heading,incentive(id,incoming,outgoing),stats);
       }
     }else result.append(node("p","Select two teams and add at least one player from each side."));
-    result.append(node("p","Incoming fit averages season scores against the current system. Changes use "+snapshot.season+" WAR and base salaries, received minus sent. Missing inputs stay unknown. This scenario ignores contract control, eligibility and cash. It does not predict acceptance."),button("Clear packages",()=>{packages=[[],[]];draw();}));
-    box().append(result);
+    if(packages.every(side=>side.length)&&packages.flat().every(estimate)){
+      const totals=packages.map(side=>Office.sum(side.map(p=>estimate(p).value)));
+      const diff=Math.abs(totals[0]-totals[1]),i=totals[0]<totals[1]?0:1;
+      if(diff>2){
+        const picks=roster(sides[i]).filter(p=>!packages.flat().some(q=>q.id===p.id))
+          .map(p=>({p,v:estimate(p)?.value})).filter(x=>x.v>0&&Math.abs(x.v-diff)<diff)
+          .sort((a,b)=>Math.abs(a.v-diff)-Math.abs(b.v-diff)).slice(0,3);
+        if(picks.length){
+          const suggestions=node("details",null,"officeBreak");
+          suggestions.append(node("summary","Narrow the gap · "+clubCodes[sides[i]][0]+" adds a player"));
+          for(const {p,v} of picks)suggestions.append(row(identity(p),node("strong",money(Math.abs(diff-v))+" gap"),button("Add to deal",()=>{packages[i].push(p);draw();})));
+          result.append(suggestions);
+        }
+      }
+    }
+    result.append(node("p","Incoming fit averages season scores against the current system. Changes use "+snapshot.season+" WAR and base salaries, received minus sent. Missing inputs stay unknown. Net values use future seasons. Eligibility and cash transfers are not modeled."),button("Clear packages",()=>{packages=[[],[]];edits={};scenarios={};draw();}));
+    box().append(result,auditPanel());
   }
   function draw(){
     box().replaceChildren();
+    if(["trade","control","partners"].includes(view)&&snapshot.dates[latestDate]>="2026-12-02"&&snapshot.dates[latestDate]<="2026-12-31"){
+      const link=node("a","MLB’s Dec 2 notice");
+      link.href="https://www.mlb.com/news/why-is-there-a-lockout-in-mlb-2026-27";
+      link.target="_blank";link.rel="noopener noreferrer";
+      const notice=node("div",null,"officeNote");
+      notice.append("Offseason scenarios · MLB announced a pause on 40-man trades. Check current eligibility. ",link);
+      box().append(notice);
+    }
     if(view==="home")home();
     if(view==="watch")watchlists();
+    if(view==="needs")needs();
+    if(view==="partners")partners();
+    if(view==="control")control();
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub};
+  return {draw,start,openClub,goClub};
 })();

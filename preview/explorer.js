@@ -15,6 +15,9 @@ const roles = ["All roles","Hitter","Starter","Reliever"];
 const pitches = {FF:"Four-seamer",SI:"Sinker",FC:"Cutter",SL:"Slider",ST:"Sweeper",CU:"Curveball",KC:"Knuckle curve",CH:"Changeup",FS:"Splitter",SV:"Slurve",CS:"Slow curve",EP:"Eephus",KN:"Knuckleball",FO:"Forkball",SC:"Screwball",FA:"Fastball"};
 
 const labels = {
+ partners:["Trade partners","Explore two-way matches based on roster needs, trade value and player fit."],
+ needs:["Team needs","Compare positional depth across all 30 clubs and explore replacements."],
+ control:["Team control","Review upcoming decisions, contract horizons and possible replacements."],
  home:["My team","Follow your clubs and check the latest moves, free agents and saved players."],
  watch:["Watchlists","Track players and their latest moves. Lists stay in this browser."],
  trade:["Trade simulator","Build a two-team deal and compare how each package fits."],
@@ -373,7 +376,7 @@ function navigate(next,keep=false,explicit=false,part=""){
   if(!keep&&!explicit&&views.has(next)&&[...$("sort").options].some(o=>o.value===views.get(next).values.sort))$("sort").value=views.get(next).values.sort;
   render();
   window.scrollTo({top:0,behavior:"instant"});
-  if(!["shortlist","compare","finder","predictions","home","watch","trade"].includes(next))countActivity(next);
+  if(!["shortlist","compare","finder","predictions","home","watch","trade","partners","needs","control"].includes(next))countActivity(next);
 
 }
 
@@ -802,7 +805,7 @@ function render(){
   $("returnBox").hidden=dateIndex!==latestDate||!(view==="market"&&["all","mlb","domestic"].includes($("marketRegion").value)||
     view==="player"&&active?.previousMLB&&(active.free||signing(active)));
   $("study").hidden=!["market","player","transactions"].includes(view);
-  const fanView=["home","watch","trade"].includes(view);
+  const fanView=["home","watch","trade","partners","needs","control"].includes(view);
   $("fanDesk").hidden=!fanView;
   if(fanView||view==="finder"||view==="predictions"){
     $("clubHub").hidden=true;
@@ -1337,7 +1340,7 @@ function routeFromHash(){
     if(views.get("market")?.values.target===key){navigate("market");return;}
     openClubView(Number(key),"market");return;
   }
-  const part=section==="home"&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
+  const part=["home","control","needs","partners"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
   if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
   navigate(section||"market",false,!!key&&!part,part);
 }
@@ -1353,6 +1356,7 @@ for(const item of document.querySelector(".navinner").children){
   }
 }
 $("mobileView").querySelector('option[value="trade"]').textContent="Trade sim";
+$("mobileView").querySelector('option[value="partners"]').textContent="Partners";
 readSaved();savedCount();
 $("mobileView").addEventListener("change",()=>{
   const next=$("mobileView").value;

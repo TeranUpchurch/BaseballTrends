@@ -450,3 +450,28 @@ main{padding-top:20px;padding-bottom:48px}
 }
 .fanCard .fanBar+input{width:100%}
 #fanDesk .fanHits button:hover{background:var(--tint)}
+
+#fanDesk .needBar{display:grid;grid-template-columns:3rem 1fr 2rem 2.6rem;align-items:center;gap:8px;width:100%;padding:10px 12px;margin-top:6px;text-align:left;background:var(--paper);color:var(--ink);border:1px solid transparent}
+#fanDesk .needBar[aria-pressed=true],#fanDesk .needBar:hover{border-color:var(--tone);background:var(--tint)}
+.needBar span:last-child{text-align:right;color:var(--muted)}
+.needRail{height:8px;background:var(--rule);overflow:hidden;border-radius:9px}
+.needRail i{display:block;height:100%;border-radius:inherit;background:var(--tone)}
+.officeNote,.officeBreak{font-size:.9rem;color:var(--muted);line-height:1.55}
+.officeBreak{margin-top:12px}
+.officeBreak summary{cursor:pointer;color:var(--tone);font-weight:650;padding-block:6px}
+.officeBreak input{width:100%}
+.officeBreak a{display:inline-block;padding:10px}
+.incentive{padding:16px;background:var(--paper);border-radius:12px;margin-bottom:10px;border-left:4px solid var(--rule)}
+.incentive[data-stance=up]{border-color:var(--tone)}
+.incentive[data-stance=down]{border-color:#c88631}
+#fanDesk .fanBar label{flex:1 1 175px}
+#fanDesk .fanBar label select{display:block;width:100%;margin-top:6px}
+
+.dealLegend{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;gap:10px;text-align:center;color:var(--muted)}
+.dealLegend strong{color:var(--ink);font-size:1.15rem}
+.dealMeter{position:relative;background:linear-gradient(90deg,var(--tone),var(--rule) 45%,var(--rule) 55%,#6989bf);height:9px;border-radius:8px;margin:16px 0 24px}
+.dealMeter i{position:absolute;top:50%;width:19px;height:19px;border-radius:50%;border:3px solid var(--surface);background:var(--ink);transform:translate(-50%,-50%);box-shadow:0 0 0 1px var(--rule)}
+.scenarioInputs{padding:8px 12px;background:var(--paper);border-radius:12px;margin:8px 0}
+.scenarioInputs label{display:block;margin:8px 0}
+#fanDesk .officeBreak .fanRow{justify-content:space-between}
+#fanDesk .officeBreak .fanRow button{white-space:normal}
