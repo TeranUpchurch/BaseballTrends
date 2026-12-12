@@ -56,6 +56,11 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     assert(await page.evaluate(()=>lastRows[0].neighbors.length===3));
     await page.selectOption("#basis","system");
     await page.selectOption("#target","");
+    assert.equal(await page.locator("#navMarket a").count(),2);
+    assert(await page.locator(".navGroup>button").evaluateAll(buttons=>buttons.every(b=>{
+      const css=getComputedStyle(b);
+      return parseFloat(css.paddingLeft)>=12&&parseFloat(css.paddingRight)>=12;
+    })));
     await page.click('[aria-controls="navPlayers"]');
     await page.keyboard.press("Escape");
     assert(!(await page.isVisible("#navPlayers")));
@@ -69,6 +74,24 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     assert.equal(await page.inputValue("#mobileView"),"player");
     await visit("finder");
     assert.equal(await page.locator(".queryRule").count(),2);
+    await page.click("#powerSearch");
+    const found=await page.innerText("#found");
+    assert(await page.evaluate(()=>{
+      const rows=[...document.querySelectorAll("#queryOutput tbody tr")];
+      return rows.length>0&&rows.every(r=>r.cells[0].textContent.includes("AAA")&&Number(r.cells[2].textContent)>=7&&Number(r.cells[3].textContent)>=90);
+    }));
+    await page.click("#resetRules");
+    await page.selectOption("#queryLevel","milb");
+    for(const [i,name,value,metric] of [[0,"extension","7","extensionAll"],[1,"FBv","90","fastball"]]){
+      if(i)await page.click("#addRule");
+      const rule=page.locator(".queryRule").nth(i);
+      await rule.locator("input[type=search]").fill(name);
+      assert.equal(await rule.locator("select").first().inputValue(),"track:"+metric+":0");
+      assert.equal(await rule.locator("select").nth(1).inputValue(),"raw");
+      await rule.locator("select").last().selectOption("min");
+      await rule.locator("input[type=number]").fill(value);
+    }
+    assert.equal(await page.innerText("#found"),found);
     await visit("market");
     await page.locator(".line").nth(2).click();
     const selection=await page.innerText("#name");
@@ -112,6 +135,9 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
       await page.fill("#filter","");
     }
     await visit("transactions");
+    await page.selectOption("#moveDays","tenure");
+    assert(await page.evaluate(()=>lastRows.length>0&&lastRows.every(({transaction:t})=>t.date>=snapshot.leadership[t.toOrg||t.fromOrg].start)));
+    await page.selectOption("#moveDays","30");
     await page.click("#trades");
     assert.equal(await page.innerText("#boardTitle"),"Traded players");
     assert(await page.evaluate(()=>lastRows.every(r=>r.transaction.type==="Trade"&&r.org===r.audit[$("basis").value+"Best"]?.[0]?.org)));
@@ -143,6 +169,10 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     await page.selectOption("#basis","acquisitions");
     const count=await page.locator(".basisScores .inUse").count();
     if(count)assert.match(await page.innerText(".basisScores .inUse"),/days/);
+    await page.selectOption("#window","tenure");
+    assert(await page.evaluate(()=>Object.keys(snapshot.leadership).length===30));
+    if(await page.locator(".basisScores .inUse").count())assert.match(await page.innerText(".basisScores .inUse"),/since 20|since 19/);
+    await page.selectOption("#window","180");
     await page.selectOption("#basis","system");
     await page.selectOption("#target","");
     await page.click("#savePlayer");
@@ -235,6 +265,10 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     await page.click('[data-theme="dark"]');
     for(const width of [390,320]){
       await page.setViewportSize({width,height:792});
+      await page.selectOption("#mobileView","finder");
+      await page.click("#powerSearch");
+      assert(await page.locator("#queryOutput .queryTable").evaluate(e=>e.scrollWidth<=e.clientWidth));
+      assert(await page.locator(".queryRule button").first().evaluate(e=>e.offsetHeight>=44));
       for(const section of ["international","transactions","player","roster","target","system","market"]){
         await page.selectOption("#mobileView",section);
         assert(await page.isVisible(".work"),section);

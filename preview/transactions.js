@@ -22,6 +22,18 @@ const TransactionModel = (() => {
       return memberships.get(date);
     }
 
+    // Pre-move reviews exclude the event date. Roster snapshots include it.
+    function acquisitionFilter(date,days,inclusive=false) {
+      const cutoff=inclusive?new Date(Date.parse(date)+86400000).toISOString().slice(0,10):date;
+      const tenure=days==="tenure";
+      const start=tenure?null:new Date(Date.parse(cutoff)-Number(days)*86400000).toISOString().slice(0,10);
+      return p=>{
+        const moves=p.acquisitions||[];
+        const pool=tenure&&p.tenureMoves?moves.concat(p.tenureMoves):moves;
+        return pool.filter(a=>a.date<cutoff && a.date>=(tenure?snapshot.leadership?.[a.org]?.start:start));
+      };
+    }
+
     function groups(player,date,preset,basis,days,scope) {
       if (date <= coverage.baselineDate || date <= coverage.performanceThrough) return new Map();
       const level = scope === "level" && !["NPB","KBO"].includes(player.level) ? player.level : ["mlb","milb"].includes(scope)?scope:"*";
@@ -29,11 +41,9 @@ const TransactionModel = (() => {
       if (cache.has(key)) return cache.get(key);
       let contributors = players.filter(p => p.role === player.role && FitModel.inLevel(p,level));
       if (basis === "acquisitions") {
-        const start = new Date(date+"T00:00:00Z");
-        start.setUTCDate(start.getUTCDate()-Number(days));
-        const since = start.toISOString().slice(0,10);
+        const acquisitions = acquisitionFilter(date,days);
         contributors = contributors.flatMap(p => {
-          const orgs = new Set((p.acquisitions || []).filter(a => a.date < date && a.date >= since).map(a => a.org));
+          const orgs = new Set(acquisitions(p).map(a => a.org));
           return [...orgs].map(org => ({...p,org}));
         });
       } else {
@@ -65,7 +75,7 @@ const TransactionModel = (() => {
       return result;
     }
 
-    return {groups,assess,clear:() => cache.clear()};
+    return {groups,assess,acquisitionFilter,clear:() => cache.clear()};
   }
   return {create};
 })();

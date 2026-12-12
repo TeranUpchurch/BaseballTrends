@@ -299,6 +299,10 @@ def refresh(stage, as_of):
     snapshot["marketCoverage"]="Recorded releases and free-agency elections since "+start.isoformat()+", reconciled with subsequent domestic moves and reported contracts."
     if any(p["free"] and p["org"] for p in players):
         raise ValueError("A player cannot be both available and rostered")
+    from leadership import attach
+    attach(snapshot)
+    from statcast import apply_cached
+    apply_cached(snapshot, ROOT/"data/statcast"/str(season))
     write_snapshot(stage,snapshot)
     (stage/"completed.json").write_text(json.dumps(snapshot["refresh"]),encoding="utf8")
     print(json.dumps(snapshot["refresh"]))
