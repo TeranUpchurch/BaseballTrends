@@ -12,7 +12,9 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 - [Players → Watchlists](https://baseballtrends.pages.dev/#watch) includes your existing shortlist. Create named lists, search for players and read their recent transactions. Use Rank shortlist to compare the original shortlist across teams.
 - [Moves → Trade simulator](https://baseballtrends.pages.dev/#trade) supports multi-player deals and one saved scenario. Select each team and add players by name or position. Switch levels to include minor leaguers. A saved scenario can be loaded only if the players still belong to those teams.
 
-Scores use equal-weight season metrics against each receiving system before the deal. Each side's WAR and base salary changes use incoming minus outgoing totals from the displayed season. Missing values stay unknown. The simulator does not price prospects or model service time, retained salary, trade restrictions or acceptance.
+Scores use equal-weight season metrics against each receiving system before the deal. Each side's WAR and base salary changes use incoming minus outgoing totals from the displayed season. Missing values stay unknown. Editable control, pay, production and prospect assumptions drive a separate surplus estimate. Historical margins give context for each side. They cannot measure acceptance odds. See [the model, backtests and roadmap](docs/trades.md).
+
+Use [Team needs](https://baseballtrends.pages.dev/#needs) to compare positions, [Team control](https://baseballtrends.pages.dev/#control) to review contract windows, and [Trade partners](https://baseballtrends.pages.dev/#partners) to open a suggested swap in the simulator.
 
 Preferences, player IDs, list names and trade selections stay in browser storage. Clearing site data removes them. Updates come from the published snapshot when you visit. Test these flows with `node research/check_fans.cjs` locally or add `--live` for the public deployment.
 

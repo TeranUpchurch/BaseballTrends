@@ -20,7 +20,7 @@ function sectionArt(view){
   document.body.dataset.section=view;
   const graphic=document.querySelector(".shortcuts");
   if(view==="market"){graphic.innerHTML=ballpark();return;}
-  graphic.innerHTML='<svg class="sectionArt" aria-hidden="true" viewBox="-110 -55 220 110"><g>'+(icon[view]||icon[{home:"roster",trade:"transactions",watch:"shortlist"}[view]])+'</g></svg>';
+  graphic.innerHTML='<svg class="sectionArt" aria-hidden="true" viewBox="-110 -55 220 110"><g>'+(icon[view]||icon[{partners:"system",needs:"target",control:"roster",home:"roster",trade:"transactions",watch:"shortlist"}[view]])+'</g></svg>';
 }
 
 

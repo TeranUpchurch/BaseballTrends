@@ -50,6 +50,17 @@ function bindLookup(input,panel,teams){
       }
     }
     if(teams&&q.length>=2){
+      for(const [page,words] of [["needs","team needs"],["partners","trade partners"],["trade","trade simulator"],["control","team control"]]){
+        if(q===words||q===words.split(" ").at(-1))add(labels[page][0],labels[page][1],()=>navigate(page));
+        const club=q.endsWith(" "+words)?q.slice(0,-words.length-1):"";
+        if(club){
+          const matches=entries.filter(([id,name])=>clean(name).includes(club)||clubCodes[id][0].toLowerCase()===club);
+          if(matches.length===1){
+            const [id,name]=matches[0];
+            add(name+" · "+labels[page][0],labels[page][1],()=>page==="trade"?FanDesk.start(id):FanDesk.goClub(page,id));
+          }
+        }
+      }
       const query=q.replace(/^(free agents?|fa) /,"").replace(/ leaders?$/,"");
       for(const item of statLeaders){
         if(![clean(item.name),item.slug,...item.aliases.split("|")].includes(query))continue;
@@ -140,7 +151,7 @@ function clubOverview(){
       else openClubView(id,next);
     }));
   }
-  nav.append(button("Dashboard",()=>FanDesk.openClub(id)),button("Simulate trade",()=>FanDesk.start(id)));
+  nav.append(button("Team needs",()=>FanDesk.goClub("needs",id)),button("Dashboard",()=>FanDesk.openClub(id)),button("Simulate trade",()=>FanDesk.start(id)));
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");

@@ -20,21 +20,44 @@ const assert=require("node:assert/strict");
  await p.reload();await p.selectOption('[aria-label=Watchlist]',"0");
  assert.match(await p.innerText(".fanRow"),/Ohtani/);
  await go("home");await p.waitForSelector(".fanHero");
- await p.locator(".fanHero button").last().click();
+ await p.locator(".fanHero").getByText("Simulate trade").click();
  await p.selectOption('[aria-label="Team 2"]',"111");
  for(const col of [0,1])await p.locator(".fanGrid .fanCard").nth(col).getByText("+ Add").first().click();
  assert.equal(await p.locator(".fanStats").count(),2);
+ assert.equal(await p.locator(".incentive").count(),2);
+ const first=p.locator(".fanGrid .officeBreak").first();
+ await first.locator("summary").first().click();
+ await first.locator(".scenarioInputs summary").click();
+ const fields=first.locator(".scenarioInputs input");
+ for(const [i,value] of ["3","2","4"].entries())await fields.nth(i).fill(value);
+ await first.getByText("Use terms").click();
+ assert.match(await first.innerText(),/Custom contract/);
+ await p.getByText("Explore completed trades").click();
+ await p.locator(".officeBreak .fanEvent").first().waitFor({state:"visible"});
  await p.getByText("Save trade",{exact:true}).click();
  await p.reload();
  await p.getByText("Load saved trade",{exact:false}).click();
  assert.equal(await p.locator(".fanStats").count(),2);
+ assert.match(await first.innerText(),/Custom contract/);
  await p.getByText("Clear packages").click();
  assert.equal(await p.locator(".fanStats").count(),0);
  await p.setViewportSize({width:360,height:800});
- for(const route of ["trade","watch","home","market"]){
+ for(const route of ["trade","needs","partners","control","watch","home","market"]){
  await go(route);
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route);
  }
+ await go("needs");
+ assert.equal(await p.locator(".needBar").count(),9);
+ await p.locator(".needBar").first().click();
+ await p.getByText("Compare all clubs",{exact:false}).click();
+ assert.equal(await p.locator(".officeBreak .fanRow").count(),30);
+ await p.getByText("Other clubs",{exact:true}).click();
+ await p.getByText("Build trade").first().click();
+ assert.equal(await p.locator(".fanGrid .officeBreak").count(),1);
+ await go("partners");
+ await p.getByText("Try this deal").first().click();
+ assert.equal(await p.locator(".incentive").count(),2);
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);
  console.log("Fan tools passed");
  }finally{await browser.close()}

@@ -1,0 +1,72 @@
+# Trade value and team needs
+
+## What a fan can learn
+
+Start with [Team needs](https://baseballtrends.pages.dev/#needs) to see which positions have the least recent workload and production relative to other clubs. Open a position to compare all 30 teams or find a free agent, upper-minors option or external target. [Team control](https://baseballtrends.pages.dev/#control) shows where a club faces decisions. [Trade partners](https://baseballtrends.pages.dev/#partners) proposes scenarios to explore in the [simulator](https://baseballtrends.pages.dev/#trade).
+
+### What informed the design
+
+- [Roster Memo](https://www.rostermemo.com/model/) separates projected production, market prices and actual compensation. [Baseball Trade Values](https://www.baseballtradevalues.com/history) tracks completed trades against model estimates. The explorer separates fit from surplus and tests recorded packages against alternate returns.
+- [FanGraphs' prospect research](https://blogs.fangraphs.com/introducing-an-updated-method-for-prospect-valuation/) examines historical returns by scouting grade and separates hitters from pitchers. We lack comparable historical grades. A team's prospect rank is a much weaker indicator. The dollar tiers below are editable assumptions.
+- [FanGraphs' positional rankings](https://blogs.fangraphs.com/positional-power-rankings-introduction/) include the supporting cast, and [RosterResource](https://blogs.fangraphs.com/introducing-rosterresource-depth-charts/) organizes depth by role. We use observed workload and performance as a first screen. [MLB's offseason overview](https://www.mlb.com/news/where-every-mlb-team-starts-2026-2027-offseason) provides examples of why injuries, options and club plans need separate review.
+- [MLB service time](https://www.mlb.com/glossary/transactions/service-time) and [salary arbitration](https://www.mlb.com/glossary/transactions/salary-arbitration) describe the distinction between service, contract and control. The calendar follows reported contract-year classifications. [MLB announced a transaction pause on December 2](https://www.mlb.com/news/why-is-there-a-lockout-in-mlb-2026-27). Future eligibility and labor rules may change.
+
+## Model assumptions
+
+The season is the performance year of the snapshot. All dollar values are in millions. These are scenarios with adjustable prices, never an estimate of a club's willingness to approve a transaction.
+
+- **Contract horizon.** Use the payroll entry matching the current organization. Count consecutive fixed, pre-arbitration and arbitration seasons beginning next season. Assume tenders. Stop before the first option, opt-out, free agency or missing year. An opt-out can leave further guarantees. Unpriced players stay unknown. No export of raw contract notes or payroll pages. Compensation does not resolve retained salary, bonuses, deferrals, tax cost or buyouts.
+- **Major leaguers.** Start at 78% of latest season WAR plus 22% of a baseline of 0.45 for relievers or 1.3 otherwise. Add 0.1 per season through age 26 and deduct 0.24 per season after 29, flooring at zero. Price at $7M, $9M or $11M per WAR. Discount both pay and production 8% a year, with the first season undiscounted. Use listed next-year pay if available. Otherwise approximate pre-arbitration pay at $0.8M and arbitration at 30/50/70/80% of output for rounds one through four, or 50% if unspecified, with a $1.1M arbitration floor. The model omits development, aging and injury information beyond these simple assumptions.
+- **Minor leaguers.** Start at $24M, $11M, $5M, $3M or $1M for organization ranks 1–3, 4–10, 11–20, 21–30 or unranked. Multiply by 1/.85/.65/.52/.38 at AAA/AA/High-A/Single-A/Rookie, by 1 + 9% per year younger than 23 (bounded at .35 and 1.4), by .8 for pitchers and by the user outlook. No invented six-year clock for a minor leaguer. Fixed MLB contracts on minor profiles require a manual estimate.
+- **Uncertainty.** Minor scenarios span 30–180% of the estimate. MLB annual stress is ±(0.65 + 28% of estimated WAR + 0.1 per additional season) priced and discounted. These are sensitivity ranges. Custom terms use flat pay and WAR, with manual value overriding the entire calculation.
+- **Offer review.** Combine net values without assuming missing amounts are zero. A difference exceeding the greater of $2M or 15% of both absolute package values prompts a favorable or seek-more verdict. Positional gains, losses and potential restrictions appear separately. The counteroffer tool minimizes the remaining price gap with one extra player. Roster limits, available budgets, league approval, player consent and strategy still need individual review.
+- **Needs.** Rank summed current MLB sample (55%) and known WAR (45%) against the same position across all 30 teams using midranks. Invert the result to show need. Unknown production gets a neutral percentile if nobody has WAR. Partial data can still distort scores. Each profile uses one primary position. OF is pooled. AAA and AA appear as alternatives. Players who missed the season can appear without adding current production.
+- **Trade partners.** Keep positive, priced MLB values with no reported restriction and a season fit. Both players must move to a club with higher relative need at their position. Reject relative gaps above .35. Take the best pair per club using average need difference (40%), value balance (40%) and mean fit (20%). A bigger need gap can reflect weak coverage. No claim that the clubs have discussed these deals.
+
+## Evaluation on the December 12, 2026 cache
+
+Group official transaction records by date, event ID and description. Preserve each player's distinct leg. Require two clubs and a return in both directions. Exclude obvious cash, named-later, pool, draft and other consideration descriptions. This text filter can miss complex arrangements.
+
+**Repricing test.** Of 120 two-way packages, 82 had values for every player. Use the current profiles, uniforms, rankings and contracts, so this is a retrospective check with hindsight. For each deal hold one side fixed and compare its actual relative gap against each other return of the same player count, excluding overlapping players. Gap = absolute value difference / (5 + absolute value of each package). Credit a tie as half. Average within deals first. Team ID orders the sides. The resulting percentages describe comparisons with shuffled packages, never observed acceptance rates.
+
+| Setting | Actual return closer |
+| --- | ---: |
+| Base | 52.31% |
+| $7M per WAR | 50.84% |
+| $11M per WAR | 54.14% |
+| Conservative prospects | 52.37% |
+| Optimistic prospects | 52.64% |
+| Ignore organizational prospect rank | 50.77% |
+
+**Earlier-data test.** To avoid using later performance, the separate replay uses only 2025 season lines with at least 30 PA or BF. Select one line by workload with a 1.6 MLB preference. The baseline is square root of workload. Additional variants apply a level factor, regressed OPS or negative ERA standardized within level and role, then age. Compare absolute log ratios with same-size returns inside each period. The later interval starts July 1, 2026. It is a chronological check of proxies only. Historical contracts, control and scouting grades are missing.
+
+| Variant | Earlier 37 deals | Later 45 deals |
+| --- | ---: | ---: |
+| Workload | 56.6% | 49.9% |
+| Add level | 44.5% | 51.7% |
+| Add performance | 44.8% | 52.7% |
+| Add age | 51.3% | 51.1% |
+
+The samples are small and comparisons reuse players and packages. Results close to 50% are weak evidence. Keep the default assumptions and avoid tuning to this sample. Rejected proposals, actual deadline budgets and private valuations are unavailable. To test future releases, freeze inputs before outcomes, separate winter and deadline samples and report uncertainty and missing profiles.
+
+## Reproduce locally
+
+With the matching private refresh and seasonal files on the publishing machine, run these from the project root. All outputs containing player data stay ignored.
+
+~~~powershell
+python -B research/office.py
+node research/score_trades.cjs data/office-test.js
+python -B research/trade_replay.py
+~~~
+
+Publication builds the same summaries from the stage whose completion time matches SQLite and the reviewed snapshot. Local preview can use the generated office-test.js as its ignored current.js fixture in a separate development checkout only. The daily publisher keeps its original current.js synchronized with SQLite.
+
+
+## Product roadmap
+
+Shipped in this release, **Team control** makes contract windows visible and **Trade partners** turns complementary needs into editable offers. [RosterResource depth charts](https://blogs.fangraphs.com/introducing-rosterresource-depth-charts/) and [Dugout Value's finder](https://www.dugoutvalue.com/tools/finder) informed the focus on roster context and quick discovery.
+
+1. **Dated trade lab**. Freeze pre-deal rosters, terms, rankings and forecasts privately with a model version. Replay against future moves and publish coverage by trade type. Require improvement over simple baselines on unseen dates before promoting new weights.
+2. **Payroll planner**. Extend the control calendar with arbitration ranges, option and non-tender switches and a user budget. Separate commitments from estimates and test trades involving retained money before calculating cap impacts.
+3. **Depth chart editor**. Let users allocate PA and innings across positions before and after a deal. Require totals to reconcile, handle two-way players and show unresolved playing time.
+4. **Watchlist changes**. Compare today's snapshot with the previous successful refresh for rank, roster and control changes. Store preferences locally and suppress duplicate alerts on repeat visits.

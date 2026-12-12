@@ -31,7 +31,8 @@ def checked_snapshot():
         assert stored["completedAt"]==snapshot["refresh"]["completedAt"],"Database and published snapshot disagree"
         for table,key in (("profiles","players"),("international_profiles","internationalPlayers"),("transactions","transactions")):
             assert db.execute("select count(*) from "+table).fetchone()[0]==len(snapshot[key]),"Database row count mismatch"
-    return snapshot
+    from office import attach
+    return attach(snapshot, ROOT)
 
 
 if __name__=="__main__":main()
