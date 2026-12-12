@@ -40,19 +40,13 @@ class ExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"Unexpected public asset"):
                     build_public.main()
 
-    def test_pages_uses_public_data_and_checks_digest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder=Path(tmp)
-            sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
-                        refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
-            with patch.multiple(pages,BUNDLE=folder/"public.gz",WEB=folder/"public"):
-                with self.assertRaisesRegex(ValueError,"snapshot fields"):
-                    pages.package(dict(sample,unreviewed="test"))
-                digest=pages.package(sample)
-                with self.assertRaisesRegex(ValueError,"digest"):
-                    pages.build("invalid")
-                pages.build(digest)
-                self.assertEqual(json.loads((pages.WEB/"refresh.json").read_bytes()),sample["refresh"])
-                self.assertFalse((pages.WEB/"_headers").exists())
-                self.assertIn(b"explorer.js?v=",(pages.WEB/"index.html").read_bytes())
-                self.assertNotIn('name="activity"',(pages.WEB/"index.html").read_text(encoding="utf8"))
+    def test_pages_export_only_serves_reviewed_data(self):
+        sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
+                    refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
+        with self.assertRaisesRegex(ValueError,"snapshot fields"):
+            pages.pages_export(dict(sample,unreviewed="test"))
+        files=pages.pages_export(sample)
+        self.assertEqual(json.loads(files["refresh.json"]),sample["refresh"])
+        self.assertTrue(any(name.startswith("data-") for name in files))
+        self.assertNotIn(b'name="activity"',files["index.html"])
+        self.assertNotIn("profiles.json.gz",files)

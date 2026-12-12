@@ -1,78 +1,105 @@
-"""Publish public baseball data separately from the reviewed UI on main."""
+"""Publish the checked main release to the existing Cloudflare Pages project."""
 import argparse
-import gzip
-import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
+import time
 
-from build_public import ROOT, encoded, pages_export
+from build_public import ROOT, pages_export
 
-REPO="TeranUpchurch/BaseballTrends"
-TAG="public-data"
-BUNDLE=ROOT/"data/profiles.json.gz"
-WEB=ROOT/"data/pages"
-
-
-def checked_output(*args):
-    return subprocess.check_output(args,cwd=ROOT,text=True).strip()
-
-
-def package(snapshot):
-    # Run the same allowlist and privacy checks here and again on the runner.
-    pages_export(snapshot)
-    raw=encoded(snapshot).encode()
-    packed=gzip.compress(raw,compresslevel=6,mtime=0)
-    BUNDLE.parent.mkdir(exist_ok=True)
-    BUNDLE.write_bytes(packed)
-    return hashlib.sha256(packed).hexdigest()
+PROJECT = "baseballtrends"
+HOST = PROJECT + ".pages.dev"
+URL = "https://" + HOST + "/"
+# This is the production label assigned at project creation, not a Git branch.
+PRODUCTION = "preview"
+WRANGLER = ROOT / "data/publisher/node_modules/wrangler/bin/wrangler.js"
 
 
-def build(digest):
-    if hashlib.sha256(BUNDLE.read_bytes()).hexdigest()!=digest:
-        raise ValueError("Release asset does not match the requested digest")
-    with gzip.open(BUNDLE) as stream:
-        raw=stream.read(64_000_001)
-    if len(raw)>64_000_000:
-        raise ValueError("Oversized release data")
-    snapshot=json.loads(raw)
-    files=pages_export(snapshot)
-    WEB.mkdir(exist_ok=False)
-    for name,content in files.items():
-        (WEB/name).write_bytes(content)
-    print("Built",len(files),"public files for",snapshot["refresh"]["asOf"])
+def run(*args, **kwargs):
+    return subprocess.check_output(args, cwd=ROOT, text=True, **kwargs).strip()
+
+
+def release_revision():
+    if not __debug__:
+        raise RuntimeError("Run with Python assertions enabled")
+    if run("git", "branch", "--show-current") != "main" or run("git", "status", "--porcelain"):
+        raise RuntimeError("Publish only from a clean main checkout")
+    head = run("git", "rev-parse", "HEAD")
+    remote = run("git", "ls-remote", "origin", "refs/heads/main").split()[0]
+    if head != remote:
+        raise RuntimeError("Fast-forward main before publishing")
+    return head
+
+
+def publisher_environment():
+    env = dict(os.environ, WRANGLER_SEND_METRICS="false", WRANGLER_HIDE_BANNER="true")
+    if not env.get("CLOUDFLARE_ACCOUNT_ID"):
+        cache = ROOT / ".wrangler/cache/pages.json"
+        config = json.loads(cache.read_text("utf8")) if cache.exists() else {}
+        if config.get("project_name") != PROJECT or not config.get("account_id"):
+            raise RuntimeError("Set CLOUDFLARE_ACCOUNT_ID for the existing Pages project")
+        env["CLOUDFLARE_ACCOUNT_ID"] = config["account_id"]
+    return env
+
+
+def check_target(projects, deployments):
+    if not any(p["Project Name"] == PROJECT and HOST in p["Project Domains"].split(", ")
+               for p in projects):
+        raise RuntimeError("Expected Cloudflare Pages hostname not found")
+    production = next((d for d in deployments if d["Environment"] == "Production"), None)
+    if not production or production["Branch"] != PRODUCTION:
+        raise RuntimeError("Check the production branch in Cloudflare Pages before deploying")
+
+
+def verify(files):
+    # Use system curl so Windows uses the same trust store as the browser.
+    def fetch(path):
+        return subprocess.check_output([
+            "curl", "--fail", "--silent", "--show-error", "--max-time", "20",
+            "--header", "Cache-Control: no-cache", URL + path,
+        ], cwd=ROOT)
+
+    for attempt in range(6):
+        try:
+            if (fetch("refresh.json") == files["refresh.json"] and
+                    fetch("") == files["index.html"]):
+                print("Verified the public index and refresh marker at", URL)
+                return
+        except subprocess.CalledProcessError:
+            pass
+        if attempt < 5:
+            time.sleep(5)
+    raise RuntimeError("Public version not verified. Inspect Cloudflare deployments before retrying.")
 
 
 def publish():
     from run_daily import checked_snapshot
-    if not __debug__:
-        raise RuntimeError("Run with Python assertions enabled")
-    if checked_output("git","branch","--show-current")!="main" or checked_output("git","status","--porcelain"):
-        raise RuntimeError("Publish only from a clean main checkout")
-    head=checked_output("git","rev-parse","HEAD")
-    remote=checked_output("git","ls-remote","origin","refs/heads/main").split()[0]
-    if head!=remote:
-        raise RuntimeError("Fast-forward main before publishing")
-    digest=package(checked_snapshot())
-    gh=["gh","--repo",REPO]
-    tags=checked_output(*gh,"release","list","--json","tagName","--jq",".[].tagName").splitlines()
-    if TAG not in tags:
-        subprocess.run([*gh,"release","create",TAG,str(BUNDLE),"--target",head,"--prerelease",
-                        "--latest=false","--title","Public baseball data",
-                        "--notes","Rolling data for the public explorer. The site uses the current main branch."],check=True)
-    else:
-        subprocess.run([*gh,"release","upload",TAG,str(BUNDLE),"--clobber"],check=True)
-    subprocess.run([*gh,"workflow","run","pages.yml","--ref","main","-f","digest="+digest],check=True)
-    print("Deployment requested for",head)
+    head = release_revision()
+    files = pages_export(checked_snapshot())
+    if not WRANGLER.is_file():
+        raise RuntimeError("Install the pinned Wrangler in data/publisher per docs/launch.md")
+    env = publisher_environment()
+    cli = ["node", str(WRANGLER), "pages"]
+    projects = json.loads(run(*cli, "project", "list", "--json", env=env))
+    deployments = json.loads(run(*cli, "deployment", "list", "--project-name", PROJECT, "--json", env=env))
+    check_target(projects, deployments)
+    # Use an empty, disposable upload root. Never publish the checkout or a previous export.
+    with tempfile.TemporaryDirectory(dir=ROOT / "data", prefix="pages-") as folder:
+        for name, raw in files.items():
+            if Path(name).name != name:
+                raise ValueError("Unexpected path in the static export")
+            (Path(folder) / name).write_bytes(raw)
+        subprocess.run([*cli, "deploy", folder, "--project-name", PROJECT,
+                        "--branch", PRODUCTION, "--commit-hash", head, "--commit-message",
+                        "Baseball Trends static release", "--commit-dirty=false"],
+                       cwd=ROOT, check=True, env=env)
+    verify(files)
 
 
-if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__)
-    sub=parser.add_subparsers(dest="command",required=True)
-    sub.add_parser("publish")
-    sub.add_parser("build").add_argument("digest")
-    args=parser.parse_args()
-    if args.command=="publish":
-        publish()
-    else:
-        build(args.digest)
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["publish"])
+    parser.parse_args()
+    publish()

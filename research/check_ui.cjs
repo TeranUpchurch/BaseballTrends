@@ -12,13 +12,14 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     }
     const errors = [];
     page.on("pageerror",e=>{errors.push(e.message); console.error(e.message);});
-    page.setDefaultTimeout(6000);
+    const live = process.argv.includes("--live");
+    page.setDefaultTimeout(live ? 30000 : 12000);
     const activity = process.argv.includes("--activity");
     const events = [];
     page.on("response",res=>{
       if(res.url().includes("/activity/"))events.push([res.url().split("/").pop(),res.status()]);
     });
-    await page.goto(activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/");
+    await page.goto(live ? "https://baseballtrends.pages.dev/" : activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/");
     await page.waitForSelector("body.ready");
     const palette = ()=>page.locator("html").getAttribute("data-palette");
     assert.equal(await palette(),"dark");
@@ -46,6 +47,71 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     assert.deepEqual(bars.map(Number),bars.map(Number).sort((x,y)=>y-x));
     assert.equal(await page.innerText("#name"),marketName);
     await page.click(".otherFits summary");
+    // A single fan journey from a club's market to a reusable skill query.
+    await page.selectOption("#target","136");
+    await page.click('#marketNeeds [aria-label="Starters"]');
+    assert.equal(await page.inputValue("#rolePick"),"Starter");
+    assert.match(page.url(),/#market\/136$/);
+    await page.click(".filters summary");
+    await page.fill("#maxAav","10");
+    await page.locator("#maxAav").blur();
+    await page.selectOption("#sort","affordable");
+    assert(await page.evaluate(()=>lastRows.every(({player:p},i,rows)=>
+      p.role==="Starter"&&p.projection?.aav<=10000000&&
+      (!i||p.projection.aav>=rows[i-1].player.projection.aav))));
+    await page.click("#clearFilters");
+    if(await page.locator(".filters").evaluate(el=>el.open))await page.click(".filters summary");
+    await page.selectOption("#marketSkill","barrelSearch");
+    const powerBats=await page.evaluate(()=>lastRows.map(row=>row.player.name).sort());
+    assert(await page.evaluate(()=>lastRows.every(({player:p})=>p.free&&p.role==="Hitter"&&
+      finderValue(p,"track:quality:2","raw",p.role)>=10&&finderValue(p,"track:quality:1","raw",p.role)>=45)));
+    await page.click('#marketNeeds [aria-label="All roles"]');
+    assert.equal(await page.inputValue("#marketSkill"),"");
+    await page.selectOption("#target","");
+    await page.fill("#search","free agent barrels");
+    await page.locator("#suggest button").filter({hasText:"Power bats"}).click();
+    assert.match(page.url(),/#finder\/barrel-free$/);
+    assert.equal(await page.inputValue("#queryClub"),"free");
+    while(await page.isVisible("#queryOutput > button"))await page.locator("#queryOutput > button").click();
+    assert.deepEqual((await page.locator("#queryOutput tbody td:first-child a").allTextContents()).sort(),powerBats);
+    await page.fill(".queryRule input >> nth=0","11.5");
+    await page.selectOption("#queryOrder","+1");
+    const queryURL=page.url();
+    assert.match(queryURL,/stat=/);
+    await page.reload();
+    await page.waitForSelector("#rules .queryRule");
+    assert.equal(page.url(),queryURL);
+    assert.equal(await page.locator(".queryRule input").first().inputValue(),"11.5");
+    assert.equal(await page.inputValue("#queryOrder"),"+1");
+    assert.equal(await page.inputValue("#queryClub"),"free");
+    await page.click("#resetRules");
+    for(const key of ["barrel","speed","approach","heat","command","power"]){
+      await page.click("#"+key+"Search");
+      assert.equal(await page.locator("#rules .queryRule").count(),2);
+      assert.equal(await page.locator("#skillSearches [aria-pressed=true]").getAttribute("id"),key+"Search");
+      assert(await page.locator("#queryOutput tbody tr").count()>0);
+    }
+    await page.selectOption("#queryRole","Hitter");
+    await page.click("#resetRules");
+    await visit("market");
+    await page.fill("#search","ERA");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#leaders");
+    assert.equal(await page.inputValue("#leaders"),"era");
+    for(const stat of ["era","ops","war","fbv"]){
+      await page.selectOption("#leaders",stat);
+      const rows=await page.locator("#queryOutput tbody tr").evaluateAll(tr=>tr.map(r=>[Number(r.cells[2].textContent),Number(r.cells[3]?.textContent)]));
+      assert(rows.length&&rows.every(([v],i)=>!i||(stat==="era"?rows[i-1][0]<=v:rows[i-1][0]>=v)));
+      if(["era","ops"].includes(stat))assert(rows.every(([,n])=>n>=100));
+    }
+    await page.fill("#search","Mariners free agents");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.inputValue("#target"),"136");
+    await page.selectOption("#target","");
+    await visit("finder");
+    await page.selectOption("#queryRole","Hitter");
+    await page.click("#resetRules");
+    await visit("market");
     for(const width of [1081,1180,1250,1395]){
       await page.setViewportSize({width,height:960});
       const menu=await page.locator(".navinner>a").boundingBox();

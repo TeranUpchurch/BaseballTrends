@@ -4,7 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 from refresh_daily import main as refresh, pacific_today
-from build_public import main as export, validate_snapshot
+from build_public import pages_export, validate_snapshot
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -17,7 +17,7 @@ def main():
         sys.argv=[sys.argv[0]]
         refresh()
     snapshot=checked_snapshot()
-    export()
+    pages_export(snapshot)
     print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
 
 

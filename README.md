@@ -1,16 +1,22 @@
 # Baseball Trends
 
-[Open Baseball Trends](https://teranupchurch.github.io/BaseballTrends/) · [Project guide](PROJECT.md) · [Workflow](AGENTS.md)
+[Open Baseball Trends](https://baseballtrends.pages.dev/) · [Project guide](PROJECT.md) · [Workflow](AGENTS.md)
 
 Baseball Trends compares player tendencies with the percentile averages of all 30 MLB organizations. Explore free agents, search a player, compare farm systems, or see how a recent acquisition lined up with its destination. Every score has a metric breakdown. The project measures similarity. A score of 90 means a ten-point average percentile gap and says nothing about the probability of a signing.
 
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
+## Find a player by skill
+
+Try **Mariners free agents**, **OPS**, **WAR**, **95 mph** or **free agent power bats** in the top search. On the MLB market, combine a position, a skill and a team. **More filters** includes a projected annual pay cap. Players with missing projections are excluded when you set a cap.
+
+[Stat search](https://baseballtrends.pages.dev/#finder) offers editable quick searches and MLB leaderboards. Select **Copy search link** to share a live query. See [fan workflows, research and sample rules](docs/fan-search.md).
+
 ## Compare and rank
 
-On [Free agents](https://teranupchurch.github.io/BaseballTrends/#market), choose a team directly in **Free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).
+On [Free agents](https://baseballtrends.pages.dev/#market), choose a team directly in **Rank free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).
 
-Open [Head-to-head](https://teranupchurch.github.io/BaseballTrends/#compare) or select **Compare** on a player profile. Search twice or pick saved players. Leave the club blank to find the highest mean fit among teams that score both players. Select a specific club to see its results, even with partial coverage. Club history uses a fixed performance profile and dated membership. Use the **Trends** tab on a scored player for single-player history.
+Open [Head-to-head](https://baseballtrends.pages.dev/#compare) or select **Compare** on a player profile. Search twice or pick saved players. Leave the club blank to find the highest mean fit among teams that score both players. Select a specific club to see its results, even with partial coverage. Club history uses a fixed performance profile and dated membership. Use the **Trends** tab on a scored player for single-player history.
 
 Choose **Rank by stat group** for one profile or **Mix stat groups** to blend several. Group weights set their relative shares. **Weights & scope** changes individual stat weights within each group. For example, select Hitters and combine Plate approach with Batted ball quality. Pitchers have separate MLB and Triple-A mixes because some sources have different coverage.
 
@@ -65,9 +71,9 @@ node research/activity/local.mjs --report
 
 ## Publishing
 
-The daily job runs locally at 7 AM Pacific and requires the publishing computer and Codex app to be running. From a current `main` checkout, `python -B research/run_daily.py` refreshes the market and validates the snapshot, SQLite integrity and export. Use `--reuse-current` to validate today's existing data without downloading it again. On failure keep the last good version and investigate. Then run `python -B research/pages.py publish` from the clean publishing checkout. This checks the local database and the remote main revision, replaces the compressed public data in the rolling `public-data` prerelease and dispatches the Pages workflow. The runner verifies the SHA-256 digest, rebuilds the allowlisted UI from main, and uploads just the public files. Generated data stays outside Git. A failed build leaves the previous deployment live. Verify the public URL, refresh date and UI after deployment. Local operator notes stay outside Git.
+The local daily job runs at 7 AM Pacific and needs the publishing computer and Codex app running. Read [the publishing guide](docs/launch.md) for the Cloudflare Pages setup, safeguards and rollback. From the clean primary checkout of main, run `python -B research/run_daily.py` for the daily refresh or add `--reuse-current` for an existing snapshot from today. Run `python -B research/pages.py publish` to deploy to the existing public host and verify the index and data marker. Use `node research/check_ui.cjs --live` to exercise the production site in a temporary browser session.
 
-GitHub Pages is static and does not collect activity. For the separate server-backed deployment, open the existing **Sites** checkout with publishing access, validate the release and run `python -B research/build_public.py --enable-activity` from the project root. This changes the isolated deployment manifest from static hosting to a Worker with the `DB` binding and a schema migration. Check the generated client, Worker and migration before publishing through the normal Sites workflow. Verify HTTP 204 for an allowed count and confirm the row in the private table. Later exports preserve this configuration. Without that migration the exporter stays static and sends no activity requests.
+Cloudflare hosts static files only. Activity counts and the optional Sites deployment are inactive. Keep all daily activity and publishing tools local.
 
 Never publish the repository root. Only reviewed assets and public baseball fields enter the client export. Keep source caches, generated snapshots, databases, hosting checkouts, logs and credentials out of Git. Review source terms and redistribution permissions before expanding publication.
 
@@ -79,4 +85,4 @@ Review `TENURES` in `research/leadership.py` after a change of control. Use the 
 
 Stat search uses the cached MLB and Triple-A regular-season aggregates in `data/statcast/2026`. Keep both .json.gz files on the publishing machine. Run `python -B research/statcast.py apply` to recompute tracking and tenure data locally. The daily refresh also applies both. The [Savant fields](https://baseballsavant.mlb.com/csv-docs) supply release extension across pitches and release speed on tracked FF, SI, FT and FA with movement data. The site's Statcast FBv is pitch-weighted and excludes cutters. Each needs 50 observations. [FanGraphs FBv](https://library.fangraphs.com/pitching/complete-list-pitching/) stays a separate field. Secondary splits are searchable at their actual level, with their own level and role percentiles. A rule combining plate appearances or another primary-season stat with a secondary split cannot borrow values from a different level.
 
-See the [public launch plan](docs/launch.md) for hosting comparisons, domain costs, privacy and migration checks.
+See [Cloudflare hosting](docs/launch.md) for release, privacy and rollback procedures.
