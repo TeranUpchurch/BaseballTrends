@@ -7,6 +7,10 @@ function hideSearch(){
   $("suggest").hidden=$("playerResults").hidden=true;
 }
 function bindLookup(input,panel,teams){
+  function openSearch(key){
+    navigate("finder",false,true,key);
+    if(!$("showFound").disabled)$("showFound").click();
+  }
   function update(){
     hideSearch();
     panel.replaceChildren();
@@ -32,13 +36,25 @@ function bindLookup(input,panel,teams){
       return;
     }
     if(teams){
-      const clubs=entries.filter(([id,name])=>clean(name).includes(q)||clubCodes[id]?.[0].toLowerCase()===q||(id==="133"&&q==="oak")||(id==="120"&&["was","wsn","nats"].includes(q)));
+      const teamQuery=q.replace(/^(free agents? for |free agents? |fa )/,"").replace(/ (free agents?|fa)$/,"");
+      const clubs=entries.filter(([id,name])=>clean(name).includes(teamQuery)||clubCodes[id]?.[0].toLowerCase()===teamQuery||(id==="133"&&teamQuery==="oak")||(id==="120"&&["was","wsn","nats"].includes(teamQuery)));
+      if(["free agents","free agent","fa"].includes(q))add("Free agent market","Rank available players by team or skill",()=>navigate("market"));
+      if(teamQuery!==q&&clubs.length===1)add("Free agents for "+clubs[0][1],"Rank available players by fit",()=>openClubView(clubs[0][0],"market"));
       for(const [id,name] of clubs.slice(0,4)){
         add(name,"Team · Roster, fits & trends",()=>{$("source").value=id;navigate("roster",false,true);});
       }
-      if(clubs.length===1){
+      if(teamQuery===q&&clubs.length===1){
         const [id,name]=clubs[0];
         add("Free agents for "+name,"Rank available players by fit",()=>openClubView(id,"market"));
+      }
+    }
+    if(teams&&q.length>=2){
+      const query=q.replace(/^(free agents?|fa) /,"").replace(/ leaders?$/,"");
+      for(const item of statLeaders){
+        if(![clean(item.name),item.slug,...item.aliases.split("|")].includes(query))continue;
+        const free=/^(free agents?|fa) /.test(q);
+        add(item.name+" leaders",(free?"Free agents":"MLB")+" · "+(item.role==="Hitter"?"Hitters":"Pitchers"),
+          ()=>openSearch(item.slug+(free?"-free":"")));
       }
     }
     const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
@@ -47,7 +63,26 @@ function bindLookup(input,panel,teams){
       const club=teams?p.members[latestDate]:p.org;
       add(p.name,[orgs[club]||p.internationalTeam||(p.free?"Free agent":""),p.role,p.level].filter(Boolean).join(" · "),()=>pickPlayer(p));
     }
-    if(!panel.childElementCount)panel.append(element("p",teams?"No matching player or team.":"No matching player."));
+    if(teams&&q.length>=2){
+      const phrases={
+        barrelSearch:"barrels hard hit hardhit exit velocity slugger",
+        speedSearch:"steals stolen bases homers home runs 15 15",
+        approachSearch:"walks bb% contact low strikeouts",
+        heatSearch:"velocity fastball velo 95 mph strikeouts",
+        commandSearch:"low walks control command k% strikeouts",
+        powerSearch:"minor league pitchers extension 7 feet 90 mph"
+      };
+      const isMarket=/^(free agents?|fa) /.test(q);
+      const words=q.replace(/^(free agents?|fa) /,"").split(/\s+/);
+      for(const [id,title,description] of skillSearches){
+        const tags=clean([title,description,phrases[id]].join(" "));
+        if(words.every(word=>tags.includes(word))){
+          add(title,(isMarket?"Free agents":"Stat search")+" · "+description,()=>
+            openSearch(id.replace("Search","")+(isMarket?"-free":"")));
+        }
+      }
+    }
+    if(!panel.childElementCount)panel.append(element("p",teams?"No matching player, team or skill. Try “barrels” or “95 mph”.":"No matching player."));
     panel.hidden=false;
   }
   input.oninput=input.onfocus=update;
@@ -263,7 +298,7 @@ function linkedText(tag,text,subject,cls){
 // Keep selections within the open tab. No searches or profile history are sent.
 const views=new Map(),picked=new Map();
 let carry=null,restoreRow=null,finderReady=false;
-const remembered=["filter","source","target","pool","level","prospects","marketRegion","position","throws","bats","minSample","maxAge","maxSalary","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
 function saveBoard(){
   views.set(view,{role,preset,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
     dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});

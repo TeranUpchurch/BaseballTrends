@@ -327,7 +327,9 @@ function pickPlayer(p) {
 
 }
 
+let pendingSearch="";
 function navigate(next,keep=false,explicit=false,part=""){
+  pendingSearch=next==="finder"?part:"";
   closeMenus();
   if(next==="transactions"&&part){
     tradesOnly=part==="trades";signingsOnly=part==="signings";
@@ -359,7 +361,8 @@ function navigate(next,keep=false,explicit=false,part=""){
     page=0;restoreRow=null;
   }
   const route=part?next+"/"+part:next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
-    next==="roster"&&$("source").value?"roster/"+$("source").value:next;
+    next==="roster"&&$("source").value?"roster/"+$("source").value:
+    next==="market"&&$("target").value?"market/"+$("target").value:next;
   if(location.hash!=="#"+route)history.pushState(null,"","#"+route);
 
   if(next==="predictions")openScores(part==="accuracy");
@@ -564,9 +567,10 @@ function baseSalary(p) {
   return (p.salary||[]).find(s=>s.year===snapshot.season)?.base??null;
 }
 
-function passesFilters(p) {
+function passesFilters(p,cap) {
   const position=$("position").value;
-  if(position && p.bio.position!==position && !p.positions?.[position])return false;
+  if(!atPosition(p,position))return false;
+  if(cap!=null&&(!Number.isFinite(p.projection?.aav)||p.projection.aav>cap))return false;
   if($("throws").value && p.bio.throws!==$("throws").value)return false;
   if($("bats").value && p.bio.bats!==$("bats").value)return false;
   if($("maxAge").value && (p.bio.age==null||p.bio.age>Number($("maxAge").value)))return false;
@@ -577,7 +581,7 @@ function passesFilters(p) {
 }
 
 function clearFilters(redraw=true) {
-  for(const id of ["position","throws","bats","maxAge","minSample","maxSalary","filter"])$(id).value="";
+  for(const id of ["position","throws","bats","maxAge","minSample","maxSalary","maxAav","marketSkill","filter"])$(id).value="";
   $("sort").value=view==="roster"?"name":"fit";
   if(redraw){$("level").value="";$("prospects").value="";page=0;chosen=null;render();}
 }
@@ -625,7 +629,7 @@ $("backToList").addEventListener("click",()=>{
   line.scrollIntoView({block:"center"});
 });
 $("clearFilters").addEventListener("click",()=>clearFilters());
-for(const id of ["sort","position","throws","bats","maxAge","minSample","maxSalary"]){
+for(const id of ["sort","position","throws","bats","maxAge","minSample","maxSalary","maxAav"]){
   $(id).addEventListener("change",()=>{page=0;chosen=null;render();});
 }
 for(const id of ["basis","window"]){
@@ -746,6 +750,7 @@ function buildRows(){
 
   const query=playerQueryText($("filter").value);
 
+  const cap=budgetCap(),skill=activeSkill();
   const pool=players.filter(p=>p.discoverable!==false && (view!=="shortlist"||saved.has(profileKey(p))) && (role==="All roles"||role===p.role)&&($("levelBox").hidden||!$("level").value||FitModel.inLevel(p,$("level").value))
 
       &&($("prospectBox").hidden||!$("prospects").value||(p.prospect && p.prospect[0]===p.org))
@@ -756,9 +761,9 @@ function buildRows(){
       &&(view!=="international"||!$("internationalClub").value||p.internationalTeam===$("internationalClub").value)
       &&(!market||$("marketRegion").value==="all"||Boolean(p.international)===($("marketRegion").value==="international"))
       &&(!market||!["mlb","milb"].includes($("marketRegion").value)||FitModel.inLevel(p,$("marketRegion").value))
-      &&passesFilters(p)&&(!market||p.free||(signedMarket()&&signing(p)))&&(!["system","roster"].includes(view)||p.org===source)
+      &&passesFilters(p,cap)&&(!market||p.free||(signedMarket()&&signing(p)))&&hasSkill(p,skill)&&(!["system","roster"].includes(view)||p.org===source)
 
-      &&(view!=="target"||p.org!==target)&&(!query||clean(p.name+" "+(p.nativeName||"")+" "+p.bio.position+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
+      &&(view!=="target"||p.org!==target)&&(!query||clean(p.name+" "+(p.nativeName||"")+" "+p.bio.position+" "+displayRole(p)+" "+p.role+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
 
   if(view==="roster") return pool.map(player=>({player})).sort(sortRows);
 
@@ -787,6 +792,7 @@ function render(){
 
   if(!Object.hasOwn(labels,view))return;
 
+  updateMarketNeeds();
   $("browseStart").hidden=true;
   $("finder").hidden=view!=="finder";
   $("predictions").hidden=view!=="predictions";
@@ -797,11 +803,19 @@ function render(){
     $("clubHub").hidden=true;
     for(const selector of [".toolbar","#settings","#selection",".work",".filters","#levelTabs","#download"])document.querySelector(selector).hidden=true;
     if(view==="predictions"){if(!$("projectionBoard").hidden)openForecast();return;}
-    if(!finderReady){setupFinder();finderReady=true;}
+    if(!finderReady)finderReady=setupFinder();
+    finderReady(pendingSearch);pendingSearch="";
     return;
   }
   saveBoard();
   clubOverview();
+  if(view==="market"){
+    const team=$("target").value;
+    const route="#market"+(team?"/"+team:"");
+    if(location.hash!==route)history.replaceState(null,"",route);
+    if(team)document.title="Free agents for "+orgs[team]+" · Baseball Trends";
+    else document.title=labels.market[0]+" · Baseball Trends";
+  }
   if(view==="roster")history.replaceState(null,"","#roster"+($("source").value?"/"+$("source").value:""));
   if(view==="roster"&&!$("source").value){
     $("title").textContent=labels.roster[0];$("subtitle").textContent=labels.roster[1];
@@ -824,8 +838,8 @@ function render(){
   $("findPlayer").hidden=view!=="shortlist";
   $("selection").hidden=!prompt||(view==="player"&&!active);
   $("settings").hidden=!!prompt;
-  const filtersUsed=["position","throws","bats","minSample","maxAge","maxSalary"].filter(id=>$(id).value).length;
-  document.querySelector(".filters summary").textContent=filtersUsed?"More filters · "+filtersUsed+" active":"More filters";
+  const filtersUsed=["position","throws","bats","minSample","maxAge","maxSalary"].filter(id=>$(id).value).length+Number(budgetCap()!=null);
+  document.querySelector(".filters summary").textContent=budgetCap()!=null?"Filters ("+filtersUsed+") · ≤"+moneyShort(budgetCap())+"/yr":filtersUsed?"More filters · "+filtersUsed+" active":"More filters";
   $("swapClubs").hidden=view!=="system"||!!prompt;
   document.querySelector(".work").hidden=!!prompt;
   document.querySelector(".filters").hidden=!!prompt||["player","transactions"].includes(view);
@@ -883,6 +897,8 @@ function render(){
     if($("sort").value==="contract")$("boardInfo").textContent+=" · Crowd estimates, median years × median AAV";
     if($("sort").value==="aav")$("boardInfo").textContent+=" · Estimated annual value";
   }
+  const skill=activeSkill();
+  if(skill)$("boardInfo").append(" · "+skill[2]);
   if(returnMode())$("boardInfo").append(" · Prioritize previous MLB club where eligible. Bars show fit.");
   if(view==="transactions")$("boardInfo").textContent=lastRows.length+(tradesOnly?" moves · bars show best pre-trade fit":" transactions · bars show destination fit");
 
@@ -931,6 +947,9 @@ function render(){
     if(p.provisional&&view!=="player")title.append(element("small","2025 · Small sample"));
     if(returnMode()&&p.previousMLB&&p.previousMLB===row.org)title.append(element("small","Previous club · priority"));
     const caption=sortCaption(p);
+    if(budgetCap()!=null&&p.projection?.aav!=null&&!["aav","affordable"].includes($("sort").value)){
+      title.append(element("span",moneyShort(p.projection.aav)+" est. AAV","sortValue"));
+    }
     if(caption&&view!=="player"&&view!=="transactions")title.append(element("span",caption,"sortValue"));
     const track=element("span",null,"track");if(row.score!=null){const fill=element("i");fill.style.width=row.score+"%";track.append(fill);}else track.style.visibility="hidden";
     line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,...(matchColumn?[club]:[]),track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
@@ -938,7 +957,7 @@ function render(){
   });
 
   list.append(fragment);
-  if(!lastRows.length)list.append(element("p",view==="transactions"?"No transactions with these filters. Try a longer date range or include affiliated minors.":"No matches with this selection. Try a broader acquisition window, fewer stat groups, or another level.","empty"));
+  if(!lastRows.length)list.append(element("p",skill?"No one in this group meets both thresholds. Try another skill or choose Any skill.":budgetCap()!=null?"No matching players with a projection under this cap. Clear the cap to include players without estimates.":view==="transactions"?"No transactions with these filters. Try a longer date range or include affiliated minors.":"No matches with this selection. Try a broader acquisition window, fewer stat groups, or another level.","empty"));
 
   $("pages").textContent=(page+1)+" of "+pages;$("prev").disabled=page===0;$("next").disabled=page+1>=pages;
 
@@ -1277,7 +1296,7 @@ function showDetail(){
 
 const narrowHeader=matchMedia("(max-width:540px)");
 function searchHints(){
-  $("search").placeholder=narrowHeader.matches?"Player or team":"Search players or teams";
+  $("search").placeholder=narrowHeader.matches?(innerWidth<360?"Search":"Player, team or stat"):"Search players, teams or stats";
   $("filter").placeholder=narrowHeader.matches?"Filter list":"Name or position";
 }
 searchHints();
@@ -1308,10 +1327,15 @@ function routeFromHash(){
     setDate(latestDate);
   }
   if(section==="roster"){$("source").value=orgs[key]?key:"";setDate(latestDate);}
-  const part=section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
+  if(section==="market"&&key&&Object.hasOwn(orgs,key)){
+    if(views.get("market")?.values.target===key){navigate("market");return;}
+    openClubView(Number(key),"market");return;
+  }
+  const part=section==="finder"&&key?key:section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
   if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
   navigate(section||"market",false,!!key&&!part,part);
 }
+setupMarketNeeds();
 window.addEventListener("popstate",routeFromHash);
 
 for(const item of document.querySelector(".navinner").children){

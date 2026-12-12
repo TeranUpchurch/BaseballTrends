@@ -80,6 +80,10 @@ const StatPicker=(()=>{
     const aliases={"track:season:0":"BB% walks","track:season:1":"K% strikeouts",
       "track:fastball:0":"fastball speed velo four seam sinker","track:extensionAll:0":"release extension ext",
       "track:tracked:0":"O-Swing% chase","track:command:2":"CSW%","track:quality:0":"EV exit velocity",
+      "track:quality:1":"HardHit% hard hit hard contact HH%", "track:quality:2":"barrels barrel% brl brls",
+      "track:tracked:1":"contact% bat to ball", "track:tracked:2":"pull air% pulled fly balls",
+      "stats:homeRuns":"HR homers dingers", "stats:stolenBases":"SB steals stolen bags",
+      "stats:ops":"on base plus slugging OPS", "fg:wRC+":"weighted runs created plus wrc plus",
       "track:FF:1":"IVB","track:FF:2":"HB","fg:WAR":"wins above replacement","fg:FIP":"fielding independent pitching"};
     const searchable=items.map(([key,name,,context])=>words([key,name,context,aliases[key]].join(" ")));
     const pitchNames=Object.entries(pitches);

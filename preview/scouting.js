@@ -27,6 +27,7 @@ const sorts={
   fit:["Best fit"],name:["Name A–Z"],
   contract:["Projected contract",Scout.total,moneyShort],
   aav:["Projected AAV",p=>p.projection?.aav,moneyShort],
+  affordable:["Lowest projected AAV",p=>p.projection?.aav,moneyShort,true],
   projected:["Projected WAR",p=>p.projection?.war,n=>n.toFixed(1)+" proj. WAR"],
   war:["Highest WAR",p=>statValue(p,"fg:WAR"),n=>n.toFixed(1)+" WAR"],
   age:["Youngest first",p=>p.bio.age,n=>"Age "+n,true],
@@ -48,7 +49,7 @@ function sortMenu(){
   const intl=view==="international"||(market&&!$("marketRegionBox").hidden&&$("marketRegion").value==="international");
   const keys=Object.keys(sorts).filter(k=>{
     if(k==="fit")return view!=="roster";
-    if(["contract","aav","projected"].includes(k))return market&&!intl;
+    if(["contract","aav","affordable","projected"].includes(k))return market&&!intl;
     if(["war","salaryHigh","salaryLow"].includes(k))return !intl;
     if(["ops","homers","steals"].includes(k))return ["Hitter","All roles"].includes(role);
     if(["era","whip","strikeouts"].includes(k))return role!=="Hitter";
@@ -66,7 +67,7 @@ function sortCaption(p){
   const [title,value,format]=sorts[$("sort").value]||[];
   if(!value)return "";
   const v=value(p);
-  const label=title==="Projected contract"?" est. total":title==="Projected AAV"?" est. AAV":"";
+  const label=title==="Projected contract"?" est. total":title.endsWith("AAV")?" est. AAV":"";
   return v==null?"Unavailable":format(v,p)+label;
 }
 
@@ -191,4 +192,87 @@ function projectionFacts(p,box){
   link.href="https://www.fangraphs.com/roster-resource/free-agent-tracker?season="+estimate.year;
   const note=element("small",total?"Crowd estimates. Total = median years × median annual value. ":"");
   note.append(link);area.append(note);box.append(area);
+}
+
+// Quick filters use the same role and position fields as the full form.
+const marketNeeds=[
+  ["All","All roles","All roles",""], ["Hitters","Hitters","Hitter",""],
+  ["SP","Starters","Starter",""], ["RP","Relievers","Reliever",""],
+  ["C","Catchers","Hitter","C"], ["IF","Infield","Hitter","IF"], ["OF","Outfield","Hitter","OF"]
+];
+function activeSkill(){
+  return $("marketSkill").hidden?null:skillSearches.find(([id])=>id===$("marketSkill").value);
+}
+function hasSkill(p,skill){
+  if(!skill)return true;
+  const [,,,which,,rows]=skill;
+  if(which==="Hitter"?p.role!=="Hitter":!["Starter","Reliever"].includes(p.role))return false;
+  return rows.every(([key,target,op="min"])=>evaluateRule(finderValue(p,key,"raw",p.role),op,target));
+}
+function setupMarketNeeds(){
+  const picker=$("marketSkill");
+  for(const type of ["Hitter","Pitchers"]){
+    const group=element("optgroup");
+    group.label=type==="Hitter"?"Hitters":"Pitchers";
+    for(const [id,label,,r,level] of skillSearches){
+      if(r===type&&level==="MLB")group.append(new Option(label,id));
+    }
+    picker.append(group);
+  }
+  picker.onchange=()=>{
+    const skill=activeSkill();
+    if(skill){
+      const bat=skill[3]==="Hitter";
+      if(bat?$("position").value==="P":$("position").value!=="P")$("position").value="";
+      if(bat?role!=="Hitter":role==="Hitter"){
+        $("rolePick").value=bat?"Hitter":"All roles";
+        $("rolePick").dispatchEvent(new Event("change"));return;
+      }
+    }
+    page=0;chosen=null;render();
+  };
+  for(const [short,label,next,position] of marketNeeds){
+    const chip=button("",()=>{
+      $("position").value=position;
+      if(next==="All roles")$("marketSkill").value="";
+      if(role!==next){
+        $("rolePick").value=next;
+        $("rolePick").dispatchEvent(new Event("change"));
+      }else{
+        $("position").dispatchEvent(new Event("change"));
+      }
+    });
+    chip.title=label;
+    chip.setAttribute("aria-label",label);
+    chip.append(element("span",label),element("span",short));
+    $("marketNeeds").append(chip);
+  }
+}
+function updateMarketNeeds(){
+  const market=view==="market";
+  $("marketNeeds").hidden=!market;
+  const picker=$("marketSkill");
+  picker.hidden=!market||$("marketRegion").value!=="mlb";
+  if(market&&picker.hidden)picker.value="";
+  const skill=activeSkill(),pos=$("position").value;
+  if(skill&&(skill[3]==="Hitter"?
+    role==="Starter"||role==="Reliever"||pos==="P":
+    role==="Hitter"||(pos&&pos!=="P")))picker.value="";
+  picker.classList.toggle("filtered",Boolean(picker.value));
+  $("aavBox").hidden=!market||["milb","international"].includes($("marketRegion").value);
+  if(!market)return;
+  marketNeeds.forEach(([,label,r,pos],i)=>{
+    const selected=(role===r||(pos&&role==="All roles"))&&$("position").value===pos;
+    $("marketNeeds").children[i].setAttribute("aria-pressed",String(Boolean(selected)));
+  });
+}
+function atPosition(p,position){
+  if(!position)return true;
+  // A position player pitching in a blowout is not part of the pitching pool.
+  if(position==="P")return ["Starter","Reliever"].includes(p.role)||p.bio.position==="P";
+  const positions=position==="IF"?["1B","2B","3B","SS","IF"]:position==="OF"?["LF","CF","RF","OF"]:[position];
+  return positions.some(pos=>p.bio.position===pos||p.positions?.[pos]);
+}
+function budgetCap(){
+  return $("aavBox").hidden||!$("maxAav").value?null:Math.max(0,Number($("maxAav").value))*1000000;
 }

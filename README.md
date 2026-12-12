@@ -6,9 +6,15 @@ Baseball Trends compares player tendencies with the percentile averages of all 3
 
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
+## Find a player by skill
+
+Try **Mariners free agents**, **OPS**, **WAR**, **95 mph** or **free agent power bats** in the top search. On the MLB market, combine a position, a skill and a team. **More filters** includes a projected annual pay cap. Players with missing projections are excluded when you set a cap.
+
+[Stat search](https://baseballtrends.pages.dev/#finder) offers editable quick searches and MLB leaderboards. Select **Copy search link** to share a live query. See [fan workflows, research and sample rules](docs/fan-search.md).
+
 ## Compare and rank
 
-On [Free agents](https://baseballtrends.pages.dev/#market), choose a team directly in **Free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).
+On [Free agents](https://baseballtrends.pages.dev/#market), choose a team directly in **Rank free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).
 
 Open [Head-to-head](https://baseballtrends.pages.dev/#compare) or select **Compare** on a player profile. Search twice or pick saved players. Leave the club blank to find the highest mean fit among teams that score both players. Select a specific club to see its results, even with partial coverage. Club history uses a fixed performance profile and dated membership. Use the **Trends** tab on a scored player for single-player history.
 
