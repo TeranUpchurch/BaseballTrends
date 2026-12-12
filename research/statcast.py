@@ -175,6 +175,11 @@ def metrics(totals,player):
         put("command",ratio(c["in"],c["in"]+c["out"]),ratio(c["chase"],c["out"]),ratio(c["called"]+c["miss"],c["pitches"]))
         put("misses",ratio(c["miss"],c["swings"]),ratio(c["miss"],c["pitches"]),ratio(c["zContact"],c["zSwing"]))
         put("allowed",mean(c,"ev"),ratio(c["hard"],c["ev_n"]),ratio(c["barrel"],c["classified"]))
+        # Combine pitch observations, not the means of qualified pitch types.
+        fastballs = [totals["types"].get(pid+":"+code, {}) for code in ("FF", "SI", "FT", "FA")]
+        put("fastball", ratio(sum(a.get("velocity", 0) for a in fastballs),
+                              sum(a.get("move", 0) for a in fastballs)))
+        put("extensionAll",mean(c,"release_extension"))
         put("delivery",mean(c,"release_pos_z"),mean(c,"release_pos_x"),mean(c,"release_extension"))
         put("arm",mean(c,"arm_angle"))
         for code in PITCHES:
@@ -204,17 +209,30 @@ def metrics(totals,player):
 def enrich(snapshot, levels):
     cohorts=defaultdict(list)
     for p in snapshot["players"]:
-        level=p["level"]
-        if level not in levels or not p.get("ranks") or p.get("performanceYear")!=snapshot["season"]:
-            continue
-        for key,(values,sample) in metrics(levels[level],p).items():
-            cohorts[level,p["role"],key].append((p,values,sample))
+        splits = p.setdefault("statcastSplits", {})
+        for level, totals in levels.items():
+            splits.pop(level, None)
+            measured = metrics(totals, p)
+            if not measured:
+                continue
+            primary = p["level"] == level and p.get("performanceYear") == snapshot["season"]
+            tracking = p.setdefault("tracking", {}) if primary else splits.setdefault(level, {})
+            for key, (values, sample) in measured.items():
+                cohorts[level,p["role"],key].append((tracking,values,sample))
+        if not splits:
+            p.pop("statcastSplits")
     for (_,_,key),rows in cohorts.items():
         dist=[sorted(col) for col in zip(*(values for _,values,_ in rows))]
-        for p,values,sample in rows:
+        for tracking,values,sample in rows:
             ranks=[round(percentile(x,d),4) for x,d in zip(values,dist)]
-            p.setdefault("tracking",{})[key]=dict(values=values,ranks=ranks,n=sample)
+            tracking[key]=dict(values=values,ranks=ranks,n=sample)
     snapshot["coverage"]["statcast"]={level:data["coverage"] for level,data in levels.items()}
+
+
+def apply_cached(snapshot, cache):
+    levels = {key: json.loads(gzip.decompress((cache/(key+".json.gz")).read_bytes()))
+              for key in ("MLB", "AAA")}
+    enrich(snapshot, levels)
 
 
 def main():
@@ -243,8 +261,9 @@ def main():
         snapshot=json.loads((ROOT/"preview/current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
         if snapshot["season"]!=year:
             raise ValueError("Season mismatch")
-        levels={key:json.loads(gzip.decompress((args.cache/(key+".json.gz")).read_bytes())) for key in ("MLB","AAA")}
-        enrich(snapshot,levels)
+        from leadership import attach
+        attach(snapshot)
+        apply_cached(snapshot, args.cache)
         snapshot["refresh"]["completedAt"]=datetime.now(timezone.utc).isoformat()
         pages_export(snapshot)
         write_snapshot(args.cache,snapshot)

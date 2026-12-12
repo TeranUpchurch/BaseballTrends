@@ -26,11 +26,11 @@ function midrank(sorted,value){
   return sorted.length?50*(boundary(false)+boundary(true))/sorted.length:null;
 }
 function metricRank(p,key){
-  if(!p.ranks)return null;
   if(key.startsWith("track:")){
     const [,group,i]=key.split(":");
     return FitModel.profile(p,group)?.ranks[i]??null;
   }
+  if(!p.ranks)return null;
   const bio=key.startsWith("bio:");
   if(!bio&&p.customRanks)return p.customRanks[key]??null;
   const value=statValue(p,key);
@@ -63,7 +63,10 @@ function trackingKeys(p){
     if(name.startsWith("release_")&&p.tracking["extension_"+pitch]&&p.tracking["spin_"+pitch])continue;
     const d=FitModel.profile(p,name);
     if(!d)continue;
-    d.values.forEach((_,i)=>keys.push("track:"+name+":"+i));
+    d.values.forEach((_,i)=>{
+      if(name==="delivery"&&i===2&&p.tracking.extensionAll)return;
+      keys.push("track:"+name+":"+i);
+    });
   }
   return keys;
 }
@@ -121,9 +124,8 @@ function allMetrics(p,row){
   field("Find a stat",search);field("Order",order);
   const summary=element("p"),results=element("div");
   summary.setAttribute("role","status");
-  const basis=$("basis").value==="neighbors"?"Nearest players":$("basis").value==="acquisitions"?"Acquisitions · "+$("window").value+" days":"Overall system";
-  panel.append(controls,element("small",basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
-    (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex])),summary,results);
+  const context=element("small");
+  panel.append(controls,context,summary,results);
   let metrics=[];
   function display(){
     const query=clean(search.value.trim());
@@ -158,6 +160,9 @@ function allMetrics(p,row){
     results.append(table);
   }
   function load(){
+    const basis=$("basis").value==="neighbors"?"Nearest players":$("basis").value==="acquisitions"?"Acquisitions · "+windowLabel(org.value):"Overall system";
+    context.textContent=basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
+      (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex]);
     metrics=metricRows(p,metricPeers(p,row,Number(org.value)));
     const groups=[...new Set(metrics.filter(m=>m.key.startsWith("track:")).map(m=>m.label))];
     const sources=[...new Set(metrics.map(m=>m.source))];
@@ -180,6 +185,8 @@ const statcastGroups={
   command:["Zone & chase","Zone rate|Chase induced|Called strikes + whiffs","%|%|%"],
   misses:["Swing & miss","Whiff rate|Swinging strike rate|Zone contact allowed","%|%|%"],
   allowed:["Contact allowed","Exit velocity allowed|Hard-hit allowed|Barrels allowed","mph|%|%"],
+  fastball:["Fastball velocity (FBv)","Fastball velocity (FBv)","mph"],
+  extensionAll:["Extension (all pitches)","Extension (all pitches)","ft"],
   delivery:["Delivery","Release height|Lateral release distance|Extension","ft|ft|ft"],
   arm:["Arm angle","Arm angle","°"]
 };

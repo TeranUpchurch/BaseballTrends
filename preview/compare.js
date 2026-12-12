@@ -88,7 +88,7 @@ function historyPanel(subjects,club){
   const points=dates.map(d=>subjects.map(p=>historicalFit(p,club,d)));
   box.append(linkedText("h3",orgs[club]+" · fit over time",club));
   const recent=$("basis").value==="acquisitions";
-  box.append(element("p",(recent?"Rolling "+$("window").value+"-day acquisitions":"Roster membership")+" · "+dates[0]+" to "+end+". Performance stays fixed. Dates between saved rosters use reported transactions."));
+  box.append(element("p",(recent?"Acquisitions · "+windowLabel(club):"Roster membership")+" · "+dates[0]+" to "+end+". Performance stays fixed. Dates between saved rosters use reported transactions."));
   const chart=element("div",null,"historyChart");
   const key=element("div",null,"historyKey");
   for(const [i,p] of subjects.entries()){

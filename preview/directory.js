@@ -100,15 +100,20 @@ function clubOverview(){
   roleMenu.setAttribute("aria-label","Team ranking role");
   group.setAttribute("aria-label","Team ranking metrics");
   options(roleMenu,roles.slice(1).map(r=>[r,r+"s"]),"Hitter");
-  controls.append(roleMenu,group,level);
+  const period=$("window").cloneNode(true),caption=element("p");
+  period.removeAttribute("id");
+  period.setAttribute("aria-label","New acquisitions window");
+  period.value=$("window").value;
+  controls.append(roleMenu,group,level,period);
   function draw(){
     const r=roleMenu.value,profile=group.value;
     const names=info(profile,r)[1].split("|");
     const cohort=snapshot.players.filter(p=>p.role===r&&FitModel.inLevel(p,level.value)&&FitModel.profile(p,profile));
     const roster=FitModel.buildGroups(cohort,r,profile);
     const start=FitModel.buildGroups(cohort.map(p=>({...p,org:p.members[0]})),r,profile);
-    const through=snapshot.dates[dateIndex],since=new Date(Date.parse(through)-180*86400000).toISOString().slice(0,10);
-    const additions=FitModel.buildGroups(cohort.filter(p=>p.acquisitions?.some(a=>a.org===id&&a.date>since&&a.date<=through)).map(p=>({...p,org:id})),r,profile);
+    const acquisitions=transactionModel.acquisitionFilter(snapshot.dates[dateIndex],period.value,true);
+    const additions=FitModel.buildGroups(cohort.filter(p=>acquisitions(p).some(a=>a.org===id)).map(p=>({...p,org:id})),r,profile);
+    caption.textContent="New arrivals · "+windowLabel(id,period.value);
     table.replaceChildren();
     const header=table.createTHead().insertRow();
     for(const text of ["Metric","Rank","Club","Change","New"])header.append(element("th",text));
@@ -132,9 +137,9 @@ function clubOverview(){
     options(group,[...keys].map(k=>[k,groupLabel(k,r)]),"season");
     draw();
   }
-  roleMenu.onchange=menu;group.onchange=level.onchange=draw;
+  roleMenu.onchange=menu;group.onchange=level.onchange=period.onchange=draw;
   panel.ontoggle=()=>{if(panel.open&&!group.value)menu();};
-  panel.append(heading,controls,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". New shows acquisitions in the prior 180 days. At least three players required. Higher means more of a stat, including strikeouts."));
+  panel.append(heading,controls,caption,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". At least three players required. Higher means more of a stat, including strikeouts."));
   const history=element("details",null,"clubRanks");
   const prior=snapshot.players.filter(p=>p.discoverable&&p.priorLine?.org===id).sort((a,b)=>a.name.localeCompare(b.name));
   const find=element("input"),list=element("div",null,"contributors");

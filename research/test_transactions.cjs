@@ -31,3 +31,14 @@ assert.equal(signing.systemBest[0].org,event.toOrg);
 assert.equal(signing.neighbors.rank,1);
 assert.deepEqual(Array.from(signing.neighbors.neighbors,n=>n.id).sort(),[1,2,3]);
 assert.equal(model.assess(incoming,event,"season",-1,90,"milb").system,undefined);
+
+// The current front office date is inclusive. A transaction under review is not.
+snapshot.leadership={111:{start:"2026-11-01"},158:{start:"2026-11-02"}};
+players[3].tenureMoves=[{org:111,date:"2026-10-31"}];
+const group=model.groups(incoming,"2026-12-01","season","acquisitions","tenure","all");
+assert.deepEqual([...group.get(111).ids],[1,2,3]);
+assert(!group.has(158));
+const archived={tenureMoves:[{org:111,date:"2026-11-01"}]};
+assert.equal(model.acquisitionFilter("2026-11-01","tenure",true)(archived).length,1);
+assert.equal(model.acquisitionFilter("2026-11-01","tenure")(archived).length,0);
+assert.equal(model.acquisitionFilter("2026-11-02",30)(archived).length,0);

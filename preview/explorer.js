@@ -153,7 +153,7 @@ function metricUnit(k,r=role) {
 
   if(name.endsWith("%+") || name==="C+SwStr%+") return "num";
   if(name.endsWith("%") || name==="FB%1" || name==="strikePercentage") return "%";
-  if(["EV","maxEV","EV90","AvgBatSpeed"].includes(name)||name.startsWith("pfxv")||name.startsWith("piv")) return "mph";
+  if(["FBv","EV","maxEV","EV90","AvgBatSpeed"].includes(name)||name.startsWith("pfxv")||name.startsWith("piv")) return "mph";
   if(name.startsWith("pfxsp")) return "rpm";
   if(name==="SwingLength") return "ft";
 
@@ -281,10 +281,9 @@ function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
   if(!groupsCache.has(key)) {
     let contributors=snapshot.players.filter(x=>x.role===p.role && FitModel.inLevel(x,scope));
     if(basis==="acquisitions") {
-      const end=new Date(snapshot.dates[at]+"T23:59:59Z");
-      const start=new Date(end);start.setUTCDate(start.getUTCDate()-Number($("window").value));
+      const acquisitions=transactionModel.acquisitionFilter(snapshot.dates[at],$("window").value,true);
       contributors=contributors.flatMap(x=>{
-        const orgs=new Set((x.acquisitions||[]).filter(a=>new Date(a.date+"T12:00:00Z")>start && new Date(a.date+"T12:00:00Z")<=end).map(a=>a.org));
+        const orgs=new Set(acquisitions(x).map(a=>a.org));
         return [...orgs].map(org=>({...x,org}));
       });
     }
@@ -421,7 +420,7 @@ function metricMenu() {
 }
 function blendChoices() {
   if(role==="Hitter")return ["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility"];
-  const keys=["season","runprevention","command","misses","allowed","delivery","arm","trajectory","balltypes","expectedContact","value","stuff"];
+  const keys=["season","runprevention","command","misses","allowed","fastball","extensionAll","delivery","arm","trajectory","balltypes","expectedContact","value","stuff"];
   for(const pitch of Object.keys(pitches))for(const trait of ["shape","velocity","extension","spin",...Object.keys(pitchDetails)])keys.push(trait+"_"+pitch);
   for(const fast of ["FF","SI","FC"])for(const secondary of ["CU","KC","SL","ST","CH","FS"])keys.push("separation_"+fast+"_"+secondary);
   return keys;
@@ -536,7 +535,7 @@ function controls(){
 
   options($("rolePick"),roles.map(r=>[r,r==="All roles"?r:r+"s"]),role);
   $("windowBox").hidden=roster||(!moves&&$("basis").value!=="acquisitions");
-  const bat=role==="Hitter";let keys=role==="All roles"?["season","custom"]:bat?["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility","custom"]:["season","runprevention","command","misses","allowed","delivery","arm","trajectory","balltypes","expectedContact","value","stuff","pitch","release","custom"];
+  const bat=role==="Hitter";let keys=role==="All roles"?["season","custom"]:bat?["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility","custom"]:["season","runprevention","command","misses","allowed","fastball","extensionAll","delivery","arm","trajectory","balltypes","expectedContact","value","stuff","pitch","release","custom"];
 
   const foreign=international||(playerView&&(active?.international||active?.sourceLeague))||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international");
   if(foreign)keys=role==="All roles"?["season","custom"]:bat?["season","production","value","baserunning","custom"]:["season","custom"];
@@ -652,12 +651,21 @@ for(const player of snapshot.players){
   domesticById.get(player.id).push(player);
 }
 
+function windowLabel(org,period=$("window").value){
+  if(period!=="tenure")return period+" days";
+  const lead=snapshot.leadership?.[org];
+  return lead?lead.name+" · since "+lead.start:"Since front office change";
+}
+
 function buildTransactionRows(){
   const until=snapshot.transactionCoverage.asOf;
-  const from=new Date(until+"T00:00:00Z");from.setUTCDate(from.getUTCDate()-Number($("moveDays").value)+1);
+  const tenure=$("moveDays").value==="tenure";
+  const from=new Date(until+"T00:00:00Z");
+  from.setUTCDate(from.getUTCDate()-(tenure?90:Number($("moveDays").value))+1);
   const since=from.toISOString().slice(0,10), org=Number($("moveOrg").value), type=signingsOnly?"Signed as Free Agent":tradesOnly?"Trade":$("moveType").value;
   const query=playerQueryText($("filter").value);
   return (snapshot.transactions||[]).filter(e=>e.date>=since&&e.date<=until
+    &&(!tenure||e.date>=snapshot.leadership?.[org||e.toOrg||e.fromOrg]?.start)
     &&($("moveScope").value==="all"||Boolean(e.majorLeague)===($("moveScope").value==="mlb"))
     &&(!org||e.toOrg===org||e.fromOrg===org)
     &&(!type||(type==="arrivals"?e.arrival:e.type===type))
@@ -680,6 +688,7 @@ function renderTransactionAudit(rows){
   const unique=[...new Map(rows.filter(r=>r.transaction.arrival).map(r=>[[r.transaction.playerId,r.transaction.date,r.transaction.toOrg].join("/"),r])).values()];
   const heading=element("div",null,"auditintro");
   heading.append(element("h3","How the actual destinations ranked"),element("p","Retrospective alignment for the selected moves and statistics. Each acquisition is counted once."));box.append(heading);
+  if($("moveDays").value==="tenure")heading.append(element("p",windowLabel($("moveOrg").value,"tenure")+" · last 90 days of recorded transactions. With all clubs selected, the cutoff follows the destination or, for exits, the former club."));
   const cards=element("div",null,"auditcards");
   for(const [basis,label] of [["system","Overall system"],["acquisitions","Prior acquisitions"]]){
     const scored=unique.map(r=>r.audit[basis]).filter(Boolean);
@@ -699,7 +708,7 @@ function renderTransactionDetail(row,box){
   const source=element("a","MLB transaction record");source.href=event.source;section.append(source);
   if(event.arrival){
     section.append(linkedText("p","Destination · "+orgs[event.toOrg],event.toOrg));
-    for(const [basis,label] of [...(row.audit.neighbors?[["neighbors","Nearest players"]]:[]),["system","Overall system"],["acquisitions","Prior "+$("window").value+" days of acquisitions"]]){
+    for(const [basis,label] of [...(row.audit.neighbors?[["neighbors","Nearest players"]]:[]),["system","Overall system"],["acquisitions","Prior acquisitions · "+windowLabel(row.transaction.toOrg)]]){
       const match=row.audit[basis];
       section.append(element("p",label+" · "+(match?match.score.toFixed(1)+" fit · #"+match.rank+" of "+match.total+" eligible organizations · "+match.size+" contributors":"Insufficient comparable data")));
     }
@@ -786,7 +795,7 @@ function buildRows(){
 }
 
 function render(){
-  $("rankOptions").textContent="Rank by · "+info(preset,role)[0]+($("basis").value==="acquisitions"?" · Recent":"");
+  $("rankOptions").textContent="Rank by · "+info(preset,role)[0]+($("basis").value==="acquisitions"?($("window").value==="tenure"?" · Front office":" · Recent"):"");
 
   if(!Object.hasOwn(labels,view))return;
 
@@ -953,7 +962,7 @@ function csvCell(value){
   return '"'+text.replaceAll('"','""')+'"';
 }
 $("download").addEventListener("click",()=>{
-  const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Window days","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample"];
+  const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Acquisition window","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample"];
   const rows=lastRows.map((row,i)=>{
     const p=row.player,t=row.transaction;
     const metrics=preset==="blend"?selectedGroups.map(g=>info(g.key,p.role)[0]+" ("+g.weight+")").join(" / "):
@@ -1017,7 +1026,7 @@ function comparisonHeader(row){
       transactionModel.groups(p,row.transaction.date,preset,basis,$("window").value,$("scope").value),preset,profileWeights(p)):
       FitModel.compare(p,row.org,getGroups(p,basis),preset,profileWeights(p));
     const tile=element("div",null,basis===selected?"inUse":"");
-    const label=basis==="neighbors"?"Nearest players":basis==="system"?($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?"Same level":$("scope").value==="mlb"?"MLB only":$("scope").value==="milb"?"MiLB only":"Overall system"):"Acquisitions · "+$("window").value+" days";
+    const label=basis==="neighbors"?"Nearest players":basis==="system"?($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?"Same level":$("scope").value==="mlb"?"MLB only":$("scope").value==="milb"?"MiLB only":"Overall system"):"Acquisitions · "+windowLabel(row.org);
     if(basis===selected)tile.setAttribute("aria-current","true");
     tile.append(element("span",label),element("strong",other?other.score.toFixed(1):"—"),
       element("small",other?other.size+" "+p.role.toLowerCase()+"s":"Limited data"));
@@ -1114,6 +1123,11 @@ function showDetail(){
   if(signing(p))bio.append(linkedText("p","Signed with "+orgs[p.org]+" · "+signing(p).date,p.org));
   if(row?.transaction)renderTransactionDetail(row,box);
   renderSalary(p,bio);
+  for(const [level,t] of Object.entries(p.statcastSplits||{})){
+    const extra=[["extensionAll","Extension","ft"],["fastball","FBv","mph"]].flatMap(([key,label,unit])=>
+      t[key]?[label+" "+t[key].values[0].toFixed(2)+" "+unit]:[]);
+    if(extra.length)bio.append(element("p",[level+" "+snapshot.season+" Statcast",...extra].join(" · ")));
+  }
 
   if(row?.score!=null){
 
@@ -1147,7 +1161,7 @@ function showDetail(){
         let caption=contributor.level;
         if(row.neighbors)caption+=" · "+row.neighbors.find(q=>q.id===contributor.id).score.toFixed(1)+" similarity";
         if($("basis").value==="acquisitions"){
-          const events=(contributor.acquisitions||[]).filter(a=>a.org===row.org && (row.transaction?a.date<row.transaction.date:a.date<=snapshot.dates[dateIndex])).sort((a,b)=>b.date.localeCompare(a.date));
+          const events=transactionModel.acquisitionFilter(row.transaction?.date||snapshot.dates[dateIndex],$("window").value,!row.transaction)(contributor).filter(a=>a.org===row.org).sort((a,b)=>b.date.localeCompare(a.date));
           if(events[0])caption+=" · "+events[0].type+" · "+events[0].date;
         }
         link.append(element("small",caption));contributorBox.append(link);
