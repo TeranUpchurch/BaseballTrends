@@ -504,10 +504,6 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .pairLink{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;border-bottom:1px solid var(--rule)}
 .pairLink button{width:auto;grid-template-columns:3em 3em;border:0}
 .queryPanel label{min-width:0}
-.queryRule>label:first-child{display:grid;grid-template-columns:1fr 1.6fr;gap:5px}
-.queryRule>label:first-child input{grid-column:1}
-.queryRule>label:first-child select{grid-column:2}
-@media(max-width:1050px){.queryRule>label:first-child{display:block}}
 
 body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
 [data-palette=dark] body[data-section=predictions]{--tone:#b9baff}
@@ -614,13 +610,8 @@ body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
 #forecastDetail .forecastWhy a{color:var(--tone)}
 
 .navGroup>button:is(:hover,[aria-expanded=true],:focus-visible){background:var(--tint);color:var(--tone)}
-#powerSearch{margin-top:14px;color:var(--tone);background:var(--tint);font-size:.86rem;line-height:1.4}
 #splitNote{margin:14px 0 5px;color:var(--tone)}
 .queryActions{flex-wrap:wrap}
-.queryRule>label:first-child{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
-@media(max-width:1050px){
-  .queryRule>label:first-child input{margin-bottom:8px}
-}
 @media(max-width:850px){
   .queryPanel :is(input,select,button),.toolbar :is(select,button,input:not([type=checkbox])),.basis-controls :is(button,select),#mobileView,.clubActions :is(button,select){min-height:44px}
   .queryRule,.queryHead{gap:12px}
@@ -630,7 +621,6 @@ body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
   #queryOutput .queryTable :is(td,th){white-space:normal;min-width:7em;padding:10px 6px}
   #queryOutput .queryTable th{font-size:.78rem}
   .clubActions select{max-width:100%}
-  #powerSearch{width:100%}
 }
 @media(max-width:380px){
   .queryHead label:nth-child(n+3){grid-column:1/-1}
@@ -661,4 +651,82 @@ body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
   .appearance button{width:37px;min-height:38px}
   .mast{column-gap:6px}
   #moveMode{display:grid;grid-template-columns:auto 1fr auto}
+}
+
+/* Stat search and the shared metric browser */
+.examples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+.examples>span{font-size:.81rem;color:var(--muted);font-weight:600;margin-right:4px}
+.examples button{background:var(--tint);color:var(--tone);border:1px solid transparent;font-size:.84rem;line-height:1.4;min-height:38px}
+.examples button:hover{border-color:var(--tone)}
+.pickStat,.pickerOption{display:flex;align-items:center;justify-content:space-between;gap:12px;line-height:1.32;min-height:46px;text-align:left;white-space:normal;overflow-wrap:anywhere;width:100%;padding:9px 13px;font-size:.93rem;letter-spacing:normal;font-weight:550;background:var(--surface);color:var(--ink)}
+.pickStat:after{content:"";flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:4px}
+.pickStat small,.pickerOption small{display:block;font-size:.76rem;color:var(--muted);font-weight:400;margin-top:2px}
+.queryRule .pickStat{margin-top:5px}
+.queryRule>label:first-child{display:block;min-width:0}
+.queryRule{grid-template-columns:minmax(0,2.15fr) repeat(3,minmax(0,1fr)) auto}
+#statSelect{max-width:500px}
+#addGroupButton{color:var(--tone);background:var(--tint)}
+html:has(.statBrowser[open]){overflow:hidden}
+.statBrowser{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:22px;padding:20px;width:min(740px,94vw);max-width:100%;height:min(660px,86dvh);max-height:100%;box-shadow:0 24px 90px #04102442}
+.statBrowser[open]{display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.statBrowser::backdrop{background:#0a11205e;backdrop-filter:blur(5px)}
+.pickerHead{display:flex;align-items:center;justify-content:space-between}
+.pickerHead h2{font-size:1.35rem;margin:0}
+.pickerClose{font-size:1.55rem;line-height:1;background:var(--paper);width:42px;min-height:42px;border:0;border-radius:50%;padding:0}
+.statBrowser>input,.statBrowser>select{min-height:46px;flex:none;width:100%;font-size:1rem}
+.statBrowser>select{display:none}
+.pickerLayout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:16px;min-height:0;flex:1}
+.pickerCategories,.pickerRows{scrollbar-width:thin;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:5px}
+.pickerCategories{border-right:1px solid var(--rule);padding-right:12px}
+.pickerCategories button{display:block;width:100%;min-height:40px;padding:8px 11px;font-size:.88rem;text-align:left;font-weight:500;border:0;border-radius:10px;background:transparent}
+.pickerCategories button[aria-pressed=true],.pickerOption[aria-current=true],.statBrowser button:hover{background:var(--tint);color:var(--tone)}
+.pickerCategories button[aria-pressed=true]{font-weight:650}
+.pickerBody{display:flex;flex-direction:column;min-height:0}
+.pickerStatus{font-size:.78rem;font-weight:600;color:var(--muted);padding:6px 12px}
+.pickerOption{border:none;border-radius:10px;min-height:52px;margin-bottom:2px}
+.pickerOption[aria-current=true]:after{content:"✓";font-size:1.1rem}
+.pickerRows p{padding:10px}
+@media(prefers-reduced-motion:no-preference){.statBrowser[open]{animation:enter .16s ease-out}}
+@media(max-width:900px){
+  .queryRule{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .queryRule label:first-child{grid-column:1/-1}
+  .examples button{flex:1 1 100%;min-height:44px}
+}
+@media(max-width:620px){
+  .statBrowser{width:100%;height:94dvh;max-height:100%;margin:auto 0 0;border-radius:18px 18px 0 0;padding:12px 14px max(12px,env(safe-area-inset-bottom))}
+  .statBrowser[open]{gap:9px}
+  .pickerHead h2{font-size:1.15rem}
+  .statBrowser>select{display:block}
+  .pickerLayout{display:flex;flex-direction:column;gap:0}
+  .pickerCategories{display:none}
+  .pickerOption{padding:10px}
+  .pickerRows{padding:4px}
+  .pickerClose{min-height:44px;width:44px}
+}
+@media(max-height:480px){
+  .statBrowser[open]{height:100dvh;gap:6px;padding:8px 12px}
+  .pickerHead h2{font-size:1rem}
+  .statBrowser>select,.statBrowser>input{min-height:38px;padding-block:5px}
+}
+
+.finderTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.finderTitle h2{margin:0;font-size:1.3rem}
+#found,#queryRole{scroll-margin-top:96px}
+#editQuery{font-size:.84rem}
+#showFound{margin-left:auto;background:var(--tone);color:var(--surface);border-color:transparent}
+.queryRule .pickStat{padding-block:6px}
+.queryRule label:not(:first-child) :is(input,select),.queryRule>button{min-height:50px}
+.clubRanks .clubActions .pickStat{flex:1 1 180px;width:auto}
+.metricTools .pickStat{font-size:.84rem;padding:8px;min-height:40px}
+@media(max-width:540px){
+  #showFound{width:100%}
+  .finderTitle h2{font-size:1.12rem}
+  .queryRule label:not(:first-child) :is(input,select),.queryRule>button{min-height:44px}
+}
+
+.pickerFilters{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.pickerFilters select{width:auto;max-width:54%;min-height:40px;font-size:.85rem;padding:7px 30px 7px 10px}
+@media(max-width:620px){
+  .pickerFilters select{min-height:44px}
+  .pickerStatus{padding:6px}
 }

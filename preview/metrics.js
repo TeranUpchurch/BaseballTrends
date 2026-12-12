@@ -111,7 +111,11 @@ function metricRows(p,peers){
 }
 function allMetrics(p,row){
   const panel=element("section",null,"metricExplorer");
-  const org=element("select"),group=element("select"),search=element("input"),order=element("select");
+  let selectedGroup="",choices=[];
+  const group=StatPicker.trigger("Show metrics",()=>StatPicker.open("Filter metrics",choices,selectedGroup,key=>{
+    selectedGroup=key;group.showChoice(choices.find(([k])=>k===key)[1]);display();
+  }));
+  const org=element("select"),search=element("input"),order=element("select");
   const controls=element("div",null,"metricTools");
   function field(text,control){
     const label=element("label",text);label.append(control);controls.append(label);
@@ -129,7 +133,7 @@ function allMetrics(p,row){
   let metrics=[];
   function display(){
     const query=clean(search.value.trim());
-    const selected=metrics.filter(m=>(!group.value||m.source===group.value||"group:"+m.label===group.value)&&
+    const selected=metrics.filter(m=>(!selectedGroup||m.source===selectedGroup||"group:"+m.label===selectedGroup)&&
       (!query||clean([m.name,m.key,m.label,m.source].join(" ")).includes(query)));
     const sort=order.value;
     if(sort==="alpha")selected.sort((a,b)=>a.name.localeCompare(b.name));
@@ -164,13 +168,15 @@ function allMetrics(p,row){
     context.textContent=basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
       (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex]);
     metrics=metricRows(p,metricPeers(p,row,Number(org.value)));
-    const groups=[...new Set(metrics.filter(m=>m.key.startsWith("track:")).map(m=>m.label))];
+    const groups=new Map(metrics.filter(m=>m.key.startsWith("track:")).map(m=>[m.label,StatPicker.category(m.key)]));
     const sources=[...new Set(metrics.map(m=>m.source))];
-    options(group,[["","All metrics"],...sources.map(s=>[s,s]),...groups.sort().map(s=>["group:"+s,s])],group.value);
+    choices=[["","All metrics","Sources"],...sources.map(s=>[s,s,"Sources"]),
+      ...[...groups].map(([name,cat])=>["group:"+name,name,cat])];
+    group.showChoice(choices.find(([k])=>k===selectedGroup)[1]);
     display();
   }
   org.onchange=load;
-  search.oninput=group.onchange=order.onchange=display;
+  search.oninput=order.onchange=display;
   load();
   return panel;
 }

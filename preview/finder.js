@@ -50,63 +50,65 @@ function setupFinder(){
     keys=[...coverage.keys()].map(k=>{
       const [type,group]=k.split(":");
       const source=type==="track"&&tracked.has(group)?"Statcast":({fg:"FanGraphs",stats:"Season",bio:"Bio",track:"Profile"}[type]);
-      return [k,statTitle(k,r)+" · "+source];
-    }).sort(([a,x],[b,y])=>Number([extension,fastball].includes(b))-Number([extension,fastball].includes(a))||x.localeCompare(y));
+      return StatPicker.stat(k,r,source);
+    }).sort((a,b)=>a[1].localeCompare(b[1]));
     distributions.clear();
     rules.replaceChildren();
-    if(preset){
+    if(preset==="power"){
       add(extension,7);add(fastball,90);
+    }else if(preset==="approach"){
+      add("track:season:0",10);add("track:season:1",20,"max");
     }else add(r==="Hitter"?"track:season:0":"track:season:1");
   }
-  function add(key,minimum){
+  function pick(title,value,choose){
+    StatPicker.open(title,keys.filter(([k])=>available(k)),value,choose);
+  }
+  function add(key,minimum,condition="min"){
     const row=element("div",null,"queryRule");
     const field=(title,node)=>{
       const label=element("label",title);label.append(node);row.append(label);return node;
     };
-    const metric=field("Statistic",element("select")),scale=field("Measure",element("select")),op=field("Condition",element("select")),input=field("Target",element("input"));
-    const search=element("input");search.type="search";search.placeholder="Filter stats…";search.setAttribute("aria-label","Filter stats");
-    metric.before(search);
-    options(metric,keys.filter(([k])=>available(k)),key||keys.find(([k])=>![...rules.children].some(row=>row.read().key===k)&&k.startsWith("track:season"))?.[0]);
+    const metric=field("Statistic",StatPicker.trigger("Change statistic",()=>pick("Choose a statistic",key,chosen=>{
+      if(chosen===key)return;
+      key=chosen;
+      if([fastball,extension].includes(key)){scale.value="raw";input.value="";}
+      row.refresh();run();
+    })));
+    const scale=field("Measure",element("select")),op=field("Condition",element("select")),input=field("Target",element("input"));
     options(scale,[["pct","Percentile"],["raw","Stat value"]],"pct");
     options(op,[["near","Closest to"],["min","At least ≥"],["max","At most ≤"],["above","Above >"],["below","Below <"],["equal","Equal to"]],"near");
     input.type="number";input.step="any";input.value="75";
-    if(minimum!=null){scale.value="raw";op.value="min";input.value=minimum;}
-    let previous=metric.value;
-    function changed(){
-      if(previous!==metric.value&&[fastball,extension].includes(metric.value)){
-        scale.value="raw";input.value="";
-      }
-      previous=metric.value;
-      units();run();
+    if(minimum!=null||[fastball,extension].includes(key)){
+      scale.value="raw";op.value=condition;input.value=minimum??"";
     }
     function units(){
-      const unit=metric.value?metricUnit(metric.value,roleMenu.value):"";
+      const unit=metricUnit(key,roleMenu.value);
       const pct=scale.value==="pct";
       input.parentNode.firstChild.textContent=pct?"Target (0–100)":"Target"+(["avg","num","int",""].includes(unit)?"":" ("+unit+")");
       input.min=pct?"0":"";input.max=pct?"100":"";
     }
-    row.read=()=>({key:metric.value,scale:scale.value,op:op.value,target:input.valueAsNumber,valid:input.validity.valid,name:metric.value?statTitle(metric.value,roleMenu.value).replace("Season profile · ",""):""});
-    row.refresh=preserve=>{
-      const selected=metric.value;
-      const words=clean(search.value).split(/\s+/);
-      const list=keys.filter(([k,name])=>available(k)&&words.every(w=>clean(name+" "+k).includes(w)));
-      if(preserve&&selected&&!available(selected)){
-        list.unshift([selected,statTitle(selected,roleMenu.value)+" · unavailable at this level"]);
-      }
-      options(metric,list,selected);
-      if(preserve)units();else changed();
+    row.read=()=>({key,scale:scale.value,op:op.value,target:input.valueAsNumber,valid:input.validity.valid,name:key?statTitle(key,roleMenu.value).replace("Season profile · ",""):""});
+    row.refresh=()=>{
+      const choice=keys.find(([k])=>k===key);
+      metric.showChoice(choice?.[1]||statTitle(key,roleMenu.value),available(key)?choice?.[3]:"Unavailable at this level");
+      units();
     };
-    search.oninput=()=>row.refresh(false);
     scale.onchange=()=>{input.value=scale.value==="pct"?"75":"";units();run();};
-    metric.onchange=changed;
     input.oninput=op.onchange=run;
-    row.append(button("Remove",()=>{row.remove();run();}));
-    rules.append(row);units();run();
+    row.append(button("Remove",()=>{
+      const next=row.nextElementSibling||row.previousElementSibling;
+      row.remove();order.value="closest";run();next?.querySelector(".pickStat").focus();
+    }));
+    rules.append(row);row.refresh();run();return input;
   }
   function run(){
+    const jump=$("showFound");
+    jump.disabled=true;jump.textContent="View results";
     const tests=[...rules.children].map(row=>row.read());
+    const previousSort=order.value;
+    const sortModes=tests.some(t=>t.op==="near")?[["closest","Closest match"]]:[["closest","Player name A–Z"]];
     for(const row of rules.children)row.lastElementChild.disabled=tests.length===1;
-    options(order,[["closest","Closest match"],...tests.flatMap(({name},i)=>[["-"+i,name+" ↓"],["+"+i,name+" ↑"]])],order.value);
+    options(order,[...sortModes,...tests.flatMap(({name},i)=>[["-"+i,name+" ↓"],["+"+i,name+" ↑"]])],previousSort);
     const box=$("queryOutput");box.replaceChildren();
     const note=$("splitNote");
     const usesStatcast=tests.some(t=>t.key.startsWith("track:")&&tracked.has(t.key.split(":")[1]));
@@ -142,12 +144,19 @@ function setupFinder(){
     const by=order.value,index=Number(by.slice(1));
     results.sort((a,b)=>(by==="closest"?b.score-a.score:(a.values[index]-b.values[index])*(by[0]==="-"?-1:1))||a.p.name.localeCompare(b.p.name));
     $("found").textContent=results.length.toLocaleString()+" matches · "+covered.toLocaleString()+" measured";
+    jump.disabled=false;
+    if(results.length)jump.textContent="View "+results.length.toLocaleString()+(results.length===1?" match":" matches");
     if(!covered){
       if(tests.some(t=>t.key==="fg:FBv")&&!available("fg:FBv")&&available(fastball)){
         box.append(element("p","FanGraphs FBv is unavailable here. Choose Fastball velocity (FBv) · Statcast."));
         return;
       }
       box.append(element("p","No profiles have every selected measurement in this pool. "+(usesStatcast?"Try MLB or Triple-A.":"Try a different level or statistic.")));
+      return;
+    }
+    if(!results.length){
+      box.append(element("p","No players meet every condition. Adjust the limits or rank by distance."),
+        button("Find closest matches",()=>{for(const row of rules.children)row.querySelectorAll("select")[1].value="near";order.value="closest";run();}));
       return;
     }
     const scroll=element("div",null,"queryTable"),table=element("table");
@@ -159,7 +168,7 @@ function setupFinder(){
     function more(){
       for(const {p,values,score} of results.slice(shown,shown+50)){
         const tr=body.insertRow();
-        tr.insertCell().append(personLink(p.primary||p),element("small",p.level+" · "+p.performanceYear));
+        tr.insertCell().append(personLink(p.primary||p),element("small",p.level+" · "+p.performanceYear+(r==="Pitchers"?" · "+p.role:"")));
         tr.insertCell().append(p.org?teamLink(p.org):p.free?"Free agent":p.internationalTeam||"—");
         if(near)tr.insertCell().textContent=score.toFixed(1);
         values.forEach((v,i)=>tr.insertCell().textContent=tests[i].scale==="pct"||[extension,fastball].includes(tests[i].key)?v.toFixed(2):String(v));
@@ -169,14 +178,27 @@ function setupFinder(){
     }
     const next=button("Show more",more);box.append(next);more();
   }
-  $("addRule").onclick=()=>add();
+  function jumpTo(id){
+    $(id).focus({preventScroll:true});$(id).scrollIntoView({block:"start"});
+  }
+  $("showFound").onclick=()=>jumpTo("found");
+  $("editQuery").onclick=()=>jumpTo("queryRole");
+  $("addRule").setAttribute("aria-haspopup","dialog");
+  $("addRule").onclick=()=>pick("Add a statistic",null,key=>{
+    const target=add(key);
+    target.focus();target.select();
+  });
   $("resetRules").onclick=()=>{$("queryLevel").value="MLB";$("queryClub").value="";order.value="closest";reset();};
   $("powerSearch").onclick=()=>{
     roleMenu.value="Pitchers";$("queryLevel").value="milb";$("queryClub").value="";
-    order.value="closest";reset(true);
+    order.value="closest";reset("power");
+  };
+  $("approachSearch").onclick=()=>{
+    roleMenu.value="Hitter";$("queryLevel").value="MLB";$("queryClub").value="";
+    order.value="closest";reset("approach");
   };
   roleMenu.onchange=()=>reset();
-  $("queryLevel").onchange=()=>{for(const row of rules.children)row.refresh(true);run();};
+  $("queryLevel").onchange=()=>{for(const row of rules.children)row.refresh();run();};
   $("queryClub").onchange=order.onchange=run;
   reset();
 }

@@ -171,7 +171,7 @@ function blendButtons(){
     fullMix("MLB mix",keys);
     fullMix("Triple-A mix",keys.filter(k=>!["stuff","value","arm"].includes(k)));
   }
-  $("addGroup").parentElement.parentElement.hidden=role==="Hitter"||keys.length===1;
+  $("addGroupButton").parentElement.hidden=role==="Hitter"||keys.length===1;
   const covered=snapshot.players.filter(p=>p.role===role&&p.org&&p.tracking?.blend).length;
   const missing=subjects.filter(p=>p&&!p.tracking?.blend);
   $("blendCoverage").textContent=missing.length?missing.map(p=>p.name).join(", ")+" missing selected data. Choose All shared groups or remove a group.":
