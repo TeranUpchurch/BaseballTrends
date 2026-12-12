@@ -6,6 +6,8 @@ Baseball Trends compares player tendencies with the percentile averages of all 3
 
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
+[Player fits](https://baseballtrends.pages.dev/#player) starts with all measured metrics. Switch profiles, adjust category weights or choose a chart style. On [Predictions](https://baseballtrends.pages.dev/#predictions), select Trade scenarios and a destination to rank potential acquisitions. See [research, accuracy and limitations](docs/winter.md).
+
 ## Follow a team and build a trade
 
 - [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.
@@ -57,6 +59,7 @@ Open [the local explorer](http://127.0.0.1:53324/). The `/` key focuses player s
 ```powershell
 npm install --prefix data/qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core
 node research/check_ui.cjs
+node research/check_winter.cjs
 ```
 
 ## Activity report

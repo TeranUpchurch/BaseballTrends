@@ -182,6 +182,7 @@ function customBuild(key) {
 }
 
 function info(key,role) {
+  if(WideFit.labels[key])return [WideFit.labels[key],"Measured percentiles","num","At least three peers per metric"];
 
   if(key==="blend") {
     const parts=selectedGroups.map(g=>info(g.key,role));
@@ -283,7 +284,8 @@ window.addEventListener("storage",event=>{
 function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
   const same=$("scope").value==="level" && !["NPB","KBO"].includes(p.level);
   const scope=same?p.level:$("scope").value==="level"?"*":$("scope").value;
-  const key=[p.role,profile,scope,basis,$("window").value,at].join("/");
+  const wide=WideFit.labels[profile];
+  const key=[wide?profileKey(p):"",p.role,profile,scope,basis,$("window").value,at].join("/");
   if(!groupsCache.has(key)) {
     let contributors=snapshot.players.filter(x=>x.role===p.role && FitModel.inLevel(x,scope));
     if(basis==="acquisitions") {
@@ -294,17 +296,20 @@ function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
       });
     }
     if(basis!=="acquisitions"&&at!==dateIndex)contributors=contributors.map(x=>({...x,org:x.members[at]}));
-    groupsCache.set(key,FitModel.buildGroups(contributors,p.role,profile,basis==="neighbors"));
+    if(wide&&groupsCache.size>8)groupsCache.clear();
+    groupsCache.set(key,wide?WideFit.build(contributors,p,profile,basis==="neighbors"):FitModel.buildGroups(contributors,p.role,profile,basis==="neighbors"));
   }
   return groupsCache.get(key);
 }
 
 function profileWeights(p) {
+  if(WideFit.labels[preset])return adjustments;
   if(preset!=="blend"&&!Object.keys(adjustments).length)return -1;
   return Scout.metricWeights(metricGroups(p.role),adjustments);
 }
 
 function compare(p,org) {
+  if(WideFit.labels[preset])return WideFit.match(p,org,getGroups(p),adjustments);
   return FitModel.compare(p,org,getGroups(p),preset,profileWeights(p));
 }
 
@@ -324,10 +329,10 @@ function setDate(i){
 
 function pickPlayer(p) {
 
-  if(p.role!==role){preset="season";adjustments={};}
+  if(view!=="player"||active!==p){preset="complete";adjustments={};}
   active=p; carry=p; role=p.role;
 
-  if(preset!=="season" && !FitModel.profile(p,preset) && preset!=="blend") preset="season";
+  if(!WideFit.labels[preset] && preset!=="season" && !FitModel.profile(p,preset) && preset!=="blend") preset="season";
 
   $("search").value=$("playerQuery").value=""; hideSearch(); navigate("player",true);
 
@@ -362,6 +367,10 @@ function navigate(next,keep=false,explicit=false,part=""){
   if(!keep){$("level").value="";$("prospects").value="";role=next==="player"?(active?.role||"All roles"):"All roles";preset="season";clearFilters(false);}
 
   restoreBoard(next,keep,explicit);
+  if(next==="player"&&active&&!keep&&(explicit||!views.has(next)||views.get(next).role!==active.role)){
+    preset="complete";adjustments={};
+  }
+  if(next!=="player"&&WideFit.labels[preset]){preset="season";adjustments={};}
   if(next==="transactions"&&part){
     $("moveType").value="";$("moveDays").value="90";$("moveOrg").value="";$("filter").value="";
     page=0;restoreRow=null;
@@ -539,6 +548,11 @@ function controls(){
   $("basis").parentElement.hidden=roster;
   if(roster)$("advanced").hidden=true;
   if(duel&&role==="All roles")keys=["season"];
+  if(playerView&&active){
+    const broad=WideFit.choices(active);
+    if(WideFit.labels[preset]&&!broad.includes(preset))preset="complete";
+    keys=[...broad,...keys];
+  }
   groupMenu(keys);
   $("mix").hidden=roster||(duel&&role==="All roles")||(playerView&&role==="Unknown");
   $("mix").textContent=preset==="blend"?"Edit mix · "+selectedGroups.length:"Mix stat groups";
@@ -564,6 +578,10 @@ function controls(){
 
   options($("weight"),[[-1,"Equal weights"],...names.map((n,i)=>[i,n+" ×3"])],-1);
   if(preset==="blend")renderBlend();
+  if(WideFit.labels[preset]&&active){
+    const n=WideFit.profile(active).filter(c=>preset==="complete"||c.category===preset).length;
+    $("statNote").textContent=n+" measured metrics · At least 3 peers per metric · Missing stats skipped";
+  }
   $("statNote").hidden=roster||(mixed&&!duel);
   if(duel&&role==="All roles")$("statNote").textContent="Season fit uses each player’s own role. Choose two hitters, two starters or two relievers to mix advanced groups.";
 
@@ -966,7 +984,14 @@ function render(){
   });
 
   list.append(fragment);
-  if(!lastRows.length)list.append(element("p",skill?"No one in this group meets both thresholds. Try another skill or choose Any skill.":budgetCap()!=null?"No matching players with a projection under this cap. Clear the cap to include players without estimates.":view==="transactions"?"No transactions with these filters. Try a longer date range or include affiliated minors.":"No matches with this selection. Try a broader acquisition window, fewer stat groups, or another level.","empty"));
+  drawFitGraph(list,legend,start,size);
+  if(!lastRows.length&&view==="player"&&WideFit.labels[preset]){
+    const empty=element("div",null,"empty");
+    empty.append(element("p","No club has three measured peers for these settings."));
+    if(preset!=="complete")empty.append(button("Use all metrics",()=>setPreset("complete")));
+    if($("basis").value!=="system")empty.append(button("Compare full systems",()=>{$("basis").value="system";controls();render();}));
+    list.append(empty);
+  }else if(!lastRows.length)list.append(element("p",skill?"No one in this group meets both thresholds. Try another skill or choose Any skill.":budgetCap()!=null?"No matching players with a projection under this cap. Clear the cap to include players without estimates.":view==="transactions"?"No transactions with these filters. Try a longer date range or include affiliated minors.":"No matches with this selection. Try a broader acquisition window, fewer stat groups, or another level.","empty"));
 
   $("pages").textContent=(page+1)+" of "+pages;$("prev").disabled=page===0;$("next").disabled=page+1>=pages;
 
@@ -996,7 +1021,7 @@ $("download").addEventListener("click",()=>{
   const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Acquisition window","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample"];
   const rows=lastRows.map((row,i)=>{
     const p=row.player,t=row.transaction;
-    const metrics=preset==="blend"?selectedGroups.map(g=>info(g.key,p.role)[0]+" ("+g.weight+")").join(" / "):
+    const metrics=row.columns?row.columns.map(c=>c.key).join(" / "):preset==="blend"?selectedGroups.map(g=>info(g.key,p.role)[0]+" ("+g.weight+")").join(" / "):
       info(preset,p.role)[1].replaceAll("|"," / ");
     const basis=$("basis").value;
     return [i+1,p.name,p.fg?.WAR,p.projection?.war,p.projection?.years,p.projection?.aav,Scout.total(p),p.role,p.level,p.bio?.position,p.performanceYear, t?"":snapshot.dates[dateIndex],
@@ -1056,7 +1081,7 @@ function comparisonHeader(row){
   if(view!=="player"&&!row.transaction)box.append(otherFits(p,row.org));
   const grid=element("div",null,"basisScores");
   for(const basis of [selected==="neighbors"?"neighbors":"system","acquisitions"]){
-    const other=basis===selected?row:row.transaction?FitModel.compare(p,row.org,
+    const other=basis===selected?row:row.columns?WideFit.match(p,row.org,getGroups(p,basis),adjustments):row.transaction?FitModel.compare(p,row.org,
       transactionModel.groups(p,row.transaction.date,preset,basis,$("window").value,$("scope").value),preset,profileWeights(p)):
       FitModel.compare(p,row.org,getGroups(p,basis),preset,profileWeights(p));
     const tile=element("div",null,basis===selected?"inUse":"");
@@ -1072,7 +1097,7 @@ function comparisonHeader(row){
   return box;
 }
 
-function percentileTable(row,names,units,groupNames){
+function percentileTable(row,names,units,groupNames,indices){
   const table=element("table",null,"percentiles");
   const head=table.createTHead().insertRow();
   for(const n of ["Percentile","Player","Club","Gap"])head.append(element("th",n));
@@ -1080,11 +1105,12 @@ function percentileTable(row,names,units,groupNames){
   const metrics=names.split("|");
   const rawUnits=units.split("|");
   metrics.forEach((n,i)=>{
+    if(indices&&!indices.has(i))return;
     const r=body.insertRow();
     const label=groupNames[i]?groupNames[i]+" · "+n:n;
     const h=element("th",label);
     h.scope="row";
-    h.append(element("small",rawFmt(row.data.values[i],rawUnits[i])));
+    h.append(element("small",rawFmt(row.data.values[i],rawUnits[i])+(row.counts?" · "+row.counts[i]+" peers":"")));
     const player=row.data.ranks[i],club=row.average[i];
     r.append(h,...[player,club,row.gaps[i]].map(x=>element("td",x.toFixed(1))));
     const graph=body.insertRow().insertCell();
@@ -1114,6 +1140,7 @@ function showDetail(){
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
 
+  document.querySelectorAll("#fitGraph [data-point]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.point===chosen)));
   profileScore(row);
   savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
@@ -1166,11 +1193,11 @@ function showDetail(){
 
   if(row?.score!=null){
 
-    const [,names,units]=info(preset,p.role);
+    const [,names,units]=row.columns?["",row.columns.map(c=>statTitle(c.key,p.role)).join("|"),row.columns.map(c=>metricUnit(c.key,p.role)).join("|")]:info(preset,p.role);
     const groupNames=preset==="blend"?selectedGroups.flatMap(g=>info(g.key,p.role)[1].split("|").map(()=>info(g.key,p.role)[0])):[];
     const header=comparisonHeader(row);
     const metrics=names.split("|");
-    if(metrics.length>1){
+    if(metrics.length>1&&!row.columns){
       const close=row.gaps.indexOf(Math.min(...row.gaps));
       const far=row.gaps.indexOf(Math.max(...row.gaps));
       if(close!==far){
@@ -1181,11 +1208,25 @@ function showDetail(){
         header.append(summary);
       }
     }
-    const table=percentileTable(row,names,units,groupNames);
-    box.prepend(header,table);
+    if(row.columns){
+      header.append(element("small",row.columns.length+" of "+row.count+" metrics compared · Each gap is in percentile points."));
+      const groups=element("div",null,"fitSlices");
+      for(const k of new Set(row.columns.map(c=>c.category))){
+        const indices=row.columns.flatMap((c,i)=>c.category===k?[i]:[]);
+        const score=100-indices.reduce((a,i)=>a+row.gaps[i],0)/indices.length;
+        const part=element("details"),label=element("summary",WideFit.labels[k]+" · "+indices.length);
+        if(preset!=="complete")part.open=true;
+        label.append(element("strong",score.toFixed(1)));part.append(label);
+        part.ontoggle=()=>{
+          if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,new Set(indices)));
+        };
+        groups.append(part);
+      }
+      box.prepend(header,groups);
+    }else box.prepend(header,percentileTable(row,names,units,groupNames));
     const expl=explanations[preset]||(pitches[preset]?explanations.pitch:preset.startsWith("release_")?explanations.release:null);
     if(expl) box.append(expandable("What these stats mean",element("p",expl)));
-    const contributorIds=row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
+    const contributorIds=row.ids?row.ids:row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
     const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
     if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
     const contributorBox=element("div",null,"contributors");

@@ -475,3 +475,25 @@ main{padding-top:20px;padding-bottom:48px}
 .scenarioInputs label{display:block;margin:8px 0}
 #fanDesk .officeBreak .fanRow{justify-content:space-between}
 #fanDesk .officeBreak .fanRow button{white-space:normal}
+
+.fitGraph{padding:0 18px 12px;min-width:0}
+.graphHead,.fitSlices summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.graphHead{font-size:.85rem;flex-wrap:wrap}
+.graphHead select{max-width:100%;width:auto;min-height:40px}
+.graphViewport{overflow-x:auto;text-align:center;padding:12px 0;scrollbar-width:thin}
+.clubPlot{display:flex;align-items:stretch;height:188px;padding:24px 0 44px;margin-bottom:5px;background:repeating-linear-gradient(0deg,transparent 0 29px,#9099ad2b 29px 30px) content-box}
+.clubPlot .plotTeam{flex:1;position:relative;display:block;border:0;background:transparent;color:inherit;padding:0;min-width:0;min-height:0;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.clubPlot .plotTeam:is(:hover,[aria-pressed=true]){background:#7295e31c}
+.plotTeam :is(span,i,strong,small){position:absolute;left:50%;transform:translateX(-50%)}
+.plotTeam span{bottom:calc(var(--height) + 4px)}
+.plotTeam i{bottom:0;height:var(--height);width:56%;background:#8095ba;border-radius:5px 5px 0 0}
+.plotTeam[aria-pressed=true] i{background:#4076ef;box-shadow:0 0 0 2px currentColor}
+.dots .plotTeam i{bottom:calc(var(--height) - 5px);width:10px;height:10px;border-radius:50%}
+.dots .plotTeam span{bottom:calc(var(--height) + 7px)}
+.plotTeam strong{top:calc(100% + 6px)}.plotTeam small{top:calc(100% + 23px)}
+.fitSlices summary{border-bottom:1px solid #8591a633;min-height:46px;cursor:pointer;font-size:.86rem}
+.fitSlices summary::before{content:"+"}.fitSlices details[open] summary::before{content:"−"}
+.fitSlices summary strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.fitSlices table{width:100%;overflow-wrap:anywhere}
+
+@media(min-width:1101px){.forecastControls{grid-template-columns:repeat(6,minmax(0,1fr))}}

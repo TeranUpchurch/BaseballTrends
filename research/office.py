@@ -87,6 +87,15 @@ def attach(snapshot, root):
                 terms[str(pid)] = item
     snapshot["office"] = {"terms":terms,"deals":packages(stage,clubs)}
     check(snapshot["office"])
+    # Allow an already validated daily snapshot to adopt the new model without
+    # refetching the day's source feeds or changing the original database.
+    if any("forecast" in p and "committee" not in p["forecast"] for p in snapshot["players"]):
+        from destinations import attach_forecasts
+        events={(e["id"],(e.get("person") or {}).get("id")):e
+                for file in sorted(stage.glob("transactions-*.json"))
+                for e in json.loads(file.read_bytes())["transactions"]}
+        tracker=next_data(stage/"market.html","roster-resource/free-agent-tracker/data")
+        attach_forecasts(snapshot,events.values(),tracker,offline=True)
     return snapshot
 
 

@@ -85,7 +85,7 @@ function metricPeers(p,row,club){
   let ids=groups.get(club)?.ids;
   if($("basis").value==="neighbors"){
     const pool=row?.transaction?transactionModel.groups(p,row.transaction.date,preset,"neighbors",$("window").value,$("scope").value):getGroups(p);
-    const result=FitModel.compare(p,club,pool,preset,profileWeights(p));
+    const result=WideFit.labels[preset]?WideFit.match(p,club,pool,adjustments):FitModel.compare(p,club,pool,preset,profileWeights(p));
     ids=new Set(result?.neighbors.map(q=>q.id));
   }
   return ids?snapshot.players.filter(q=>q.role===p.role&&q.id!==p.id&&ids.has(q.id)):[];

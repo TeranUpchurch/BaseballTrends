@@ -1,14 +1,18 @@
 "use strict";
 
-const historicReturn=91/595;
+const historicReturn=106/615;
 let forecastPick=null,forecastJump=false,forecastReady=false;
 
 function forecastRanks(p,include){
   const f=p.forecast;
-  const rows=f.teams.map(([org,need,money,record,moves,payroll,wins,adds,same,usage])=>({
-    org,need,money,record,moves,payroll,wins,adds,same,usage,
-    weight:Math.exp((need+money+record+moves)/10000)
-  }));
+  const model=$("forecastModel").value, winter=f[model];
+  const rows=f.teams.map(([org,need,money,record,moves,payroll,wins,adds,same,usage],i)=>{
+    let style=0;
+    if(winter)[need,money,record,moves,style]=winter[i];
+    return {
+    org,need,money,record,moves,style,payroll,wins,adds,same,usage,
+    weight:Math.exp((need+money+record+moves+style)/10000)
+  };});
   const total=rows.reduce((s,t)=>s+t.weight,0);
   const reserve=include&&p.free?historicReturn:0;
   for(const row of rows)row.share=(1-reserve)*row.weight/total;
@@ -22,7 +26,7 @@ function openForecast(){
     const positions=new Set(players.filter(p=>p.forecast).map(p=>p.forecast.position));
     options(position,[["","All positions"],...[...positions].sort().map(pos=>[pos,pos])],"");
     options(team,[["","All clubs"],...entries],"");
-    for(const control of [type,position,team,$("forecastReturn")])control.onchange=()=>{
+    for(const control of [type,position,team,$("forecastModel"),$("candidateSort"),$("forecastReturn")])control.onchange=()=>{
       if(control===type){query.value="";position.value="";}
       showForecast();
     };
@@ -44,6 +48,8 @@ function showForecast(){
   const club=Number($("forecastTeam").value),position=$("forecastPosition").value;
   const q=playerQueryText($("forecastQuery").value);
   $("returnChoice").hidden=!free;
+  $("candidateChoice").hidden=free||!club;
+  const candidates=!free&&club&&$("candidateSort").value==="candidate";
   const rows=[];
   for(const p of players){
     if(!p.forecast||!!p.free!==free||position&&position!==p.forecast.position||q&&!clean(p.name).includes(q))continue;
@@ -51,15 +57,16 @@ function showForecast(){
     const best=club?ranked.find(r=>r.org===club):ranked[0];
     if(best)rows.push({p,best,ranked});
   }
-  rows.sort((a,b)=>b.best.share-a.best.share||
+  const relevance=r=>r.best.share*(candidates?(r.p.forecast.risk??1):1);
+  rows.sort((a,b)=>relevance(b)-relevance(a)||
     (b.ranked.find(t=>!t.returning)?.share||0)-(a.ranked.find(t=>!t.returning)?.share||0)||a.p.name.localeCompare(b.p.name));
-  $("forecastContext").textContent=(free?(include?"Return option on · 91 of 595 re-signed (15.3%). ":"Former club excluded. "):
-    "Experimental · Where might a player go if traded? This does not estimate whether a trade will happen. ")+
+  $("forecastContext").textContent=candidates?"Experimental · Ranked by trade tendency × destination share. Select a player to see the destination breakdown.":(free?(include?"Return option on · 106 of 615 re-signed (17.2%). ":"Former club excluded. "):
+    "Where could a player go if traded? Select a destination to find potential trade candidates. ")+
     "Single-club MLB seasons with 100+ PA or BF. Shares compare destinations for one player.";
   const list=$("forecastList"),detail=$("forecastDetail");
   list.replaceChildren();detail.replaceChildren();
   const heading=$("forecastListTitle");
-  heading.replaceChildren(element("strong",rows.length+(free?" free agents":" scenarios")),element("small",club?"Share for "+orgs[club]:"Leading destination"));
+  heading.replaceChildren(element("strong",rows.length+(free?" free agents":" scenarios")),element("small",candidates?"Candidate rank":club?"Share for "+orgs[club]:"Leading destination"));
   if(!rows.length){
     detail.append(element("p","No eligible players match. Try another position or clear the search."));
     return;
@@ -73,17 +80,17 @@ function showForecast(){
     forecastDetail(row.p,row.ranked,row.best);
     if(clicked&&matchMedia("(max-width:850px)").matches)detail.scrollIntoView({block:"start"});
   }
-  for(const row of rows){
+  for(const [index,row] of rows.entries()){
     const {p,best}=row;
     const line=button("",()=>select(row,true),"forecastLine");
     const names=element("span");
     const dest=element("small");
-    dest.append(p.forecast.position+" · "+orgs[best.org]);
+    dest.append(p.forecast.position+" · "+(candidates?orgs[p.forecast.previous]:orgs[best.org]));
     names.append(p.name,dest);
     row.control=line;
     row.control.setAttribute("aria-label","Predictions for "+p.name+" · "+shareLabel(best.share));
     row.control.setAttribute("aria-pressed","false");
-    line.append(names,element("strong",shareLabel(best.share)+"  ›"));list.append(line);
+    line.append(names,element("strong",(candidates?"#"+(index+1):shareLabel(best.share))+"  ›"));list.append(line);
   }
   select(selected,false);
   list.scrollTop=Math.max(0,selected.control.offsetTop-list.clientHeight/2);
@@ -110,7 +117,7 @@ function forecastDetail(p,ranked,best){
     row.control.setAttribute("aria-pressed","true");
     explanation.replaceChildren(linkedText("h3","#"+(index+1)+" · "+orgs[row.org],row.org));
     if(row.returning){
-      explanation.append(element("p","The optional return setting gives the former club the observed five-winter return share. The other 29 clubs split the remaining 84.7%."));
+      explanation.append(element("p","The optional return setting gives the former club the observed five-winter return share. The other 29 clubs split the remaining 82.8%."));
       return;
     }
     const parts=[
@@ -119,6 +126,16 @@ function forecastDetail(p,ranked,best){
       ["Team record",row.record,row.wins+" regular-season wins"],
       ["Recent moves",row.moves,row.adds+" qualifying additions · "+row.same+" at position"]
     ];
+    const model=$("forecastModel").value, winter=f[model];
+    if(model==="winter"&&!p.free)parts.splice(1);
+    if(model==="committee"){
+      parts[0][0]="Depth, workload & performance";
+      parts.push(["Season fit",row.style,"Walks, strikeouts and power against the receiving club"]);
+    }
+    if(winter&&p.free){
+      parts[1][0]="Payroll × player profile";
+      parts[2][0]="Team record × player profile";
+    }
     for(const [label,v,text] of parts){
       const item=element("div",null,"forecastFactor");
       const caption=element("div",label);caption.append(element("small",text));
@@ -149,4 +166,8 @@ function forecastDetail(p,ranked,best){
     openScores(true,true);$("showScores").focus();
   },"seeMetrics");
   detail.append(methods);
+  if(!p.free){
+    detail.append(button("Explore "+clubCodes[best.org][0]+" needs",()=>FanDesk.goClub("needs",best.org),"seeMetrics"),
+      button("Build trade with "+clubCodes[best.org][0],()=>FanDesk.target(p,best.org),"seeMetrics"));
+  }
 }

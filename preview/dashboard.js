@@ -42,7 +42,7 @@ function viewResults(){
 // Same order as research/accuracy.py KEYS.
 const modelNames=["Position need","Payroll & wins","Recent activity","Full model","Full without salary",
   "Compact without salary","Depth & additions","Payroll & workload","Compact with losses","Depth, arrivals & fit",
-  "Destination model","Season fit","Boosted trees","Experimental blend","Random club"];
+  "Destination model","Season fit","Boosted trees","Experimental blend","Random club","Winter model","Ensemble"];
 const measureNames=["Top 1","Top 5","Top 10","Mean rank"];
 const winter=y=>y+"–"+String(y+1).slice(-2);
 function openScores(show,push=false){
@@ -57,7 +57,7 @@ function openScores(show,push=false){
   if(!show)return;
   if(!$("modelA").options.length){
     const names=modelNames.map((n,i)=>[i,n]);
-    options($("modelA"),names,10);options($("modelB"),names,11);
+    options($("modelA"),names,15);options($("modelB"),names,11);
     options($("measure"),measureNames.map((n,i)=>[i,n]),1);
     for(const id of ["modelA","modelB","measure","outcome"])$(id).onchange=drawScores;
   }

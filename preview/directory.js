@@ -234,6 +234,16 @@ function clubOverview(){
 
 function similarPlayers(p){
   const panel=element("div",null,"contributors");
+  if(WideFit.labels[preset]){
+    const rows=WideFit.similar(p,preset,adjustments);
+    panel.append(element("p",rows.length?"Closest profiles with at least 60% of the best available overlap.":"No comparable profiles."));
+    for(const {q,n,score} of rows.slice(0,10)){
+      const item=button(q.name,()=>pickPlayer(q));
+      item.append(element("small",score.toFixed(1)+" similarity · "+n+" shared stats · "+metadata(q)));
+      panel.append(item);
+    }
+    return panel;
+  }
   const data=FitModel.profile(p,preset);
   if(!data){panel.textContent="No measurements for this selection.";return panel;}
   const weights=profileWeights(p);

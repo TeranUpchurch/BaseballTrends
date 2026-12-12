@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
-ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","fans.js","experience.js","brand.svg","field.svg","refresh.json")
+ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","fans.js","experience.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
 PLAYER_FIELDS=set("tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
@@ -32,10 +32,15 @@ def reviewed_player(player):
         raise ValueError("Review new projection fields before publishing")
     prediction=out.get("forecast")
     if prediction:
-        if set(prediction)!={"position","previous","price","teams"} or len(prediction["teams"])!=29:
+        if set(prediction) not in ({"position","previous","price","teams"},{"position","previous","price","teams","winter","committee","risk"}) or len(prediction["teams"])!=29:
             raise ValueError("Review destination fields")
         if any(len(row)!=10 or any(type(n)!=int for n in row) for row in prediction["teams"]):
             raise ValueError("Unexpected club signal")
+        if "winter" in prediction:
+            if (type(prediction["risk"])!=int or not 0<=prediction["risk"]<=100000
+                or any(len(prediction[k])!=29 or any(len(r)!=5 or any(type(v)!=int for v in r) for r in prediction[k])
+                       for k in ("winter","committee"))):
+                raise ValueError("Unexpected winter model fields")
     prior=out.get("priorLine",{})
     if set(prior)-{"year","level","org","stats"} or set(prior.get("stats",{}))-set("plateAppearances avg obp slg ops homeRuns baseOnBalls strikeOuts battersFaced inningsPitched era whip".split()):
         raise ValueError("Review historical season fields")
@@ -49,7 +54,7 @@ def validate_snapshot(s):
     assert s["refresh"]["asOf"]==s["dates"][-1]
     assert s["transactionCoverage"]["asOf"]==s["dates"][-1]
     for year,trade,count,metrics in s.get("accuracy",[]):
-        if not all(type(x)==int for x in (year,trade,count)) or len(metrics)!=15:
+        if not all(type(x)==int for x in (year,trade,count)) or len(metrics) not in (15,17):
             raise ValueError("Invalid accuracy series")
         if any(len(row)!=4 or any(type(x) not in (float,int) for x in row) for row in metrics):
             raise ValueError("Unexpected accuracy data")
@@ -102,7 +107,7 @@ def render(snapshot, *, cloudflare=False):
         scripts.append(f'<script src="{name}" defer></script>')
     html=(SOURCE/"index.html").read_text(encoding="utf8")
     html=html.replace('<script src="current.js"></script>',"".join(scripts))
-    for name in ("model.js","transactions.js","sections.js","picker.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","fans.js","explorer.js"):
+    for name in ("model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","fans.js","explorer.js"):
         html=html.replace(f'<script src="{name}">',f'<script src="{name}" defer>')
     html=html.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">')
     output["index.html"]=html.encode("utf8")
