@@ -547,6 +547,9 @@ const FanDesk=(()=>{
           const value=sides[other]?fit(p,sides[other]):null;
           item.append(node("small",sides[other]?(value==null?"Unrated":value.toFixed(1)+" fit for "+clubCodes[sides[other]][0]):"Choose a destination"));
           item.append(node("small",contractText(p)),adjustment(p));
+          if(sides[other]&&PlayerLab.supports(p,"parks")){
+            item.append(button("See receiving park",()=>PlayerLab.open(p,"parks",sides[other])));
+          }
           panel.append(row(item,button("Remove",()=>{packages[i]=packages[i].filter(q=>q!==p);draw();})));
         }
       }
@@ -613,6 +616,9 @@ const FanDesk=(()=>{
     if(view==="home")home();
     if(view==="watch")watchlists();
     if(view==="needs")needs();
+    if(["parks","growth"].includes(view)||(view==="deadline"&&clubHeader("deadline"))){
+      PlayerLab.draw({team,box:box(),card,row,identity,save,select,redraw:draw});
+    }
     if(view==="partners")partners();
     if(view==="strategy"&&clubHeader("strategy"))ClubStudy.draw({
       box:box(),team,card,row,select,identity,redraw:draw,trade:startTarget,save,money,club:id=>goClub("strategy",id)

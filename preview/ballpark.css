@@ -516,3 +516,30 @@ main{padding-top:20px;padding-bottom:48px}
 #fanDesk .fanBar label:has(select){display:grid;gap:6px;min-width:0;font-size:.8rem}
 #fanDesk .fanBar:has(label select){align-items:end}
 @media(max-width:520px){#fanDesk button.studyTrait{font-size:.82rem;gap:6px;grid-template-columns:minmax(120px,1.7fr) 1fr 38px}.studyTabs button{flex:1 0 42%}.studyGrid .fanRow>div{min-width:90px}}
+
+/* Player development and park comparisons */
+.labPlayer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.labPlayer>:first-child{margin-right:auto}
+#fanDesk .labControls label{display:grid;gap:6px;font-size:.8rem;min-width:0}
+#fanDesk .labControls label input{width:100%}
+.studyGrid .fanCard{scroll-margin-top:110px}
+.labList{overflow:auto;max-height:min(66vh,650px);scroll-padding:10px;scrollbar-width:thin}
+#fanDesk button.labRank{display:grid;grid-template-columns:22px 36px 1fr auto;width:100%;align-items:center;gap:10px;text-align:left;padding:10px 8px;background:transparent;border:0;border-radius:10px;color:var(--ink);font-size:.92rem;font-variant-numeric:tabular-nums}
+#fanDesk button.labRank:is(:hover,:focus-visible){background:var(--paper)}
+#fanDesk button.labRank[aria-pressed=true]{background:var(--mint);box-shadow:inset 3px 0 var(--green)}
+#fanDesk .labRank small{margin:0;font-size:.79rem;font-weight:400}
+.labSkill{border-top:1px solid var(--rule);padding:13px 0}
+.labSkill summary{display:flex;align-items:center;gap:10px;cursor:pointer}
+.labSkill summary:before{content:"+";color:var(--green)}
+.labSkill[open] summary:before{content:"−"}
+.labSkill strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.labSkill .studyRail{margin:14px 0}
+.sprayField{width:100%;height:auto;display:block;margin-top:12px;background:var(--paper);border-radius:16px}
+.wallData{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;border-top:1px solid var(--rule);padding-top:12px;font-size:.8rem}
+.wallData strong{display:block;font-size:.95rem;margin:4px 0}
+#fanDesk .wallData small{font-size:.73rem}
+@media(max-width:800px){
+ .labList{max-height:35vh}
+ #fanDesk button.labRank{grid-template-columns:16px 28px 1fr auto;gap:6px;font-size:.84rem}
+ .wallData{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
+}

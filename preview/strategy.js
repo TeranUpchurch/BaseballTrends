@@ -4,11 +4,12 @@
 const ClubStudy=(()=>{
   const traits=["Fastball extension","Arm angle","Fastball velocity","Fastball spin","Whiffs","Chase induced","Strikeouts",
     "Peak exit velocity","Hard-hit rate","Barrel rate","Expected wOBA","Expected ISO","Walk rate","Sprint speed","Pitchers selected","High school picks"];
-  const pages={moves:"Acquisitions",draft:"Draft",watch:"Trade watch",depth:"Depth & pay"};
+  const pages={moves:"Acquisitions",draft:"Draft",grades:"Scouting grades",pressure:"Roster pressure",watch:"Trade watch",depth:"Depth & pay"};
+  let regime="all";
   let tab="moves",years="5",market="-1",role="pit",type="prospects",level="all",focus="",region="team",query="";
   const intel=()=>snapshot.strategy;
   function signal(p,club,period="5",kind="-1"){
-    const data=intel(),ranks=data?.ranks[p.id],rows=data?.groups[period+"/"+kind]?.[club];
+    const data=intel(),ranks=data?.ranks[p.id],rows=(period==="office"?snapshot.lab?.operations.office[kind]:data?.groups[period+"/"+kind])?.[club];
     if(!ranks||!rows)return null;
     const matched=[];
     rows.slice(0,14).forEach((r,i)=>{
@@ -33,6 +34,7 @@ const ClubStudy=(()=>{
     if(!data){box.append(card("Waiting for the season research snapshot."));return;}
     const nav=element("div",null,"fanBar studyTabs");
     for(const [k,label] of Object.entries(pages)){
+      if(!snapshot.lab&&["grades","pressure"].includes(k))continue;
       const b=button(label,()=>{open(k);redraw();});
       b.setAttribute("aria-pressed",String(tab===k));nav.append(b);
     }
@@ -46,21 +48,63 @@ const ClubStudy=(()=>{
     };
     const note=text=>element("p",text,"officeNote");
     const grid=element("div",null,"fanGrid studyGrid");
+    if(tab==="pressure"){
+      const records=snapshot.lab?.operations.pressure[org];
+      if(!records){box.append(note("No dated roster study."));return;}
+      const spots=Object.values(records).filter(a=>a[0]).length;
+      const a=card(spots+" / 40 listed"),b=card("Rule 5 watch");
+      a.append(note("December 12, 2026 · Listed players with zero or one remaining option. Zero options can limit minor-league assignments."));
+      b.append(note("Outside the dated 40-man roster. R5 marks a source flag for review. December years are projected first protection windows. Eligibility and selection still require verification."));
+      const roster=new Map(current.map(p=>[p.id,p]));
+      const rows=Object.entries(records).filter(([pid])=>roster.has(+pid)).sort(([,v],[,w])=>(v[0]?v[1]??9:v[2])-(w[0]?w[1]??9:w[2]));
+      for(const [id,[on,left,window]] of rows){
+        const p=roster.get(+id);
+        if(on&&left!=null&&left<=1)a.append(row(identity(p),element("strong",left?"1 option":"Out of options"),save(p)));
+        if(!on&&window&&window<=2027)b.append(row(identity(p),element("strong",window===2026?"R5 flag":"Dec 2027"),save(p)));
+      }
+      grid.append(a,b);
+      box.append(grid,note("Roster count uses the full dated MLB list. Player rows require matching current membership. Option and protection flags come from the December depth snapshot. Contract rights and December transaction restrictions can affect availability."));
+      return;
+    }
+    if(tab==="grades"){
+      choice("Draft sample",[["all","2021–26 drafts"],["office","Current front office"]],regime,v=>regime=v);
+      choice("Player type",[["pit","Pitchers"],["bat","Hitters"]],role,v=>role=v);
+      const a=card("Pre-draft scouting grades"),b=card("League comparison");
+      const keys=["Hit","Power","Run","Arm","Field","Fastball","Slider","Curveball","Changeup","Control","Overall"];
+      const results=snapshot.lab.operations.grades[regime],idx=focus===""?(role==="bat"?0:5):+focus;
+      a.append(note("20–80 grades vs other clubs’ picks within 30 selections in the same draft. Eight neutral observations temper small samples. Overall covers both roles."));
+      if(regime==="office")a.append(note(snapshot.leadership[team].name+" · since "+snapshot.leadership[team].start));
+      keys.forEach((name,i)=>{
+        if(i!==10&&(i<5)!==(role==="bat"))return;
+        const r=results[team][i],btn=button(name,()=>{focus=String(i);redraw();});
+        btn.setAttribute("aria-pressed",String(i===idx));
+        a.append(row(btn,element("small",r?r[1].toFixed(1)+" vs "+r[2].toFixed(1)+" · n="+r[0]:"No matched grades")));
+      });
+      b.append(note(keys[idx]+" · Adjusted gap in grade points. Three observations required."));
+      const wrap=element("div",null,"studyClubs");
+      entries.map(([id])=>[id,results[id][idx]]).filter(([,r])=>r&&r[0]>=3).sort((a,b)=>b[1][3]-a[1][3]).forEach(([id,r],j)=>{
+        wrap.append(row(button((j+1)+" · "+orgs[id],()=>ui.club(id)),element("strong",(r[3]>0?"+":"")+r[3].toFixed(1))));
+      });
+      b.append(wrap);grid.append(a,b);box.append(controls,grid,note("MLB Pipeline draft reports · First 300 selections each year where a listed grade and enough comparison picks were available. Missing grades are excluded."));
+      return;
+    }
     if(tab==="moves"||tab==="draft"){
       const draft=tab==="draft";
       if(!draft){
         choice("Players",[["pit","Pitchers"],["bat","Hitters"]],role,v=>role=v);
         choice("Acquired via",[["-1","Trades + signings"],["0","Signings"],["1","Trades"]],market,v=>market=v);
       }
-      choice("Sample",[["5",draft?"2022–26 drafts":"Last 5 winters"],["3",draft?"2024–26 drafts":"Last 3 winters"]],years,v=>years=v);
+      if(draft&&years==="office")years="5";
+      choice("Sample",[...(!draft&&snapshot.lab?[["office","Current front office"]]:[]),["5",draft?"2022–26 drafts":"Last 5 winters"],["3",draft?"2024–26 drafts":"Last 3 winters"]],years,v=>years=v);
       const k=draft?"-1":market;
-      const group=data.groups[years+"/"+k];
+      const group=years==="office"?snapshot.lab.operations.office[k]:data.groups[years+"/"+k];
       const rows=group[org].map((r,i)=>({r,i})).filter(({i})=>draft?i>=14:role==="pit"?i<7:i>=7&&i<14);
       const panel=card(draft?"First 300 selections":"What stands out");
       const aside=card(draft?"Compare draft classes":"Potential matches");
       const fmt=n=>n.toFixed(1)+(draft?"%":"");
       const signed=v=>(v>0?"+":"")+v.toFixed(1);
       panel.append(note(draft?"Pick share vs other teams in the same 30-pick bands. School type uses known entries only.":"Acquired players vs other movers of the same role, winter and move type. Values are pre-move percentiles."));
+      if(years==="office")panel.append(note(snapshot.leadership[team].name+" · since "+snapshot.leadership[team].start+" · up to five completed winters. Other clubs use their respective handoffs."));
       rows.sort((a,b)=>Math.abs(b.r?.[3]||0)-Math.abs(a.r?.[3]||0));
       for(const {i,r} of rows){
         const btn=button("",()=>{focus=focus===String(i)?"":String(i);redraw();},"studyTrait");

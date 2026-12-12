@@ -50,7 +50,7 @@ function bindLookup(input,panel,teams){
       }
     }
     if(teams&&q.length>=2){
-      for(const [page,words] of [["strategy","team tendencies draft trade watch prospects payroll"],["needs","team needs"],["partners","trade partners"],["trade","trade simulator"],["control","team control"]]){
+      for(const [page,words] of [["growth","development fits improve skills"],["parks","ballpark fit spray chart"],["deadline","trade deadline playoff"],["strategy","team tendencies draft scouting grades roster pressure trade watch prospects payroll"],["needs","team needs"],["partners","trade partners"],["trade","trade simulator"],["control","team control"]]){
         if(q===words||q===words.split(" ").at(-1))add(labels[page][0],labels[page][1],()=>navigate(page));
         const club=q.endsWith(" "+words)?q.slice(0,-words.length-1):"";
         if(club){

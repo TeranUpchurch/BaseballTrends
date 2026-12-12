@@ -1,5 +1,7 @@
 # Project guide
 
+See [the 2026 studies](docs/lab.md) for development cohorts, park replays, front office and draft comparisons, roster pressure and the July deadline model. Keep exploratory comparisons separate from signing predictions.
+
 ## Product decisions
 
 Build a neutral research tool for any of the 30 MLB organizations. A named matchup in an example or a test fixture is never a default. A new session starts with the free-agent market and each player's best organization. The nine views answer different scouting questions.
