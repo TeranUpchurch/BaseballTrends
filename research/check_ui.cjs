@@ -12,13 +12,14 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     }
     const errors = [];
     page.on("pageerror",e=>{errors.push(e.message); console.error(e.message);});
-    page.setDefaultTimeout(6000);
+    const live = process.argv.includes("--live");
+    page.setDefaultTimeout(live ? 30000 : 6000);
     const activity = process.argv.includes("--activity");
     const events = [];
     page.on("response",res=>{
       if(res.url().includes("/activity/"))events.push([res.url().split("/").pop(),res.status()]);
     });
-    await page.goto(activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/");
+    await page.goto(live ? "https://baseballtrends.pages.dev/" : activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/");
     await page.waitForSelector("body.ready");
     const palette = ()=>page.locator("html").getAttribute("data-palette");
     assert.equal(await palette(),"dark");

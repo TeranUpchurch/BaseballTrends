@@ -75,7 +75,7 @@ def activity_build(output, config):
     return files
 
 
-def render(snapshot):
+def render(snapshot, *, cloudflare=False):
     validate_snapshot(snapshot)
     if set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"}:
         raise ValueError("Review new snapshot fields")
@@ -105,7 +105,9 @@ def render(snapshot):
     output["index.html"]=html.encode("utf8")
     output["404.html"]=b'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Baseball Trends</title><link rel="stylesheet" href="explorer.css"><main><h1>Back to the ballpark.</h1><p>This page is not available.</p><a href="/">Open Baseball Trends</a></main></html>'
     output["robots.txt"]=b"User-agent: *\nAllow: /\n"
-    output["_headers"]=("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n  Content-Security-Policy: "+CSP+"; frame-ancestors 'self' https://chatgpt.com https://*.chatgpt.com\n/index.html\n  Cache-Control: no-cache\n/refresh.json\n  Cache-Control: no-store\n/data-*\n  Cache-Control: public, max-age=31536000, immutable\n").encode()
+    ancestors="'none'" if cloudflare else "'self' https://chatgpt.com https://*.chatgpt.com"
+    index_path="/" if cloudflare else "/index.html"
+    output["_headers"]=("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n  Content-Security-Policy: "+CSP+"; frame-ancestors "+ancestors+"\n"+index_path+"\n  Cache-Control: no-cache\n/refresh.json\n  Cache-Control: no-store\n/data-*\n  Cache-Control: public, max-age=31536000, immutable\n").encode()
     return output
 
 
@@ -117,8 +119,9 @@ def scan(output):
 
 
 def pages_export(snapshot):
-    output=render(snapshot)
-    output.pop("_headers")
+    output=render(snapshot, cloudflare=True)
+    output["index.html"]=output["index.html"].replace(
+        b"<head>", b'<head><link rel="canonical" href="https://baseballtrends.pages.dev/">', 1)
     # A daily data change should reuse unchanged UI assets. A code release
     # should fetch matching scripts even while the previous version is cached.
     for name,content in output.items():
@@ -128,7 +131,7 @@ def pages_export(snapshot):
         output["index.html"]=output["index.html"].replace(
             f'="{name}"'.encode(),f'="{name}?v={version}"'.encode())
     output["refresh.json"]=encoded(snapshot["refresh"]).encode()
-    output["404.html"]=output["404.html"].replace(b'href="/"',b'href="/BaseballTrends/"')
+    output["404.html"]=output["404.html"].replace(b'href="explorer.css"',b'href="/explorer.css"')
     scan(output)
     return output
 
