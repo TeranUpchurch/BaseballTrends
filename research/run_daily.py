@@ -1,5 +1,6 @@
 """One-command data refresh, validation and privacy-reviewed public export."""
 import argparse
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -25,14 +26,14 @@ def checked_snapshot():
     snapshot=json.loads((ROOT/"preview/current.js").read_text(encoding="utf8").split("=",1)[1].strip().rstrip(";"))
     assert snapshot["refresh"]["asOf"]==pacific_today().isoformat(),"Snapshot is not today's Pacific date"
     validate_snapshot(snapshot)
-    with sqlite3.connect(ROOT/"data/fit.sqlite3") as db:
+    with closing(sqlite3.connect(ROOT/"data/fit.sqlite3")) as db:
         assert db.execute("pragma integrity_check").fetchone()[0]=="ok","Database integrity failure"
         stored=json.loads(db.execute("select value from refresh_meta where key='refresh'").fetchone()[0])
         assert stored["completedAt"]==snapshot["refresh"]["completedAt"],"Database and published snapshot disagree"
         for table,key in (("profiles","players"),("international_profiles","internationalPlayers"),("transactions","transactions")):
             assert db.execute("select count(*) from "+table).fetchone()[0]==len(snapshot[key]),"Database row count mismatch"
     from office import attach
-    return attach(snapshot, ROOT)
+    return attach(snapshot, ROOT/"data")
 
 
 if __name__=="__main__":main()
