@@ -8,6 +8,30 @@ from explorer_data import transaction_history
 
 
 class TradeTest(unittest.TestCase):
+    def test_publisher_uses_matching_cache(self):
+        import run_daily
+        import sqlite3
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            date=run_daily.pacific_today().isoformat()
+            stage=root/"data"/"refreshes"/(date+"-test")
+            stage.mkdir(parents=True)
+            (root/"preview").mkdir()
+            meta=dict(asOf=date,completedAt="stamp")
+            (stage/"completed.json").write_text(json.dumps(meta))
+            s=dict(refresh=meta,season=2026,orgs={},players=[],internationalPlayers=[],transactions=[])
+            (root/"preview/current.js").write_text("window.currentFit="+json.dumps(s)+";")
+            db=sqlite3.connect(root/"data/fit.sqlite3")
+            db.execute("create table refresh_meta(key,value)")
+            db.execute("insert into refresh_meta values('refresh',?)",(json.dumps(meta),))
+            for table in ("profiles","international_profiles","transactions"):
+                db.execute(f"create table {table}(id)")
+            db.commit()
+            db.close()
+            with patch.object(run_daily,"ROOT",root), patch.object(run_daily,"validate_snapshot"):
+                self.assertEqual(run_daily.checked_snapshot()["office"],dict(terms={},deals=[]))
+
     def test_distinct_players_one_event(self):
         def trade(pid, a, b):
             return dict(id=42, person={"id":pid}, fromTeam={"id":a}, toTeam={"id":b},
