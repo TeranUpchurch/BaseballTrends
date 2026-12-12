@@ -10,6 +10,8 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 [Team tendencies](https://baseballtrends.pages.dev/#strategy) compares acquisitions against other movers. Explore draft tendencies, prospect and MLB trade watchlists, projected depth and contracts. See [data coverage, backtests and reproduction](docs/tendencies.md).
 
+[Development fits](https://baseballtrends.pages.dev/#growth) compares individual skills and player types. [Ballpark fit](https://baseballtrends.pages.dev/#parks) breaks down contact by direction and launch angle. Explore the [July trade replay](https://baseballtrends.pages.dev/#deadline) and read the [methods and limitations](docs/lab.md).
+
 ## Follow a team and build a trade
 
 - [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.

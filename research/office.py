@@ -89,6 +89,8 @@ def attach(snapshot, root):
     check(snapshot["office"])
     from strategy import attach as add_strategy
     add_strategy(snapshot,root)
+    from lab_data import attach as add_lab
+    add_lab(snapshot,root)
     # Allow an already validated daily snapshot to adopt the new model without
     # refetching the day's source feeds or changing the original database.
     if any("forecast" in p and "committee" not in p["forecast"] for p in snapshot["players"]):

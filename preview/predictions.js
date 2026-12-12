@@ -121,6 +121,7 @@ function forecastDetail(p,ranked,best){
     detail.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
     row.control.setAttribute("aria-pressed","true");
     explanation.replaceChildren(linkedText("h3","#"+(index+1)+" · "+orgs[row.org],row.org));
+    if(PlayerLab.supports(p,"parks"))explanation.append(button("See contact at this park",()=>PlayerLab.open(p,"parks",row.org),"seeMetrics"));
     if(row.returning){
       explanation.append(element("p","The optional return setting gives the former club the observed five-winter return share. The other 29 clubs split the remaining 82.8%."));
       return;
