@@ -113,6 +113,8 @@ The replay is a retrospective test of a heuristic. It cannot establish accuracy 
 
 Use the [winter research notes](docs/winter.md) for current samples, methodology, uncertainty and reproduction. The winter model and ensemble use versioned coefficients from research/accuracy.py. The compact baseline is in research/destinations.py. Keep current contract values outside historical forecasts.
 
+See [team tendencies and movement screening](docs/tendencies.md) for the seasonal research artifacts, November 1 cutoff and trade watch methodology.
+
 ## Tracking model accuracy
 
 Predictions → Accuracy over time compares the scoring families in `research/accuracy.py`. Use `python -B research/accuracy.py` to prepare the ignored versioned model cache on the publishing machine. The first refresh also prepares it when missing. Four chronological replays (2022–23 through 2025–26) use the eligible moves from earlier winters for training, starting in 2021–22. Pooled trade fits use both signings and trades. Record totals before rounding, split ties at the cutoff, and compare all candidates over identical moves. The experimental blend averages raw destination, full and boosted scores. Do not switch the live model on a single winter.

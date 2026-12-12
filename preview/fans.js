@@ -194,6 +194,7 @@ const FanDesk=(()=>{
     }));
     if(team){
       bar.append(button("Team dashboard",()=>openClub(team)),button(next==="needs"?"Control calendar":"Team needs",()=>goClub(next==="needs"?"control":"needs",team)),button("Simulate trade",()=>start(team)));
+      if(next!=="strategy")bar.append(button("Team tendencies",()=>{ClubStudy.open("moves");goClub("strategy",team);}));
       document.title=orgs[team]+" · "+labels[next][0]+" · Baseball Trends";
     }
     box().append(bar);
@@ -613,6 +614,9 @@ const FanDesk=(()=>{
     if(view==="watch")watchlists();
     if(view==="needs")needs();
     if(view==="partners")partners();
+    if(view==="strategy"&&clubHeader("strategy"))ClubStudy.draw({
+      box:box(),team,card,row,select,identity,redraw:draw,trade:startTarget,save,money,club:id=>goClub("strategy",id)
+    });
     if(view==="control")control();
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));

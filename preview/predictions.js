@@ -5,13 +5,18 @@ let forecastPick=null,forecastJump=false,forecastReady=false;
 
 function forecastRanks(p,include){
   const f=p.forecast;
-  const model=$("forecastModel").value, winter=f[model];
+  const model=$("forecastModel").value, winter=f[model==="signals"?"winter":model];
+  const extra=model==="signals"?ClubStudy.effects(p,f.teams.map(r=>r[0])):null;
   const rows=f.teams.map(([org,need,money,record,moves,payroll,wins,adds,same,usage],i)=>{
-    let style=0;
+    let style=0,room=0,depth=0;
+    if(model==="scout"&&snapshot.strategy?.scout[p.id]){
+      [need,money,record,moves,style,room,depth]=snapshot.strategy.scout[p.id][i];
+    }
     if(winter)[need,money,record,moves,style]=winter[i];
+    if(extra)style=extra[i];
     return {
-    org,need,money,record,moves,style,payroll,wins,adds,same,usage,
-    weight:Math.exp((need+money+record+moves+style)/10000)
+    org,need,money,record,moves,style,room,depth,payroll,wins,adds,same,usage,
+    weight:Math.exp((need+money+record+moves+style+room+depth)/10000)
   };});
   const total=rows.reduce((s,t)=>s+t.weight,0);
   const reserve=include&&p.free?historicReturn:0;
@@ -127,12 +132,25 @@ function forecastDetail(p,ranked,best){
       ["Recent moves",row.moves,row.adds+" qualifying additions · "+row.same+" at position"]
     ];
     const model=$("forecastModel").value, winter=f[model];
-    if(model==="winter"&&!p.free)parts.splice(1);
+    const scout=model==="scout"&&snapshot.strategy?.scout[p.id];
+    if(scout){
+      parts[0][2]="Incumbent workload at the start of November";
+      parts[3][2]="Additions before November 1";
+    }
+    if((["winter","signals"].includes(model)||scout)&&!p.free)parts.splice(1);
+    if(scout)parts.push(["Payroll room",row.room,"Prior payroll less observed next-year guarantees"],
+                         ["Returning depth",row.depth,"Workload adjusted by service and contract status"]);
+    if(model==="signals"||scout){
+      const match=ClubStudy.signal(p,row.org);
+      parts.push(["Acquisition tendencies",row.style,match?
+        match.matched.slice(0,3).map(m=>m.name+(m.push>=0?" ↑":" ↓")).join(" · "):"Limited overlap · no direct signal"]);
+      explanation.append(button("Explore team tendencies",()=>{ClubStudy.open("moves");FanDesk.goClub("strategy",row.org);},"seeMetrics"));
+    }
     if(model==="committee"){
       parts[0][0]="Depth, workload & performance";
       parts.push(["Season fit",row.style,"Walks, strikeouts and power against the receiving club"]);
     }
-    if(winter&&p.free){
+    if((winter||model==="signals"||scout)&&p.free){
       parts[1][0]="Payroll × player profile";
       parts[2][0]="Team record × player profile";
     }
@@ -166,6 +184,10 @@ function forecastDetail(p,ranked,best){
     openScores(true,true);$("showScores").focus();
   },"seeMetrics");
   detail.append(methods);
+  if($("forecastModel").value==="scout")detail.append(element("p",snapshot.strategy?.scout[p.id]?
+    "Experimental · November 1 roster and contract estimates, prior winters’ acquisitions and available salary projections. See the separate replay below.":"Season inputs missing. Showing the destination model."));
+  if($("forecastModel").value==="signals")detail.append(element("p","Experimental overlay on winter rankings. The accuracy dashboard tracks the underlying winter model separately."));
+  if(!p.free)detail.append(button("Open trade watch",()=>{ClubStudy.open("watch");FanDesk.goClub("strategy",f.previous);},"seeMetrics"));
   if(!p.free){
     detail.append(button("Explore "+clubCodes[best.org][0]+" needs",()=>FanDesk.goClub("needs",best.org),"seeMetrics"),
       button("Build trade with "+clubCodes[best.org][0],()=>FanDesk.target(p,best.org),"seeMetrics"));

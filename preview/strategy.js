@@ -1,0 +1,168 @@
+"use strict";
+
+// A movement-based lens stays separate from roster percentile similarity.
+const ClubStudy=(()=>{
+  const traits=["Fastball extension","Arm angle","Fastball velocity","Fastball spin","Whiffs","Chase induced","Strikeouts",
+    "Peak exit velocity","Hard-hit rate","Barrel rate","Expected wOBA","Expected ISO","Walk rate","Sprint speed","Pitchers selected","High school picks"];
+  const pages={moves:"Acquisitions",draft:"Draft",watch:"Trade watch",depth:"Depth & pay"};
+  let tab="moves",years="5",market="-1",role="pit",type="prospects",level="all",focus="",region="team",query="";
+  const intel=()=>snapshot.strategy;
+  function signal(p,club,period="5",kind="-1"){
+    const data=intel(),ranks=data?.ranks[p.id],rows=data?.groups[period+"/"+kind]?.[club];
+    if(!ranks||!rows)return null;
+    const matched=[];
+    rows.slice(0,14).forEach((r,i)=>{
+      if(!r||r[0]<3||ranks[i]==null||(i>=7)!==(p.role==="Hitter"))return;
+      matched.push({name:traits[i],value:ranks[i],push:r[3]*(ranks[i]-50)/100});
+    });
+    if(!matched.length)return null;
+    matched.sort((a,b)=>Math.abs(b.push)-Math.abs(a.push));
+    return {matched,score:matched.reduce((n,m)=>n+m.push,0)/matched.length};
+  }
+  function effects(p,clubs){
+    const vals=clubs.map(c=>signal(p,c)?.score??0);
+    const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+    const sd=Math.sqrt(vals.reduce((a,b)=>a+(b-avg)**2,0)/vals.length)||1;
+    const coefficient=intel()?.weights[p.free?"FA":"trades"].at(-1)||0;
+    return vals.map(v=>Math.round(Math.max(-3,Math.min(3,(v-avg)/sd))*coefficient*10000));
+  }
+  function open(name){tab=name;query="";focus="";}
+  function draw(ui){
+    const {box,team,card,row,select,identity,redraw,trade,save,money}=ui;
+    const data=intel(),org=Number(team);
+    if(!data){box.append(card("Waiting for the season research snapshot."));return;}
+    const nav=element("div",null,"fanBar studyTabs");
+    for(const [k,label] of Object.entries(pages)){
+      const b=button(label,()=>{open(k);redraw();});
+      b.setAttribute("aria-pressed",String(tab===k));nav.append(b);
+    }
+    box.append(nav);
+    const pool=snapshot.players.filter(p=>p.discoverable!==false&&p.activeRoster&&p.org&&!p.free);
+    const current=Array.from(new Map(pool.filter(p=>p.org===org).map(p=>[p.id,p])).values());
+    const controls=element("div",null,"fanBar");
+    const choice=(label,pairs,value,change)=>{
+      const wrap=element("label",label);
+      wrap.append(select(label,pairs,value,v=>{change(v);query="";focus="";redraw();}));controls.append(wrap);
+    };
+    const note=text=>element("p",text,"officeNote");
+    const grid=element("div",null,"fanGrid studyGrid");
+    if(tab==="moves"||tab==="draft"){
+      const draft=tab==="draft";
+      if(!draft){
+        choice("Players",[["pit","Pitchers"],["bat","Hitters"]],role,v=>role=v);
+        choice("Acquired via",[["-1","Trades + signings"],["0","Signings"],["1","Trades"]],market,v=>market=v);
+      }
+      choice("Sample",[["5",draft?"2022–26 drafts":"Last 5 winters"],["3",draft?"2024–26 drafts":"Last 3 winters"]],years,v=>years=v);
+      const k=draft?"-1":market;
+      const group=data.groups[years+"/"+k];
+      const rows=group[org].map((r,i)=>({r,i})).filter(({i})=>draft?i>=14:role==="pit"?i<7:i>=7&&i<14);
+      const panel=card(draft?"First 300 selections":"What stands out");
+      const aside=card(draft?"Compare draft classes":"Potential matches");
+      const fmt=n=>n.toFixed(1)+(draft?"%":"");
+      const signed=v=>(v>0?"+":"")+v.toFixed(1);
+      panel.append(note(draft?"Pick share vs other teams in the same 30-pick bands. School type uses known entries only.":"Acquired players vs other movers of the same role, winter and move type. Values are pre-move percentiles."));
+      rows.sort((a,b)=>Math.abs(b.r?.[3]||0)-Math.abs(a.r?.[3]||0));
+      for(const {i,r} of rows){
+        const btn=button("",()=>{focus=focus===String(i)?"":String(i);redraw();},"studyTrait");
+        btn.setAttribute("aria-pressed",String(focus===String(i)));
+        const title=element("span",traits[i]);
+        const enough=r&&r[0]>=3;
+        title.append(element("small",r?fmt(r[1])+" vs "+fmt(r[2])+" · n="+r[0]:"No qualifying sample"));
+        const rail=element("span",null,"studyRail"),fill=element("i");
+        const width=enough?Math.min(49,Math.abs(r[3])*2.5):0;
+        fill.style.width=width+"%";fill.style.left=(enough&&r[3]<0?50-width:50)+"%";rail.append(fill);
+        btn.append(title,rail,element("strong",enough?signed(r[3]):"—"));
+        panel.append(btn);
+      }
+      panel.append(note("Bars show adjusted gaps. Each older season gets 80% of the next season’s weight. Eight neutral observations temper small samples. Fewer than three observations receive no score."));
+      if(focus!==""||draft){
+        const i=focus!==""?Number(focus):rows[0].i;
+        aside.replaceChildren(element("h2",traits[i]),note("Adjusted gap · "+(draft?"percentage points":"percentile points")+" vs peers. Choose a club to compare."));
+        const ranked=entries.map(([id])=>[id,group[id][i]]).filter(([,r])=>r&&r[0]>=3).sort((a,b)=>b[1][3]-a[1][3]);
+        const list=element("div",null,"studyClubs");
+        for(const [j,[id,r]] of ranked.entries()){
+          const b=button((j+1)+" · "+orgs[id],()=>ui.club(id));
+          b.setAttribute("aria-current",String(id===team));
+          list.append(row(b,element("strong",signed(r[3]))));
+        }
+        if(!ranked.length)list.append(note("No eligible clubs."));
+        aside.append(list,button("Back to "+(draft?"draft overview":"matches"),()=>{focus="";redraw();},"seeMetrics"));
+        if(draft)aside.lastChild.remove();
+      }else{
+        aside.append(note("Other organizations and free agents · strongest alignment with measured tendencies. Select a trait for league ranks."));
+        const matches=snapshot.players.filter(p=>p.discoverable&&p.org!==org&&(p.free||p.activeRoster)&&
+          (p.role==="Hitter")===(role==="bat")&&p.level==="MLB"&&(!p.performanceYear||p.performanceYear===2026))
+          .map(p=>[p,signal(p,org,years,market)]).filter(([,m])=>m&&m.score>0&&m.matched.length>=2).sort((a,b)=>b[1].score-a[1].score);
+        if(!matches.length)aside.append(note("Too few shared measurements. Try both acquisition types or five winters."));
+        for(const [p,m] of matches.slice(0,8)){
+          const label=identity(p),top=m.matched.find(t=>t.push>0);
+          label.append(element("small",top.name+" · "+Math.round(top.value)+" percentile · "+m.matched.length+" traits"));
+          aside.append(row(label,p.free?save(p):button("Build trade",()=>trade(p))));
+        }
+      }
+      grid.append(panel,aside);box.append(controls,grid);
+      box.append(note(draft?"Draft position uses the listed player position. No professional tracking measurements are attributed to draft day.":"November–February through winter 2025–26 · Single-team MLB seasons with 100+ PA or BF. A pattern in completed moves can reflect supply, budget or chance. It cannot establish front-office intent."));
+    }else if(tab==="watch"){
+      choice("Pool",[["prospects","Ranked prospects"],["players","MLB contracts"]],type,v=>type=v);
+      choice("Show",[["team",clubCodes[team][0]+" only"],["league","All organizations"]],region,v=>region=v);
+      choice("Role",[["all","All players"],["bat","Hitters"],["pit","Pitchers"]],level,v=>level=v);
+      const search=element("input");search.type="search";search.placeholder="Find a player";search.value=query;
+      search.setAttribute("aria-label","Filter trade watch");controls.append(search);
+      const pro=type==="prospects",panel=card(pro?"Prospect trade watch":"MLB trade watch"),list=element("div");
+      const seen=new Set();
+      const ranked=pool.filter(p=>{
+        const r=data[type][p.id];
+        if(!r||p.org!==r[0]||region==="team"&&p.org!==org||seen.has(p.id)||level!=="all"&&(level==="bat")!==(p.role==="Hitter"))return false;
+        seen.add(p.id);return true;
+      }).sort((a,b)=>data[type][b.id][pro?3:4]-data[type][a.id][pro?3:4]||a.name.localeCompare(b.name));
+      panel.append(note("Relative trade tendency among current members with matching season inputs. Small differences are uncertain. Open a player’s factors to see what raised or lowered their score."),list);
+      function filter(){
+        const subset=ranked.map((p,i)=>[p,i+1]).filter(([p])=>clean(p.name).includes(clean(query)));
+        list.replaceChildren(note(subset.length+" eligible · "+(pro?"MLB Pipeline team lists · role, rank, level, prior list and roster competition":"2026 opening service, base salary, guaranteed years and season profile")));
+        let shown=0;
+        const more=button("Show more",expand);
+        function expand(){
+          more.remove();
+          for(const [p,i] of subset.slice(shown,shown+15)){
+            const r=data[type][p.id],label=identity(p);
+            const why=element("details",null,"studyWhy");
+            why.append(element("summary","Factors"));
+            const names=pro?["Team rank","Level","Prior list","Role & competition"]:["Stats & role","Service","Contract"];
+            for(const [j,x] of r.slice(pro?4:5).entries())why.append(element("small",names[j]+(x>4?" ↑":x< -4?" ↓":" · neutral")));
+            label.append(element("small",pro?"System #"+r[1]+" · "+({11:"AAA",12:"AA",13:"High-A",14:"A",16:"Rookie"}[r[2]]||"Limited sample"):
+              "Opening service "+service(r[1])+" · "+money(r[2])+" · "+r[3]+" future guaranteed years"),why);
+            list.append(row(element("strong","#"+i),label,p.org===org?save(p):button("Build trade",()=>trade(p))));
+          }
+          shown+=15;if(shown<subset.length)list.append(more);
+        }
+        expand();
+      }
+      search.oninput=()=>{query=search.value;filter();};filter();
+      panel.append(note(pro?"Four winter replays · 0.582 average AUC vs 0.557 for team rank alone.":"Four winter replays · 0.610 average AUC vs 0.552 using player performance and role alone."),
+        note("AUC measures how often a traded player ranked above a player who stayed. Chance is 0.500."));
+      box.append(controls,panel,note("A trade is rare even among leaders. Ranks are exploratory, not odds or reports of availability. Players who changed systems drop out until the next season study."));
+    }else{
+      const payroll=card("Contract outlook"),depth=card("Projected depth");
+      const known=current.filter(p=>snapshot.office?.terms[p.id]?.fixed);
+      payroll.append(note("Remaining fixed base salaries · All guaranteed seasons, excluding options. Missing records are excluded."));
+      const sum=known.reduce((n,p)=>n+snapshot.office.terms[p.id].total,0);
+      payroll.append(element("h2",money(sum)+" · "+known.length+" contracts"));
+      for(const p of known.sort((a,b)=>snapshot.office.terms[b.id].total-snapshot.office.terms[a.id].total)){
+        const t=snapshot.office.terms[p.id];
+        payroll.append(row(identity(p),element("strong",money(t.total)+" / "+t.fixed+" yr")));
+      }
+      depth.append(note("RosterResource · "+data.asOf+" snapshot · projected playing time and WAR for matched active players. Service shown in years and days."));
+      const seen=new Set();
+      for(const p of current.filter(p=>data.depth[p.id]?.[0]===org).sort((a,b)=>Office.positions.indexOf(Office.position(a))-Office.positions.indexOf(Office.position(b)))){
+        if(seen.has(p.id))continue;
+        seen.add(p.id);
+        const [,days,pt,war]=data.depth[p.id],label=identity(p);
+        label.append(element("small","Service · "+service(days)));
+        depth.append(row(label,element("strong",(pt??"—")+(p.role==="Hitter"?" PA":" IP")+" · "+(war??"—")+" WAR")));
+      }
+      grid.append(payroll,depth);box.append(grid);
+    }
+  }
+  function service(days){return days==null?"unknown":Math.floor(days/172)+"y "+days%172+"d";}
+  return {draw,signal,effects,open};
+})();
