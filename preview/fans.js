@@ -319,6 +319,14 @@ const FanDesk=(()=>{
       const b=button(label,()=>{pool=k;draw();});b.setAttribute("aria-pressed",String(pool===k));bar.append(b);
     }
     bar.append(button("Trade partners",()=>{partnerPosition=g.pos;goClub("partners",team);}));
+    if(pool==="trade")bar.append(button("Rank trade candidates",()=>{
+      forecastPick=null;
+      navigate("predictions");
+      $("forecastType").value="trade";$("forecastQuery").value="";
+      $("forecastTeam").value=team;$("candidateSort").value="candidate";
+      $("forecastPosition").value=({SP:"Starter",RP:"Reliever"})[g.pos]||g.pos;
+      forecastPick=null;showForecast();
+    }));
     targets.append(bar);
     const candidates=pool==="farm"?g.farm:snapshot.players.filter(p=>p.discoverable!==false&&p.level==="MLB"&&Office.position(p)===g.pos&&
       (pool==="free"?p.free:p.org&&p.org!=team&&!p.free));
@@ -609,5 +617,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub};
+  return {draw,start,openClub,goClub,target(p,id){team=String(id);startTarget(p);}};
 })();

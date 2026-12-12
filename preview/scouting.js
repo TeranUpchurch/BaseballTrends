@@ -81,6 +81,11 @@ let adjustments={};
 function weightEditor(){
   const panel=$("metricWeights");
   panel.replaceChildren();
+  if(WideFit.labels[preset]&&active){
+    if(preset==="complete")WideFit.editor(panel,active);
+    else panel.append(element("p","Each measured stat counts equally. Choose All metrics to weight categories or Mix stat groups for custom weights."));
+    return;
+  }
   const groups=metricGroups(role);
   const reset=button("Reset weights",()=>{adjustments={};selectedGroups.forEach(g=>g.weight=1);controls();render();});
   const heading=element("div",null,"blendhead");

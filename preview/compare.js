@@ -72,6 +72,14 @@ function drawSlot(index){
 function historicalFit(p,club,day){
   const index=snapshot.dates.indexOf(day);
   let groups;
+  if(WideFit.labels[preset]){
+    const cutoff=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+    const basis=$("basis").value;
+    const pool=index<0?transactionModel.groups(p,cutoff,preset,basis,$("window").value,$("scope").value,club):
+      WideFit.build(snapshot.players.filter(q=>q.role===p.role&&FitModel.inLevel(q,$("scope").value==="level"?(p.international?"*":p.level):$("scope").value)&&
+        (basis==="acquisitions"?transactionModel.acquisitionFilter(day,$("window").value,true)(q).some(a=>a.org===club):q.members[index]===club)).map(q=>({...q,org:club})),p,preset,basis==="neighbors");
+    return WideFit.match(p,club,pool,adjustments);
+  }
   if(index>=0)groups=getGroups(p,$("basis").value,index);
   else{
     // TransactionModel uses an exclusive cutoff. Include moves through this day.
@@ -148,6 +156,15 @@ function historyPanel(subjects,club){
     if(index&&subjects[0].role===p.role&&subjects[0].level===p.level&&valid.length===points.filter(t=>t[0]).length&&
        points.every(t=>JSON.stringify(t[0]?.average)===JSON.stringify(t[index]?.average)))continue;
     box.append(element("h3","Change in club percentiles"),element("p","First to last scored date for "+p.name+"’s comparison group. The selected player is excluded."));
+    if(valid[0].columns){
+      const last=valid.at(-1);
+      const final=new Map(last.columns.map((c,i)=>[c.key,last.average[i]]));
+      const shared=valid[0].columns.flatMap((c,i)=>final.has(c.key)?[[c.key,valid[0].average[i],final.get(c.key)]]:[]);
+      shared.sort((a,b)=>Math.abs(b[2]-b[1])-Math.abs(a[2]-a[1]));
+      box.append(element("small","Largest shifts across "+shared.length+" shared metrics. Coverage may vary by date."),
+        facts(shared.slice(0,8).map(([k,a,b])=>[statTitle(k,p.role),a.toFixed(1)+" → "+b.toFixed(1)])));
+      continue;
+    }
     const names=metricGroups(p.role).flatMap(g=>g.names.map(n=>preset==="blend"?info(g.key,p.role)[0]+" · "+n:n));
     box.append(facts(names.map((n,i)=>[n,valid[0].average[i].toFixed(1)+" → "+valid.at(-1).average[i].toFixed(1)])));
   }

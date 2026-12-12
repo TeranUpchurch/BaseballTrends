@@ -34,10 +34,11 @@ const TransactionModel = (() => {
       };
     }
 
-    function groups(player,date,preset,basis,days,scope) {
+    function groups(player,date,preset,basis,days,scope,only=null) {
       if (date <= coverage.baselineDate || date <= coverage.performanceThrough) return new Map();
       const level = scope === "level" && !["NPB","KBO"].includes(player.level) ? player.level : ["mlb","milb"].includes(scope)?scope:"*";
-      const key = [date,preset,player.role,level,basis,days].join("/");
+      const wide=typeof WideFit!=="undefined"&&WideFit.labels[preset];
+      const key = [date,preset,player.role,level,basis,days,wide?profileKey(player):"",only].join("/");
       if (cache.has(key)) return cache.get(key);
       let contributors = players.filter(p => p.role === player.role && FitModel.inLevel(p,level));
       if (basis === "acquisitions") {
@@ -50,7 +51,9 @@ const TransactionModel = (() => {
         const roster = rosterBefore(date);
         contributors = contributors.map(p => ({...p,org:roster.get(p.id)}));
       }
-      const result = FitModel.buildGroups(contributors,player.role,preset,basis==="neighbors");
+      if(only)contributors=contributors.filter(q=>q.org===only);
+      if(wide&&cache.size>20)cache.clear();
+      const result = wide?WideFit.build(contributors,player,preset,basis==="neighbors"):FitModel.buildGroups(contributors,player.role,preset,basis==="neighbors");
       cache.set(key,result);
       return result;
     }
@@ -63,7 +66,7 @@ const TransactionModel = (() => {
       const result = {};
       for (const basis of new Set(["system","acquisitions",selected])) {
         const pool = groups(player,event.date,preset,basis,days,scope);
-        const rankings = Object.keys(snapshot.orgs).map(id => FitModel.compare(player,Number(id),pool,preset,weights))
+        const rankings = Object.keys(snapshot.orgs).map(id => typeof WideFit!=="undefined"&&WideFit.labels[preset]?WideFit.match(player,Number(id),pool,weights):FitModel.compare(player,Number(id),pool,preset,weights))
           .filter(Boolean).sort((a,b) => b.score-a.score || a.org-b.org);
         if(event.type==="Trade"||event.type==="Signed as Free Agent")result[basis+"Best"]=rankings.slice(0,10);
         const match = rankings.find(row => row.org === event.toOrg);

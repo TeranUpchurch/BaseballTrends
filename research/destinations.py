@@ -22,7 +22,7 @@ def jobs(y):
 def history(y):
     packages=list(transaction_jobs(date(y,7,1),date(y,10,31)))+list(transaction_jobs(date(y,11,1),date(y+1,2,28)))
     download_all(cache,jobs(y)+packages+[(f"market-{y+1}.html",f"https://www.fangraphs.com/roster-resource/free-agent-tracker?season={y+1}")])
-    events={e["id"]:e for name,_ in packages for e in json.loads((cache/name).read_bytes())["transactions"]}
+    events={(e["id"],(e.get("person") or {}).get("id")):e for name,_ in packages for e in json.loads((cache/name).read_bytes())["transactions"]}
     return events.values(),next_data(cache/f"market-{y+1}.html","roster-resource/free-agent-tracker/data")
 
 def zone(pos):
@@ -71,7 +71,7 @@ def timeline(events,y):
         club=e.get("toTeam",{}).get("id")
         source=e.get("fromTeam",{}).get("id")
         if club not in SLUGS and source not in SLUGS:continue
-        yield stamp,e["id"],e.get("person",{}).get("id"),kind,club,source
+        yield stamp,e["id"],(e.get("person") or {}).get("id") or 0,kind,club or 0,source or 0
 
 def context(season,events,cutoff,y):
     people,budgets,wins=season
@@ -131,7 +131,7 @@ def features(season,state,pid):
     cols[7]=[v*tier for v in cols[6]]
     return clubs,list(zip(*cols)),rows
 
-def cases(y):
+def cases(y,extended=False):
     events,tracker=history(y)
     season=read_season(y,tracker)
     people=season[0]
@@ -148,6 +148,9 @@ def cases(y):
             state=context(season,ordered,stamp,y)
             day=stamp
         clubs,x,_=features(season,state,pid)
+        if extended:
+            from winter import signals
+            x=signals(x,people[pid],trade)
         yield (y,trade,people[pid]["price"],x,clubs.index(dest) if dest!=original else -1)
 
 def dot(a,b):
@@ -159,18 +162,18 @@ def softmax(logits):
     total=sum(raw)
     return [v/total for v in raw]
 
-def train(data,indices,penalty=.25):
+def train(data,indices,penalty=.25,width=12,steps=20,rate=.28):
     # Ridge-regularized conditional logit, one choice among the eligible clubs.
     sample=[([[float(row[i]) for i in indices] for row in x],target) for _,_,_,x,target in data if target>=0]
     w=[0.0]*len(indices)
-    for _ in range(20):
+    for _ in range(steps):
         grad=[0.0]*len(indices)
         for x,target in sample:
             pr=softmax([dot(w,row) for row in x])
             for i,col in enumerate(zip(*x)):
                 grad[i]+=x[target][i]-dot(pr,col)
-        w=[v+.28*(g/len(sample)-penalty*v) for v,g in zip(w,grad)]
-    return [w[indices.index(i)] if i in indices else 0.0 for i in range(len(FEATURES))]
+        w=[v+rate*(g/len(sample)-penalty*v) for v,g in zip(w,grad)]
+    return [w[indices.index(i)] if i in indices else 0.0 for i in range(width)]
 
 def boosted(data,export=False):
     """Shallow gradient boosting on within-choice residuals with shrinkage."""
@@ -221,8 +224,8 @@ def report(scores):
 
 # Release parameters rounded from --test. The pooled model borrows signing data
 # for trade scenarios. Only the compact signing model was selected before test.
-SIGN=[0.,.174171,0.,.026785,.203548,.096897,-.121875,0.,.017689,-.000755,0.,0.]
-POOLED=[0.,.177008,0.,.030100,.185790,.0868,-.104396,0.,.019677,.009967,0.,0.]
+SIGN=[0.,.179990,0.,.023410,.202522,.096672,-.116193,0.,.034119,.026855,0.,0.]
+POOLED=[0.,.205098,0.,.005125,.162858,.078975,-.047022,0.,.035398,.042181,0.,0.]
 
 
 def forecast(season,state,pid,trade):
@@ -238,10 +241,10 @@ def forecast(season,state,pid,trade):
     return dict(position=p["pos"],previous=p["club"],price=None if trade else p["price"],teams=rows)
 
 
-def attach_forecasts(snapshot,events,tracker):
+def attach_forecasts(snapshot,events,tracker,*,offline=False):
     season=snapshot["season"]
     if season!=2026:raise ValueError("Revalidate destination model for new season")
-    download_all(cache,jobs(season))
+    if not offline:download_all(cache,jobs(season))
     data=read_season(season,tracker)
     cutoff=(date.fromisoformat(snapshot["dates"][-1])+timedelta(days=1)).isoformat()
     ordered=sorted(timeline(events,season))

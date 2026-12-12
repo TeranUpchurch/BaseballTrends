@@ -4,12 +4,18 @@ import json
 from collections import defaultdict
 from destinations import (cache, variants, fit, boosted, cases, features, SLUGS)
 
-ROOT=cache/"accuracy-v1"
-KEYS=[*variants,"trees","blend","random"]
+from winter import experiment, signals, components, inclination
+ROOT=cache/"accuracy-v3"
+KEYS=[*variants,"trees","blend","random","winter","committee"]
 
 
-def models(data):
-    return {**{key:fit(data,key) for key in variants},"trees":boosted(data,export=True)}
+def models(data,trade):
+    from destinations import train
+    winter=experiment(data,trade)
+    full=train(data,list(range(12)),.5,20,65,.12)
+    base=train(data,variants["compact"],.25,20,65,.12)
+    committee=[sum(values)/3 for values in zip(winter,full,base)]
+    return {**{key:fit(data,key) for key in variants},"trees":boosted(data,export=True),"winter":winter,"committee":committee}
 
 
 def predictions(design,weights,live=None):
@@ -43,12 +49,12 @@ def summarize(results):
 
 def prepare():
     ROOT.mkdir(exist_ok=True,parents=True)
-    data=[r for year in range(2021,2026) for r in cases(year) if r[4]>=0]
+    data=[r for year in range(2021,2026) for r in cases(year,extended=True) if r[4]>=0]
     records=[]
     final=[]
     for year in range(2022,2027):
         for trade in (False,True):
-            model=models([r for r in data if r[0]<year and (trade or not r[1])])
+            model=models([r for r in data if r[0]<year and (trade or not r[1])],trade)
             if year==2026:
                 final.append(model)
                 continue
@@ -68,16 +74,21 @@ def record(snapshot,season,state,events):
     today=snapshot["dates"][-1]
     files=sorted(ROOT.glob("????-??-??.gz"))
     target=ROOT/(today+".gz")
-    if not target.exists() and today<="2027-02-28":
+    if snapshot["season"]==2026:
         frozen={}
         for p in snapshot["players"]:
             if not p.get("forecast"):continue
             trade=int(not p["free"])
             clubs,x,_=features(season,state,p["id"])
-            if trade:
-                x=[[*row[:4],0,0,row[6],0,*row[8:]] for row in x]
+            person=season[0][p["id"]]
+            x=signals(x,person,trade)
+            assert clubs==[r[0] for r in p["forecast"]["teams"]]
+            p["forecast"]["winter"]=[components(r,models_by_type[trade]["winter"]) for r in x]
+            p["forecast"]["committee"]=[components(r,models_by_type[trade]["committee"]) for r in x]
+            p["forecast"]["risk"]=inclination(person) if trade else 0
             live=[sum(row[1:5])/10000 for row in p["forecast"]["teams"]]
             frozen[str(p["id"])]=[trade,clubs,predictions(x,models_by_type[trade],live)]
+    if not target.exists() and today<="2027-02-28":
         tmp=target.with_suffix(".part")
         tmp.write_bytes(gzip.compress(json.dumps(frozen,separators=(",",":")).encode(),compresslevel=2))
         tmp.replace(target)
