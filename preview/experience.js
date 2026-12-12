@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
 });
 document.addEventListener("keydown",event=>{
+ if(event.defaultPrevented||document.querySelector("dialog[open]"))return;
  if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
   event.preventDefault();document.getElementById("search").focus();
  }

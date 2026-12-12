@@ -94,7 +94,11 @@ function clubOverview(){
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");
-  const roleMenu=element("select"),group=element("select"),table=element("table"),level=element("select");
+  let profile="season",choices=[];
+  const roleMenu=element("select"),table=element("table"),level=element("select");
+  const group=StatPicker.trigger("Team ranking metrics",()=>StatPicker.open("Team ranking metrics",choices,profile,key=>{
+    profile=key;draw();
+  }));
   level.setAttribute("aria-label","Ranking level");
   options(level,[["all","MLB + MiLB"],["mlb","MLB only"],["milb","MiLB only"]],"all");
   roleMenu.setAttribute("aria-label","Team ranking role");
@@ -106,7 +110,8 @@ function clubOverview(){
   period.value=$("window").value;
   controls.append(roleMenu,group,level,period);
   function draw(){
-    const r=roleMenu.value,profile=group.value;
+    const r=roleMenu.value;
+    group.showChoice(groupLabel(profile,r));
     const names=info(profile,r)[1].split("|");
     const cohort=snapshot.players.filter(p=>p.role===r&&FitModel.inLevel(p,level.value)&&FitModel.profile(p,profile));
     const roster=FitModel.buildGroups(cohort,r,profile);
@@ -134,11 +139,12 @@ function clubOverview(){
     for(const p of snapshot.players)if(p.role===r&&p.org===id){
       for(const k of Object.keys(p.tracking||{}))if(!["blend","custom"].includes(k))keys.add(k);
     }
-    options(group,[...keys].map(k=>[k,groupLabel(k,r)]),"season");
+    choices=[...keys].map(k=>StatPicker.group(k,r));
+    profile="season";
     draw();
   }
-  roleMenu.onchange=menu;group.onchange=level.onchange=period.onchange=draw;
-  panel.ontoggle=()=>{if(panel.open&&!group.value)menu();};
+  roleMenu.onchange=menu;level.onchange=period.onchange=draw;
+  panel.ontoggle=()=>{if(panel.open&&!choices.length)menu();};
   panel.append(heading,controls,caption,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". At least three players required. Higher means more of a stat, including strikeouts."));
   const history=element("details",null,"clubRanks");
   const prior=snapshot.players.filter(p=>p.discoverable&&p.priorLine?.org===id).sort((a,b)=>a.name.localeCompare(b.name));

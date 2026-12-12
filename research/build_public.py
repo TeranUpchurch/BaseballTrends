@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
-ASSETS=("explorer.css","explorer.js","model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","experience.js","brand.svg","field.svg","refresh.json")
+ASSETS=("explorer.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","experience.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
 PLAYER_FIELDS=set("tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
@@ -99,7 +99,7 @@ def render(snapshot):
         scripts.append(f'<script src="{name}" defer></script>')
     html=(SOURCE/"index.html").read_text(encoding="utf8")
     html=html.replace('<script src="current.js"></script>',"".join(scripts))
-    for name in ("model.js","transactions.js","sections.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","explorer.js"):
+    for name in ("model.js","transactions.js","sections.js","picker.js","metrics.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","explorer.js"):
         html=html.replace(f'<script src="{name}">',f'<script src="{name}" defer>')
     html=html.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">')
     output["index.html"]=html.encode("utf8")

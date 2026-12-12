@@ -373,7 +373,10 @@ function navigate(next,keep=false,explicit=false,part=""){
 
 function toolbar(show,id){$(id).hidden=!show;}
 
-const customSelect=element("select"); customSelect.id="statSelect";
+const customSelect=StatPicker.trigger("Individual stat",()=>StatPicker.open("Rank by a statistic",metricChoices,custom,key=>{
+  custom=key;setPreset("custom");
+}));
+customSelect.id="statSelect";
 
 const customLabel=element("label","Individual stat");customLabel.append(customSelect);
 
@@ -381,28 +384,7 @@ $("presets").after(customLabel);
 
 const pitchSelect=element("select"); const pitchLabel=element("label","Pitch type");pitchLabel.append(pitchSelect);customLabel.after(pitchLabel);
 
-const statSearch=element("input");statSearch.type="search";statSearch.placeholder="e.g. bat speed, height, FIP";
-statSearch.setAttribute("aria-label","Search ranking statistics");customLabel.insertBefore(statSearch,customSelect);
 let metricChoices=[];
-function filterMetrics() {
-  const query=clean(statSearch.value.trim());
-  const matches=metricChoices.filter(([k,n])=>clean(n+" "+k).includes(query));
-  const visible=matches;
-  const current=matches.find(([k])=>k===custom);
-  if(current && !visible.some(([k])=>k===custom))visible.unshift(current);
-  options(customSelect,visible,custom);
-  if(!visible.length)customSelect.add(new Option("No matching statistics",""));
-}
-statSearch.addEventListener("input",()=>{
-  filterMetrics();
-  if(customSelect.value){
-    custom=customSelect.value; customBuild(custom);
-    $("statNote").textContent="Individual stat · "+statTitle(custom,role);
-    options($("weight"),[[-1,"Equal weights"]],-1);
-    page=0;chosen=null;render();
-  }
-});
-statSearch.addEventListener("keydown",e=>{if(e.key==="Enter"&&customSelect.value){custom=customSelect.value;setPreset("custom");}});
 function metricMenu() {
   const candidates=view==="player"&&active?[active]:role==="All roles"?players:players.filter(p=>p.role===role);
   const names=new Set(["bio:birth","bio:height","bio:weight"]);
@@ -414,9 +396,14 @@ function metricMenu() {
       names.add(key);
     }
   }
-  metricChoices=[...names].map(k=>[k,statTitle(k,role)+" · "+({track:"Profile",fg:"FanGraphs",bio:"Bio",stats:"Season"}[k.split(":")[0]])]).sort((a,b)=>a[1].localeCompare(b[1]));
-  if(!names.has(custom)){custom="bio:birth";statSearch.value="";}
-  filterMetrics(); customBuild(custom);
+  metricChoices=[...names].map(k=>{
+    const [kind,group]=k.split(":");
+    return StatPicker.stat(k,role,kind==="track"&&statcastGroups[group]?"Statcast":({track:"Profile",fg:"FanGraphs",bio:"Bio",stats:"Season"}[kind]));
+  }).sort((a,b)=>a[1].localeCompare(b[1]));
+  if(!names.has(custom))custom="bio:birth";
+  const choice=metricChoices.find(([k])=>k===custom);
+  customSelect.showChoice(choice[1],choice[3]);
+  customBuild(custom);
 }
 function blendChoices() {
   if(role==="Hitter")return ["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","versatility"];
@@ -456,7 +443,6 @@ function renderBlend() {
     row.append(name,label,share,remove);rows.append(row);
   }
   const remaining=choices.filter(k=>!selectedGroups.some(g=>g.key===k));
-  options($("addGroup"),remaining.map(k=>[k,info(k,role)[0]+" · "+info(k,role)[3]]));
   $("addGroupButton").disabled=!remaining.length;
   $("statNote").textContent=selectedGroups.map(g=>info(g.key,role)[0]+" "+Math.round(g.weight/total*100)+"%").join(" · ");
 }
@@ -474,9 +460,10 @@ function openBlend() {
 }
 
 $("addGroupButton").addEventListener("click",()=>{
-  const key=$("addGroup").value;
-  if(!key||selectedGroups.some(g=>g.key===key))return;
-  selectedGroups.push({key,weight:1});setPreset("blend");
+  const choices=blendChoices().filter(k=>!selectedGroups.some(g=>g.key===k));
+  StatPicker.open("Add a stat group",choices.map(k=>StatPicker.group(k,role)),null,key=>{
+    selectedGroups.push({key,weight:1});setPreset("blend");
+  });
 });
 $("resetBlend").addEventListener("click",()=>{adjustments={};selectedGroups.forEach(g=>g.weight=1);weightEditor();renderBlend();page=0;chosen=null;render();});
 
@@ -1196,13 +1183,16 @@ function showDetail(){
   const measured=Object.entries(p.tracking||{}).filter(([k])=>measuredKeys.has(k));
 
   if(measured.length){
-    const menu=element("select"),metrics=element("div");
-    const label=element("label","Measured stat groups");
-    const pairs=measured.map(([key])=>[key,groupLabel(key,p.role)]);
-    options(menu,pairs,preset);
+    const metrics=element("div"),label=element("label","Measured stat groups");
+    const pairs=measured.map(([key])=>StatPicker.group(key,p.role));
+    let selected=pairs.some(([k])=>k===preset)?preset:pairs[0][0];
+    const menu=StatPicker.trigger("Measured stat groups",()=>StatPicker.open("Measured stat groups",pairs,selected,key=>{
+      selected=key;show();
+    }));
     label.append(menu);
     const show=()=>{
-      const d=p.tracking[menu.value], [,names,units]=info(menu.value,p.role);
+      menu.showChoice(groupLabel(selected,p.role));
+      const d=p.tracking[selected], [,names,units]=info(selected,p.role);
       metrics.replaceChildren();
       names.split("|").forEach((name,i)=>{
         const bar=element("div",null,"statBar");
@@ -1212,7 +1202,7 @@ function showDetail(){
         metrics.append(bar);
       });
     };
-    menu.onchange=show;show();
+    show();
     statistics.prepend(label,element("p","Measured value and percentile among peers. Higher means more of the stat."),metrics);
   }
   if(!statistics.childElementCount)statistics.append(element("p","No season statistics available for this profile."));
@@ -1317,7 +1307,6 @@ $("advancedButton").addEventListener("click",()=>{const a=$("advanced");a.hidden
 
 $("rosterDate").addEventListener("change",()=>{setDate(Number($("rosterDate").value));page=0;chosen=null;render();});
 
-customSelect.addEventListener("change",()=>{custom=customSelect.value;setPreset("custom");});
 
 pitchSelect.addEventListener("change",()=>setPreset((preset.startsWith("release_")?"release_":"")+pitchSelect.value));
 
