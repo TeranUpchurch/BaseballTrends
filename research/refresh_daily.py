@@ -285,6 +285,8 @@ def refresh(stage, as_of):
     transaction_history(snapshot,events.values(),parents,winter_teams)
     enrich_international(snapshot,stage,download_all)
     add_projections(players,tracker,market_year)
+    from destinations import attach_forecasts
+    attach_forecasts(snapshot,events.values(),tracker)
     available={p["id"] for p in players if p["free"]}
     now=datetime.now(timezone.utc).isoformat()
     snapshot["refresh"]=dict(asOf=stamp,completedAt=now,transactionStart=start.isoformat(),
