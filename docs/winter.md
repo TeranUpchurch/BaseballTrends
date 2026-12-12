@@ -17,7 +17,7 @@ Use 100 minus weighted mean absolute percentile gap. Exclude the subject and rep
 
 [MLB's landing spot analysis](https://www.mlb.com/news/predicting-landing-spots-for-mlb-free-agents-c261106902) pairs needs and spending capacity. [FanGraphs' contract review](https://blogs.fangraphs.com/evaluating-our-free-agent-contract-predictions/) distinguishes market-wide and player-specific performance. Test estimated salary interacted with team payroll, and rerun without those estimates.
 
-[MLB's starting pitcher trade preview](https://www.mlb.com/news/starting-pitcher-trade-candidates-2025-26-mlb-offseason) considers team needs and control. [FanGraphs' trade rankings](https://blogs.fangraphs.com/2026-trade-value-nos-31-40/) include money owed and future projections. We lack dependable historical snapshots of those inputs. Today's contracts and prospect ranks stay in the simulator. Using them for old trades would introduce hindsight.
+[MLB's starting pitcher trade preview](https://www.mlb.com/news/starting-pitcher-trade-candidates-2025-26-mlb-offseason) considers team needs and control. [FanGraphs' trade rankings](https://blogs.fangraphs.com/2026-trade-value-nos-31-40/) include money owed and future projections. This baseline predates [the contract and acquisition experiments](tendencies.md). Today's contracts and prospect ranks stay in the simulator. Using them for old trades would introduce hindsight.
 
 ## Design
 

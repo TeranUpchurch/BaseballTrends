@@ -497,3 +497,22 @@ main{padding-top:20px;padding-bottom:48px}
 .fitSlices table{width:100%;overflow-wrap:anywhere}
 
 @media(min-width:1101px){.forecastControls{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+.studyTabs{margin:4px 0;border-bottom:1px solid var(--rule);padding-bottom:14px}
+.studyGrid{align-items:start}
+.studyGrid .fanCard h2{font-size:1.15rem}
+#fanDesk button.studyTrait{display:grid;width:100%;grid-template-columns:minmax(115px,1.3fr) 1fr 48px;align-items:center;gap:9px;text-align:left;border:0;border-top:1px solid var(--rule);padding:16px 6px;border-radius:0;white-space:normal;font-size:.92rem;background:transparent;color:inherit}
+#fanDesk button.studyTrait:is(:hover,[aria-pressed=true]){background:#7591d41a;border-radius:10px}
+.studyTrait strong,.studyClubs strong{font-variant-numeric:tabular-nums;text-align:right}
+.studyRail{background:#909abc30;border-radius:5px;height:9px;position:relative}
+.studyRail:after{content:"";position:absolute;width:1px;left:50%;top:-4px;bottom:-4px;background:currentColor;opacity:.54}
+.studyRail i{position:absolute;background:#5687d6;height:100%;border-radius:4px}
+.studyClubs{max-height:545px;overflow:auto;scrollbar-width:thin}
+.studyClubs .fanRow{justify-content:space-between}
+.studyClubs button[aria-current=true]{outline:2px solid #7591d4}
+.studyWhy summary{width:max-content;font-size:.84rem;min-height:32px;padding:6px 0;cursor:pointer}
+.studyWhy small{line-height:1.7}
+.studyGrid .fanRow strong{font-size:.87rem}
+#fanDesk .fanBar label:has(select){display:grid;gap:6px;min-width:0;font-size:.8rem}
+#fanDesk .fanBar:has(label select){align-items:end}
+@media(max-width:520px){#fanDesk button.studyTrait{font-size:.82rem;gap:6px;grid-template-columns:minmax(120px,1.7fr) 1fr 38px}.studyTabs button{flex:1 0 42%}.studyGrid .fanRow>div{min-width:90px}}

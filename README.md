@@ -8,6 +8,8 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 [Player fits](https://baseballtrends.pages.dev/#player) starts with all measured metrics. Switch profiles, adjust category weights or choose a chart style. On [Predictions](https://baseballtrends.pages.dev/#predictions), select Trade scenarios and a destination to rank potential acquisitions. See [research, accuracy and limitations](docs/winter.md).
 
+[Team tendencies](https://baseballtrends.pages.dev/#strategy) compares acquisitions against other movers. Explore draft tendencies, prospect and MLB trade watchlists, projected depth and contracts. See [data coverage, backtests and reproduction](docs/tendencies.md).
+
 ## Follow a team and build a trade
 
 - [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.
@@ -60,6 +62,7 @@ Open [the local explorer](http://127.0.0.1:53324/). The `/` key focuses player s
 npm install --prefix data/qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core
 node research/check_ui.cjs
 node research/check_winter.cjs
+node research/check_strategy.cjs
 ```
 
 ## Activity report
