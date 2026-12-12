@@ -6,6 +6,16 @@ Baseball Trends compares player tendencies with the percentile averages of all 3
 
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
+## Follow a team and build a trade
+
+- [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.
+- [Players → Watchlists](https://baseballtrends.pages.dev/#watch) includes your existing shortlist. Create named lists, search for players and read their recent transactions. Use Rank shortlist to compare the original shortlist across teams.
+- [Moves → Trade simulator](https://baseballtrends.pages.dev/#trade) supports multi-player deals and one saved scenario. Select each team and add players by name or position. Switch levels to include minor leaguers. A saved scenario can be loaded only if the players still belong to those teams.
+
+Scores use equal-weight season metrics against each receiving system before the deal. Each side's WAR and base salary changes use incoming minus outgoing totals from the displayed season. Missing values stay unknown. The simulator does not price prospects or model service time, retained salary, trade restrictions or acceptance.
+
+Preferences, player IDs, list names and trade selections stay in browser storage. Clearing site data removes them. Updates come from the published snapshot when you visit. Test these flows with `node research/check_fans.cjs` locally or add `--live` for the public deployment.
+
 ## Find a player by skill
 
 Try **Mariners free agents**, **OPS**, **WAR**, **95 mph** or **free agent power bats** in the top search. On the MLB market, combine a position, a skill and a team. **More filters** includes a projected annual pay cap. Players with missing projections are excluded when you set a cap.

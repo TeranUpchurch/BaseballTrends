@@ -27,6 +27,7 @@ function bindLookup(input,panel,teams){
     if(!q){
       if(!teams)return;
       for(const [key,title,text] of [
+        ["home","My team","Dashboard and latest moves"],["watch","Watchlists","Track your players"],["trade","Trade simulator","Build a two-team deal"],
         ["finder","Stat search","Find players by metric or percentile"],
         ["roster","Browse teams","Explore rosters, trends and player fits"],
         ["compare","Head-to-head","Compare two players with one club"],
@@ -139,6 +140,7 @@ function clubOverview(){
       else openClubView(id,next);
     }));
   }
+  nav.append(button("Dashboard",()=>FanDesk.openClub(id)),button("Simulate trade",()=>FanDesk.start(id)));
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");
