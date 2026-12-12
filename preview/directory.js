@@ -7,13 +7,10 @@ function hideSearch(){
   $("suggest").hidden=$("playerResults").hidden=true;
 }
 function bindLookup(input,panel,teams){
-  const aliases="LAA ARI BAL BOS CHC CIN CLE COL DET HOU KC LAD WSH NYM OAK PIT SD SEA SF STL TB TEX TOR MIN PHI ATL CWS MIA NYY MIL".split(" ");
-  const ids=[108,109,110,111,112,113,114,115,116,117,118,119,120,121,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,158];
   function update(){
     hideSearch();
     panel.replaceChildren();
     const q=playerQueryText(input.value);
-    if(!q)return;
     function add(title,text,go){
       const result=button(title,()=>{
         input.value="";
@@ -23,10 +20,25 @@ function bindLookup(input,panel,teams){
       });
       result.append(element("small",text));panel.append(result);
     }
+    if(!q){
+      if(!teams)return;
+      for(const [key,title,text] of [
+        ["finder","Stat search","Find players by metric or percentile"],
+        ["roster","Browse teams","Explore rosters, trends and player fits"],
+        ["compare","Head-to-head","Compare two players with one club"],
+        ["shortlist","My shortlist","Return to saved players"]
+      ])add(title,text,()=>navigate(key));
+      panel.hidden=false;
+      return;
+    }
     if(teams){
-      const clubs=entries.filter(([id,name])=>clean(name).includes(q)||aliases[ids.indexOf(Number(id))]?.toLowerCase()===q||(id==="120"&&["was","wsn","nats"].includes(q)));
+      const clubs=entries.filter(([id,name])=>clean(name).includes(q)||clubCodes[id]?.[0].toLowerCase()===q||(id==="133"&&q==="oak")||(id==="120"&&["was","wsn","nats"].includes(q)));
       for(const [id,name] of clubs.slice(0,4)){
         add(name,"Team · Roster, fits & trends",()=>{$("source").value=id;navigate("roster",false,true);});
+      }
+      if(clubs.length===1){
+        const [id,name]=clubs[0];
+        add("Free agents for "+name,"Rank available players by fit",()=>openClubView(id,"market"));
       }
     }
     const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
@@ -39,8 +51,9 @@ function bindLookup(input,panel,teams){
     panel.hidden=false;
   }
   input.oninput=input.onfocus=update;
+  input.onclick=()=>{if(panel.hidden)update();};
   input.onkeydown=e=>{
-    if(e.key==="Escape")hideSearch();
+    if(e.key==="Escape"){hideSearch();return;}
     if(panel.hidden)return;
     if(e.key==="Enter")panel.querySelector("button")?.click();
     if(e.key==="ArrowDown"){e.preventDefault();panel.querySelector("button")?.focus();}
@@ -293,4 +306,67 @@ function returnMode(){
 function returnOrder(a,b){
   if(returnMode())return Number(b.score!=null&&b.player.previousMLB===b.org)-Number(a.score!=null&&a.player.previousMLB===a.org);
   return 0;
+}
+
+// Show a useful starting point before the first selection. These shortcuts use
+// the same select handlers as the full controls and never preset a favorite.
+const divisions=[
+  ["AL East",[110,111,147,139,141]],["AL Central",[145,114,116,118,142]],["AL West",[133,117,108,136,140]],
+  ["NL East",[144,146,121,143,120]],["NL Central",[112,113,158,134,138]],["NL West",[109,115,119,135,137]]
+];
+function startBrowser(prompt){
+  const panel=$("browseStart");
+  panel.hidden=!prompt||!["system","target","roster","player"].includes(view);
+  if(panel.hidden)return;
+  const choosingSource=view==="roster"||(view==="system"&&!$("source").value);
+  const select=choosingSource?$("source"):$("target");
+  const other=view==="system"?(choosingSource?$("target"):$("source")).value:"";
+  const key=[view,dateIndex,choosingSource,other].join("/");
+  if(panel.dataset.key===key)return;
+  panel.dataset.key=key;
+  const grid=element("div",null,"browseGrid");
+  panel.replaceChildren(grid);
+  if(view==="player"){
+    const eligible=players.filter(p=>p.discoverable!==false&&p.performanceYear===snapshot.season&&p.level==="MLB"&&p.ranks&&p.sample>=100);
+    const heading=element("h2","Explore "+snapshot.season+" MLB profiles");
+    panel.prepend(heading);
+    for(const [role,label] of [["Hitter","Hitters"],["Starter","Starters"],["Reliever","Relievers"]]){
+      const card=element("section");
+      const head=element("h3",label);
+      head.append(element("small","WAR"));card.append(head);
+      const ranked=eligible.filter(p=>p.role===role&&Number.isFinite(p.fg?.WAR))
+        .sort((a,b)=>b.fg.WAR-a.fg.WAR||a.name.localeCompare(b.name)).slice(0,5);
+      for(const p of ranked){
+        const choice=button("",()=>pickPlayer(p));
+        const name=element("span",p.name);
+        name.append(element("small",displayRole(p)+" · "+(orgs[p.org]||(p.free?"Free agent":"Unassigned"))));
+        choice.append(name,element("strong",p.fg.WAR.toFixed(1)));card.append(choice);
+      }
+      if(ranked.length)grid.append(card);
+    }
+    panel.hidden=!grid.childElementCount;
+    return;
+  }
+  for(const [division,ids] of divisions){
+    const card=element("section");
+    card.append(element("h3",division));
+    for(const id of ids){
+      const choice=button("",()=>{
+        select.value=String(id);
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+        if(!panel.hidden){
+          $("target").focus({preventScroll:true});
+          $("target").scrollIntoView({block:"nearest"});
+        }else if(view==="roster"){
+          $("source").focus({preventScroll:true});
+          $("clubHub").scrollIntoView({block:"start"});
+        }else jumpToResults();
+      });
+      choice.dataset.club=id;
+      choice.disabled=String(id)===other;
+      choice.append(clubMark(id),element("span",orgs[id]));
+      card.append(choice);
+    }
+    grid.append(card);
+  }
 }

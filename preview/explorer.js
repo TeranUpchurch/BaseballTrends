@@ -19,7 +19,7 @@ const labels = {
  finder:["Stat search","Set thresholds or match a profile across multiple metrics."],
  compare:["Head-to-head","Compare two players against the same club or find their strongest shared fit."],
  shortlist:["My shortlist","Save players from any profile. Compare their best fits or rank everyone against one club using the latest roster."],
- market:["Free agent market","Find the best club for each player or rank the market for one team."],
+ market:["Free agent market","Find a player’s best fits or rank free agents for one club."],
 
  player:["Player fits","Explore team fits, similar players and season stats."],
 
@@ -728,7 +728,8 @@ function selectionPrompt(){
   if(view==="shortlist"&&!saved.size)return "Your shortlist is empty. Open a player profile and choose + Shortlist.";
   if(view==="player"&&!active)return "Search by name to start.";
   if(view==="system"&&source&&source===target)return "Choose two different organizations to compare systems.";
-  if(view==="system"&&!source&&!target)return "Select a source and a target organization to compare systems.";
+  if(view==="system"&&!source&&!target)return "1 of 2 · Choose the organization supplying the players.";
+  if(view==="system"&&source&&!target)return "2 of 2 · Choose a destination for players from "+orgs[source]+".";
   if(!$("sourceBox").hidden&&!source)return "Choose a source organization to browse players.";
   if(!$("targetBox").hidden&&!target&&!["international","shortlist","market"].includes(view))return "Choose a target organization to rank players.";
   return "";
@@ -786,6 +787,7 @@ function render(){
 
   if(!Object.hasOwn(labels,view))return;
 
+  $("browseStart").hidden=true;
   $("finder").hidden=view!=="finder";
   $("predictions").hidden=view!=="predictions";
   $("returnBox").hidden=dateIndex!==latestDate||!(view==="market"&&["all","mlb","domestic"].includes($("marketRegion").value)||
@@ -815,6 +817,7 @@ function render(){
     renderPair();return;
   }
   const prompt=selectionPrompt();
+  startBrowser(prompt);
   $("selection").hidden=!prompt;
   $("quickResults").hidden=!!prompt;
   $("prompt").textContent=prompt;
@@ -857,6 +860,7 @@ function render(){
     target:"Fits for "+target
   };
   $("boardTitle").textContent=titles[view];
+  if(view==="player"||view==="roster")document.title=titles[view]+" · "+labels[view][0]+" · Baseball Trends";
   if(view==="system")$("boardTitle").replaceChildren(teamLink($("source").value)," to ",teamLink($("target").value));
   else if(view==="player")$("boardTitle").textContent=active.name;
   else if(view==="roster")$("boardTitle").textContent=source;
@@ -867,7 +871,7 @@ function render(){
 
   const scored=lastRows.filter(r=>r.score!=null).length;
   const profiles=lastRows.length.toLocaleString()+" "+(view==="player"?"organization":"profile")+(lastRows.length===1?"":"s");
-  $("boardInfo").textContent=profiles+(view!=="roster"&&scored!==lastRows.length?" · "+scored.toLocaleString()+" scored":"")+" · "+snapshot.dates[dateIndex]+" roster";
+  $("boardInfo").textContent=profiles+(view!=="roster"&&scored!==lastRows.length?" · "+scored.toLocaleString()+" scored":"")+(dateIndex!==latestDate?" · "+snapshot.dates[dateIndex]+" roster":"");
 
   if(!["transactions","player"].includes(view)){
     const value=sorts[$("sort").value]?.[1];
@@ -886,7 +890,10 @@ function render(){
   if(view==="transactions"&&!tradesOnly&&!signingsOnly)renderTransactionAudit(lastRows);
   const list=$("list");list.replaceChildren();list.scrollTop=0;
   const legend=document.querySelector(".chartlegend");
-  legend.firstElementChild.textContent=view==="player"?"Organization":bestPerPlayer()?"Player / best fit":view==="transactions"?"Player / move":"Player / position";
+  const matchColumn=bestPerPlayer()&&view!=="transactions"&&view!=="player";
+  document.querySelector(".board").classList.toggle("withTeams",matchColumn);
+  legend.querySelector(".teamColumn").textContent="Best fit";
+  legend.firstElementChild.textContent=view==="player"?"Organization":matchColumn?"Player":view==="transactions"?"Player / move":"Player / position";
   legend.lastElementChild.textContent=view==="roster"?"Select to preview":"Percentile fit · 0–100";
 
   const fragment=document.createDocumentFragment();
@@ -901,11 +908,20 @@ function render(){
         $("inspect").scrollIntoView({block:"start"});
       }
     }, "line");
-    line.setAttribute("aria-label","Inspect "+(view==="player"?orgs[row.org]:p.name));
+    line.setAttribute("aria-label","Inspect "+(view==="player"?orgs[row.org]:p.name)+
+      (row.score!=null?(view==="player"?"":" · "+orgs[row.org])+" · "+row.score.toFixed(1)+" fit":""));
     line.setAttribute("aria-pressed","false");
     line.dataset.index=start+i;
     const title=element("span",view==="player"?orgs[row.org]:p.name);
     title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
+    const club=element("span",null,"teamColumn");
+    if(matchColumn){
+      const best=title.lastChild;
+      title.append(element("small",[displayRole(p),p.level].join(" · "),"roleLine"));
+      best.classList.add("mobileTeam");
+      club.append(clubMark(row.org),element("span",best.textContent));
+    }
+    if(view==="player")title.prepend(clubMark(row.org));
     if(row.transaction?.type==="Signed as Free Agent"){
       const actual=row.audit[$("basis").value];
       title.append(element("span",actual?"Signing club · #"+actual.rank+" of "+actual.total:row.audit.reason?"Before coverage":"Insufficient data","sortValue"));
@@ -917,7 +933,7 @@ function render(){
     const caption=sortCaption(p);
     if(caption&&view!=="player"&&view!=="transactions")title.append(element("span",caption,"sortValue"));
     const track=element("span",null,"track");if(row.score!=null){const fill=element("i");fill.style.width=row.score+"%";track.append(fill);}else track.style.visibility="hidden";
-    line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
+    line.append(element("span",String(start+i+1).padStart(2,"0"),"order"),title,...(matchColumn?[club]:[]),track,element("span",row.score!=null?row.score.toFixed(1):"—","number"));fragment.append(line);
 
   });
 
@@ -1006,7 +1022,10 @@ function comparisonHeader(row){
   const p=row.player;
   const selected=$("basis").value;
   const box=element("section",null,"fitOverview");
-  box.append(linkedText("h3",orgs[row.org],row.org));
+  const team=linkedText("h3",orgs[row.org],row.org);
+  team.prepend(clubMark(row.org));
+  box.append(team);
+  if(view!=="player"&&!row.transaction)box.append(otherFits(p,row.org));
   const grid=element("div",null,"basisScores");
   for(const basis of [selected==="neighbors"?"neighbors":"system","acquisitions"]){
     const other=basis===selected?row:row.transaction?FitModel.compare(p,row.org,
@@ -1067,6 +1086,7 @@ function showDetail(){
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
 
+  profileScore(row);
   savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
 
@@ -1255,6 +1275,13 @@ function showDetail(){
 
 }
 
+const narrowHeader=matchMedia("(max-width:540px)");
+function searchHints(){
+  $("search").placeholder=narrowHeader.matches?"Player or team":"Search players or teams";
+  $("filter").placeholder=narrowHeader.matches?"Filter list":"Name or position";
+}
+searchHints();
+narrowHeader.addEventListener("change",searchHints);
 setupDirectory();
 setupMenus();
 $("showScores").onclick=()=>openScores(true,true);
@@ -1347,8 +1374,8 @@ $("marketRegion").addEventListener("change",()=>{preset="season";$("level").valu
 options($("source"),[["","Choose organization"],...entries],"");
 options($("target"),[["","Choose organization"],...entries],"");
 options($("rosterDate"),snapshot.dates.map((d,i)=>[i,d]).reverse(),latestDate);setDate(latestDate);
-document.querySelector(".introcopy").append($("freshness"));
-$("freshness").textContent="Updated "+snapshot.dates[latestDate];
+document.querySelector(".introcopy").prepend($("freshness"));
+$("freshness").textContent="Updated "+new Date(snapshot.dates[latestDate]+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
 $("marketCoverage").textContent=(snapshot.marketCoverage||"Dated market snapshot.")+" Availability may lag unreported, independent-league or international agreements. Salaries are source-reported base amounts for the labeled year, with estimates and options marked.";
 
 const pitchCoverage=snapshot.coverage.statcast;
