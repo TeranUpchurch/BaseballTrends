@@ -172,7 +172,7 @@ def train(data,indices,penalty=.25):
         w=[v+.28*(g/len(sample)-penalty*v) for v,g in zip(w,grad)]
     return [w[indices.index(i)] if i in indices else 0.0 for i in range(len(FEATURES))]
 
-def boosted(data):
+def boosted(data,export=False):
     """Shallow gradient boosting on within-choice residuals with shrinkage."""
     sample=[(x,t) for _,_,_,x,t in data if t>=0]
     rows=[v for x,_ in sample for v in x]
@@ -196,6 +196,7 @@ def boosted(data):
         right=-3*total/(len(rows)-len(ids)+150)
         trees.append((k,c,left,right))
         pred=[v+(left if row[k]<=c else right) for v,row in zip(pred,rows)]
+    if export:return trees
     return lambda row:sum(left if row[k]<=c else right for k,c,left,right in trees)
 
 
@@ -243,13 +244,16 @@ def attach_forecasts(snapshot,events,tracker):
     download_all(cache,jobs(season))
     data=read_season(season,tracker)
     cutoff=(date.fromisoformat(snapshot["dates"][-1])+timedelta(days=1)).isoformat()
-    state=context(data,sorted(timeline(events,season)),cutoff,season)
+    ordered=sorted(timeline(events,season))
+    state=context(data,ordered,cutoff,season)
     for p in snapshot["players"]:
         p.pop("forecast",None)
         pid=p["id"]
         if not p.get("previousMLB") or pid not in data[0] or not p["discoverable"]:continue
         if not p["free"] and (not p["activeRoster"] or p["org"]!=p["previousMLB"]):continue
         p["forecast"]=forecast(data,state,pid,not p["free"])
+    from accuracy import record
+    record(snapshot,data,state,ordered)
 
 
 if __name__=="__main__":

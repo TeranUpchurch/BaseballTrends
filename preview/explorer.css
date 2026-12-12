@@ -476,9 +476,9 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .line{position:relative;cursor:pointer;font-weight:550;font-size:.92rem}
 .line .routeLink{position:relative;z-index:1}
 .line .order{padding:0;border:0;background:transparent;min-height:0;position:static}
-.line .order:after{position:absolute;inset:0;content:""}
-.line:has(.order[aria-pressed=true]){background:var(--tint);box-shadow:inset 3px 0 var(--tone)}
-.line:has(.order:focus-visible){outline:2px solid var(--tone);outline-offset:-3px}
+
+.line[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 var(--tone)}
+.line:focus-visible{outline:2px solid var(--tone);outline-offset:-3px}
 [data-palette=dark] .line:hover{background:var(--mint)}
 #returnBox{display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
 #returnBox input{width:16px;height:16px;min-height:0;accent-color:var(--tone)}
@@ -558,3 +558,57 @@ body[data-section=predictions]{--tone:#4f52a6;--signal:#e38944}
   .forecastRank button{gap:3px}
   .forecastLine,#forecastListTitle{padding:11px 12px}
 }
+
+.navinner{overflow:visible;align-items:center;gap:clamp(16px,2.6vw,40px)}
+.navGroup{position:relative}
+.navGroup>button{border:0;background:none;display:flex;align-items:center;gap:8px;padding:12px 0;color:var(--muted);font-size:.88rem}
+.navGroup>button:after{content:"";width:5px;height:5px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg) translateY(-2px)}
+.navGroup:has([aria-current=page])>button,.navGroup>button[aria-expanded=true]{color:var(--tone)}
+.navGroup>div{position:absolute;left:-15px;top:100%;min-width:200px;border-radius:14px;padding:6px;background:var(--surface);border:1px solid var(--rule);box-shadow:0 14px 32px #0c162522}
+.navGroup a{display:block;border-radius:9px;padding:11px 12px}
+.navGroup a:hover,.navGroup a[aria-current=page]{background:var(--tint)}
+.navGroup a:after{display:none}
+@media(min-width:851px) and (max-width:1110px){
+  .ready .navinner{display:flex}
+  .ready #mobileView{display:none}
+}
+#list .line[aria-pressed=true],.forecastLine[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 var(--tone)}
+.forecastLine{width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--rule)}
+.forecastLine strong{color:var(--tone);white-space:nowrap}
+.forecastBack{display:none}
+@media(max-width:850px){.forecastBack{display:block;border:none;color:var(--tone)}}
+.forecastSwitch{display:inline-flex;background:var(--rule);padding:3px;border-radius:14px;margin-bottom:14px;max-width:100%}
+.forecastSwitch button{font-size:.87rem;border:0;background:transparent;color:var(--muted);min-height:38px}
+.forecastSwitch button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 5px #0001}
+#accuracy{--other:#c07629}
+[data-palette=dark] #accuracy{--other:#f3b66b}
+#accuracy h2{font-size:1.22rem;margin:18px 0 4px}
+#accuracy .queryPanel:last-child h2{margin-top:0}
+.scoreLegend{display:flex;gap:14px 24px;flex-wrap:wrap;font-size:.88rem;font-weight:600;margin:22px 0 10px}
+.scoreLegend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:var(--tone)}
+.scoreLegend span+span:before{background:var(--other)}
+.scoreLine{display:grid;grid-template-columns:96px minmax(0,1fr);padding:14px 0;gap:5px;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums;font-size:.86rem}
+.scoreLine strong{grid-row:span 2;align-self:center}
+.scoreLine small{font-weight:400}
+.scoreLine>div{display:flex;align-items:center;padding-right:55px;position:relative}
+.scoreLine i{background:var(--tone);height:9px;border-radius:4px}
+.scoreLine>div+div i{background:var(--other)}
+.scoreLine span{position:absolute;right:0}
+#modelTable .highlight,#liveScores{background:var(--tint)}
+#modelTable th:first-child,#modelTable td:first-child{position:sticky;left:0;background:var(--surface)}
+#modelTable td:nth-child(2),#modelTable th:nth-child(2){text-align:right}
+#liveScores{border-radius:12px;padding:12px;color:var(--ink)}
+@media(max-width:590px){
+  .scoreLine{grid-template-columns:68px minmax(0,1fr)}
+  #modelTable{font-size:.79rem}
+  #modelTable td:first-child{max-width:120px;white-space:normal}
+  .forecastSwitch button{font-size:.78rem;padding-inline:10px}
+}
+
+.rosterPreview>div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--rule);font-size:.9rem;min-height:40px}
+.rosterPreview a{color:var(--tone)}
+#name a:hover,.forecastHero h2 a:hover{text-decoration:underline}
+#name a:after,.forecastHero h2 a:after{content:" ↗";font-size:.55em;opacity:.8;vertical-align:middle}
+#inspect .jump,#inspect .seeMetrics{display:block}
+#forecastDetail .forecastWhy{padding-bottom:10px}
+#forecastDetail .forecastWhy a{color:var(--tone)}
