@@ -25,7 +25,8 @@ def validate(data):
         for x in a:
             require((nullable and x is None) or (type(x) in (int, float) and math.isfinite(x)))
 
-    fields(data, (*TABLES, 'position', 'mechanics') if 'position' in data else TABLES)
+    expected=(*TABLES,"position","mechanics") if "position" in data else TABLES
+    fields(data, (*expected,"transform") if "transform" in data else expected)
     g, p, o, t = (data[k] for k in TABLES)
     fields(g, ("groups", "profiles"))
     for key, row in g["groups"].items():
@@ -76,6 +77,21 @@ def validate(data):
         for profile in rows(m["profiles"]):
             for v in rows(profile):
                 vector([v],1)
+    if "transform" in data:
+        tr=data["transform"]
+        fields(tr, ("quality","profiles"))
+        fields(tr["quality"], map(str,range(26)))
+        for q in rows(tr["quality"]):
+            vector(q,7)
+            require(q[0]>=20 and q[1]>0 and 0<=q[6]<=q[5]<=q[0])
+        for profile in rows(tr["profiles"]):
+            require("25" in profile and profile.keys()<=tr["quality"].keys())
+            for values in rows(profile):
+                vector(values,62)
+                require(all(type(v) is int and v>=0 for v in values[32:]))
+            if "20" in profile:
+                for j in range(1,32):
+                    require(abs(sum(profile[str(k)][j] for k in range(20,25))-100)<.01)
     fields(t, ("teams", "players", "weights"))
     fields(t["teams"], p["layout"])
     vector(t["weights"], 11)
@@ -106,5 +122,7 @@ def attach(snapshot, root):
     if (folder / "position.json").exists():
         for name in ("position","mechanics"):
             data[name] = json.loads((folder / (name + ".json")).read_bytes())
+    if (folder/"transform.json").exists():
+        data["transform"]=json.loads((folder/"transform.json").read_bytes())
     validate(data)
     snapshot["lab"] = data

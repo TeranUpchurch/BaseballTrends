@@ -12,21 +12,24 @@ const PlayerLab=(()=>{
   const key=()=>location.hash.split("/")[1];
   function supports(p,mode){
     if(!p||!snapshot.lab||p.international)return false;
+    if(mode==="transform")return p.role!=="Hitter"&&!!snapshot.lab.transform?.profiles[p.id];
     if(mode==="parks")return p.role==="Hitter"&&!!snapshot.lab.parks.batters[p.id];
     const data=snapshot.lab.development.profiles[p.id];
     return !!data&&data[0]===Number(p.role!=="Hitter");
   }
   function open(p,mode,club=0){
-    if(mode==="parks"){parkOrg=Number(club);angle=sector=-1;}
+    if(mode==="transform"){targetClub=Number(club);goal=0;}
+    else if(mode==="parks"){parkOrg=Number(club);angle=sector=-1;}
     else{growthOrg=Number(club);skill=-1;}
     byType=false;carry=p;selected[mode]=p;navigate(mode,false,true,String(p.id));
   }
   function control(label,el){
     const wrap=element("label",label);wrap.append(el);return wrap;
   }
-  function linkButtons(p,box,club=0){
-    for(const [mode,title] of [["growth","Development fits"],["parks","Ballpark fit"]]){
-      if(supports(p,mode))box.append(button(title+(club?" · "+clubCodes[club][0]:""),()=>open(p,mode,club),"seeMetrics"));
+  function linkButtons(p,box,club=0,fitClub=0){
+    for(const [mode,title] of [["transform","Pitcher projections"],["growth","Development fits"],["parks","Ballpark fit"]]){
+      const target=club||(mode==="transform"?fitClub:0);
+      if(supports(p,mode))box.append(button(title+(target?" · "+clubCodes[target][0]:""),()=>open(p,mode,target),"seeMetrics"));
     }
   }
   function draw(ui){
@@ -45,8 +48,11 @@ const PlayerLab=(()=>{
       if(byType){compareTypes(ui);return;}
     }
     const pool=snapshot.players.filter(p=>p.discoverable&&supports(p,view));
+    if(view==="transform"&&key()&&!pool.some(q=>q.id===Number(key()))){
+      box.append(card("No projection for this profile."),button("Browse eligible pitchers",()=>navigate("transform")));return;
+    }
     const p=pool.find(q=>q.id===Number(key()))||selected[view]||pool.find(q=>q===carry)||pool.sort((a,b)=>b.sample-a.sample)[0];
-    if(!p)return;
+    if(!p){box.append(card("No eligible players in this snapshot."));return;}
     selected[view]=p;
     const bar=element("div",null,"fanBar labControls"),search=element("input"),results=element("div",null,"fanHits");
     search.type="search";search.placeholder="Search "+pool.length.toLocaleString()+" eligible players";search.autocomplete="off";
@@ -56,14 +62,15 @@ const PlayerLab=(()=>{
       for(const q of pool.filter(q=>clean(q.name).includes(text)).slice(0,8)){
         results.append(button(q.name+" · "+q.level+" · "+q.role,()=>open(q,view)));
       }
-      if(!results.childElementCount)results.append(note(view==="parks"?"No match with 30 mapped MLB balls in play in 2026.":"No match with 100 PA or BF on a single team in 2026."));
+      if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match with 30 mapped MLB balls in play in 2026.":"No match with 100 PA or BF on a single team in 2026."));
     };
     search.onkeydown=e=>{if(e.key==="Enter")results.querySelector("button")?.click();if(e.key==="Escape")results.replaceChildren();};
     bar.append(control("Find a player",search));
     const header=element("div",null,"labPlayer");
     header.append(ui.identity(p),ui.save(p));
+    if(view==="growth"&&supports(p,"transform"))header.append(button("Pitcher projections",()=>open(p,"transform",growthOrg)));
     if(view==="growth"&&supports(p,"parks"))header.append(button("Ballpark fit",()=>open(p,"parks")));
-    if(view==="parks"&&supports(p,"growth"))header.append(button("Development fits",()=>open(p,"growth")));
+    if(["parks","transform"].includes(view)&&supports(p,"growth"))header.append(button("Development fits",()=>open(p,"growth")));
     if(view==="growth"&&snapshot.lab.mechanics?.profiles[p.id]){
       header.append(button(p.role==="Hitter"?"Swing mechanics":"Pitch changes",()=>{
         metric=+Object.keys(snapshot.lab.mechanics.profiles[p.id])[0];
@@ -72,7 +79,7 @@ const PlayerLab=(()=>{
       }));
     }
     box.append(header,bar,results);
-    if(view==="growth")growth(ui,p,bar);else parks(ui,p,bar);
+    if(view==="transform")transform(ui,p,bar);else if(view==="growth")growth(ui,p,bar);else parks(ui,p,bar);
   }
   function ranking(list,c,i,current,text,caption,action){
     const item=button("",()=>{
@@ -166,6 +173,70 @@ const PlayerLab=(()=>{
     }
     grid.append(board,right);box.append(grid);
     box.append(note("2021–26 · Higher is better for each skill. The model compares next-season percentile change to similar players by age, role, level, workload and starting skill. Missing narrow samples contribute zero. The automatic mix weights weaker skills more heavily. Players without a qualifying follow-up are excluded. Team effects were small in testing and do not establish causation."));
+  }
+  let targetClub=0,goal=0,ordering="high";
+  function transform({box,card,select,redraw},p,bar){
+    const {profiles,quality}=snapshot.lab.transform,profile=profiles[p.id],ids=clubs();
+    const keys=Object.keys(profile).map(Number);
+    if(!profile[goal])goal=keys[0];
+    const metricName=k=>k===25?"Strikeout minus walk rate":k>=20?attributes[k-16]:families[Math.floor(k/4)]+" · "+attributes[k%4];
+    const unit=k=>k>=20||k%4===3?"%":k%4===0?" mph":" in";
+    const fmt=(k,x)=>x.toFixed(2)+unit(k);
+    const signed=(k,x)=>sig(x)+(unit(k)==="%"?" pp":unit(k));
+    const bounds=(k,x)=>{
+      const r=quality[k][1],min=k===25?-100:k<20&&k%4===1?-Infinity:0;
+      return [Math.max(min,x-r),Math.min(unit(k)==="%"?100:Infinity,x+r)];
+    };
+    const row=(k,i)=>{
+      const values=profile[k],start=values[0],neutral=values[1],point=values[2+i],count=values[32+i];
+      return {c:ids[i],i,start,neutral,point,count,edge:point-neutral};
+    };
+    const options=keys.map(k=>[k,metricName(k)]);
+    bar.append(control("Project a metric",select("Project a metric",options,goal,v=>{goal=+v;targetClub=0;redraw();})),
+      control("Order clubs",select("Order clubs",[["high","Highest projection"],["low","Lowest projection"],["sample","Most arrivals"]],ordering,v=>{ordering=v;targetClub=0;redraw();})));
+    const rows=ids.map((_,i)=>row(goal,i)).sort((a,b)=>
+      (ordering==="sample"?b.count-a.count:ordering==="high"?b.point-a.point:a.point-b.point)||b.count-a.count||orgs[a.c].localeCompare(orgs[b.c]));
+    const current=rows.find(r=>r.c===targetClub)||rows[0];
+    const {c,i,start,neutral,point,count,edge}=current;
+    const [n,radius,flat,base,full,total,hits]=quality[goal];
+    const grid=group(),board=card("All 30 organizations"),panel=card();
+    const list=element("div",null,"labList");
+    board.append(note("2027 arrival scenario · "+metricName(goal)+". Ties use sample size. Larger values may not improve performance."),list);
+    rows.forEach((r,j)=>ranking(list,r.c,j,c,fmt(goal,r.point),r.count<3?"Limited history · "+r.count+" arrivals":r.count+" arrivals · "+signed(goal,r.edge)+" vs neutral",()=>{targetClub=r.c;redraw();}));
+    const [lo,hi]=bounds(goal,point);
+    panel.append(teamLink(c),element("h2",metricName(goal)),element("strong",fmt(goal,point),"projectionValue"),
+      note(signed(goal,point-start)+" from 2026 · "+signed(goal,edge)+" vs neutral"));
+    const line=element("div",null,"projectionLine");
+    const left=Math.min(lo,start,neutral),span=Math.max(.001,Math.max(hi,start,neutral)-left);
+    const mark=(name,value,title)=>{
+      const node=element("span",null,name);node.style.left=(value-left)*100/span+"%";node.title=title;line.append(node);return node;
+    };
+    mark("interval",lo,"80% prediction range").style.width=(hi-lo)*100/span+"%";
+    mark("lastYear",start,"2026 · "+fmt(goal,start));
+    mark("estimate",point,"2027 · "+fmt(goal,point));
+    panel.append(element("strong","80% prediction range · "+lo.toFixed(2)+" to "+fmt(goal,hi)),line,
+      note("Tick · 2026 "+fmt(goal,start)+"   /   Dot · 2027 "+fmt(goal,point)+"   /   Neutral "+fmt(goal,neutral)));
+    panel.append(note(count<3?"Fewer than three arrivals. No direct club adjustment. Pitch shares can still shift when the full mix is rescaled.":count+" qualifying arrivals at this club. Small samples are pulled toward the neutral model."));
+    const audit=element("details",null,"fieldNote");
+    audit.append(element("summary","Historical accuracy · "+n+" moves"),
+      note("2023–26 mean absolute error · Repeat prior season "+flat.toFixed(2)+" · Neutral "+base.toFixed(2)+" · With club "+full.toFixed(2)+(unit(goal)==="%"?" percentage points":unit(goal))+"."),
+      note("Using ranges calibrated only through 2025, "+hits+" of "+total+" actual 2026 outcomes fell inside the interval. Current ranges use all "+n+" earlier errors across clubs. Each metric is tested separately."));
+    if(full>=base)panel.append(note("For this metric, including club history did not lower average error versus neutral. Treat club rankings as exploratory."));
+    panel.append(audit,element("h3","Full projection"));
+    const table=element("div",null,"projectionTable");
+    const heading=element("div");for(const title of ["Metric","2026","2027","80% range"])heading.append(element("small",title));
+    table.append(heading);
+    for(const k of [25,...keys.filter(k=>k!==25)]){
+      const v=row(k,i),[a,b]=bounds(k,v.point);
+      const item=button("",()=>{goal=k;targetClub=c;redraw();document.querySelector(".projectionValue")?.scrollIntoView({block:"center"});});
+      item.setAttribute("aria-pressed",String(k===goal));
+      for(const text of [metricName(k)+" ("+unit(k).trim()+")",v.start.toFixed(1),v.point.toFixed(1),a.toFixed(1)+" – "+b.toFixed(1)])item.append(element("span",text));
+      table.append(item);
+    }
+    panel.append(table);
+    grid.append(board,panel);box.append(grid,note("Conditional on pitching a qualifying MLB season and retaining each pitch. The neutral forecast uses age, role, workload, prior skill and strikeout minus walk rate. Each club is modeled as a new destination, even the current club. Organizational differences are small relative to player uncertainty. These comparisons cannot establish coaching effects."));
+    const active=list.querySelector('[aria-pressed="true"]');
+    if(active)list.scrollTop=Math.max(0,active.offsetTop-list.offsetTop-list.clientHeight/2);
   }
   let family=0,metric=0,sortMode="up",mechClub=0;
   const families=["Four-seam","Sinker","Slider","Sweeper","Curveball","Pitch mix","Swing mechanics"];
