@@ -30,6 +30,37 @@ Compared eight feature sets at three penalties per market. The trade winter base
 
 The full signing model had the best selection log loss (3.352). The trade need model (3.397) edged equal shares (3.401), while the full trade model (3.439) underperformed both. All signals remains an experimental alternative for trades. The position-only option is Winter model in Predictions. The trade replay assesses destination rank conditional on a trade, separate from trade risk.
 
+## Trade shortlists and fielding
+
+For **Predictions → Trade scenarios**, start with Control & payroll. Full package adds buyer and seller context, MLB surplus, prospect depth, season fit and activity. Defense test refits the control and payroll model with fielding. The original club remains a neutral benchmark in the chart. The new replay ranks 29 actual destinations and excludes self-trades. The existing 30-way replay and earlier accuracy archive have separate denominators.
+
+Use **Potential returns** to see current players from the receiving team who might fill a need at the selling team. The simulator estimates single-player value balance, including ranked prospects. These are ideas for building a package. They are independent of historical model inputs and do not imply availability or acceptance.
+
+Run `python -B research/exchange.py` after landing.py with the same season caches. Keep the generated exchange-2026.json in data/backtest/history on the publisher. The daily job joins eligible players with the fixed offseason study, keeping raw HTML and coefficients private. Check the interface with `node research/check_exchange.cjs` and `node research/check_landing.cjs`. Append `--live` for the released version.
+
+### Trade experiment
+
+All 205 evaluations are qualifying players who moved in November–February. Shared trades can contribute multiple players. They are not 205 independent deals. Train each winter on earlier winters, beginning in 2021–22. Compare 19 feature sets at four penalties. Within each set pick the penalty on earlier log loss, then rank the non-fielding alternatives on 2022–25 top-five performance. Compare fielding separately. This is exploratory model development with repeated access to these seasons. A later winter is needed for independent confirmation.
+
+| Top five among 29 | First three winters (140) | 2025–26 (65) | All four (205) |
+|---|---:|---:|---:|
+| Position need | 21.8% | 16.2% | 20.0% |
+| Buyer and seller | 21.4% | 23.1% | 22.0% |
+| Need and control | 24.6% | 17.7% | 22.4% |
+| Control and payroll | 25.3% | 20.8% | 23.8% |
+| Control and payroll with defense | 27.9% | 17.7% | 24.6% |
+| Full package | 17.1% | 21.5% | 18.5% |
+
+The default improves top-five recall over need alone, but first-place accuracy drops from 3.2% to 2.0%. The full package has 3.9% first-place accuracy but much weaker shortlist results. Prior regular-season wins proxy competitiveness. Workload measures depth. Guaranteed next-year pay or prior base salary interacts with payroll capacity. Service uses an estimated additional season on opening service and the longer of remaining guarantees and estimated arbitration control. Missing terms stay neutral. Partial seasons, options, retained salary, non-tenders and actual buyer intent are uncertain. No completed trade package enters a prediction. Potential returns in the study use rank and level weighted prospect supply and MLB workload surplus at the seller’s weaker positions. See [MLB service time](https://www.mlb.com/glossary/transactions/service-time) and [Baseball Trade Values on prospect uncertainty](https://www.baseballtradevalues.com/valuing-minor-leaguers).
+
+### Fielding
+
+The [Statcast leaderboard](https://baseballsavant.mlb.com/leaderboard/fielding-run-value) supplies [Fielding Run Value](https://www.mlb.com/glossary/statcast/fielding-run-value) and available components, including range, arm, double plays and catcher skills. Use the position with the most defensive outs, not the highest fielding number. These are whole-season outcomes across positions. The adjusted rate is our own estimate, 1,200 × runs / (innings + 600). Position percentiles compare players in the same season. Missing components are skipped. Display FRV alongside WAR without adding runs a second time to WAR or pricing.
+
+**Team tendencies → Defense** compares incoming players to other movers at the same primary position across five prior winters. Exclude re-signings and samples under 200 innings. Require four outside peers. Shrink each gap with six neutral observations. Suppress trends below three acquisitions. These results describe acquisitions and can reflect budget or market supply. They cannot identify intent. The signing defense challenger slightly improves pooled log loss (3.3443 to 3.3435) but its pooled top-five rate falls from 26.4% to 26.3%. The trade challenger improves pooled shortlist accuracy but slips in the latest winter. Both are optional.
+
+**Free agents → All metrics** scores each club independently by the weighted mean absolute percentile gap, subtracted from 100. At least three measured club peers are required per stat. Only shared metrics count. An excellent match with one club does not penalize another. All pitchers combines starters and relievers in the results and retains role-specific peer groups. Search presets include ground balls of at least 50%, low slots of 20° or less, high slots of 55° or more, three or more range runs, and three or more FRV with wRC+ at most 105.
+
 ## Statistical profiles
 
 Each player contributes the available numeric fields in the metric explorer, including season statistics, tracking groups, FanGraphs and physical measurements. Repeated custom mixes and redundant tracking splits are skipped. Similar statistics from different sources can remain correlated. Each has equal initial weight, so large categories have more influence. The category multiplier changes the weight of each included metric. Narrower profiles allow direct comparisons of related skills.

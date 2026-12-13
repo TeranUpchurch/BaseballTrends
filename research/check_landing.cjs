@@ -14,7 +14,7 @@ const assert=require("node:assert/strict");
     const count=await page.evaluate(()=>{
       const pool=players.filter(p=>p.forecast);
       for(const p of pool){
-        for(const model of ["combined","base","winter","committee","signals","scout"]){
+        for(const model of ["combined","glove","base","winter","committee","signals","scout",...(p.free?[]:["control","package"])]){
           const rows=forecastRanks(p,false,model),raised=forecastRanks(p,true,model);
           const home=rows.find(r=>r.original);
           if(!home||home.org!==p.forecast.previous||new Set(rows.map(r=>r.org)).size!==30||
@@ -25,11 +25,12 @@ const assert=require("node:assert/strict");
       return pool.length;
     });
     assert(count>100);
+    assert.equal(await page.inputValue("#profileChoice"),"complete");
+    assert(await page.evaluate(()=>lastRows[0].score>=lastRows[1].score&&!lastRows[0].destination));
+    const id=await page.evaluate(()=>{const p=lastRows.find(r=>r.player.forecast).player;pickPlayer(p);return p.id;});
     await page.selectOption("#profileChoice","combined");
     await page.check("#rankBoost");
     assert(await page.evaluate(()=>lastRows[0].destination.share>=lastRows[1].destination.share));
-    const id=await page.evaluate(()=>{const p=lastRows[0].player;pickPlayer(p);return p.id;});
-    await page.selectOption("#profileChoice","combined");
     for(const width of [320,390,768,1080,1400]){
       await page.setViewportSize({width,height:850});
       assert(await page.isVisible("#profileChoice"));
@@ -51,6 +52,6 @@ const assert=require("node:assert/strict");
     await page.selectOption("#forecastType","trade");
     assert(await page.evaluate(()=>forecastRanks(forecastPick,false).length===30));
     assert.deepEqual(errors,[]);
-    console.log(count+" players × 6 models, return weighting, board order, charts, replay and handoff passed.");
+    console.log(count+" players × applicable models, return weighting, board order, charts, replay and handoff passed.");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -36,7 +36,7 @@
 <label>Search players<input id="forecastQuery" type="search" autocomplete="off" placeholder="Player name"></label>
 <label>Position<select id="forecastPosition"></select></label>
 <label>Destination<select id="forecastTeam"></select></label>
-<label>Model<select id="forecastModel"><option value="combined">Combined · all signals</option><option value="winter">Winter model</option><option value="scout">Payroll, depth & tendencies</option><option value="signals">Winter + tendencies</option><option value="committee">Ensemble</option><option value="base">Destination model</option></select></label>
+<label>Model<select id="forecastModel"><option value="control" hidden>Trade · control &amp; payroll</option><option value="package" hidden>Trade · full package</option><option value="combined" selected>Combined · all signals</option><option value="glove">Defense test · experimental</option><option value="winter">Winter model</option><option value="scout">Payroll, depth & tendencies</option><option value="signals">Winter + tendencies</option><option value="committee">Ensemble</option><option value="base">Destination model</option></select></label>
 <label id="candidateChoice" hidden>Rank by<select id="candidateSort"><option value="candidate">Candidate rank</option><option value="share">Destination share</option></select></label>
 <label id="returnChoice"><input type="checkbox" id="forecastReturn" role="switch"> Return advantage · 17.2% historical rate</label>
 </div>

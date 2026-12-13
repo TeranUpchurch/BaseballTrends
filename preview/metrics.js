@@ -181,7 +181,19 @@ function allMetrics(p,row){
   return panel;
 }
 
+const fieldPositions=["All positions","C","1B","2B","3B","SS","LF","CF","RF"];
+const isGlove=k=>k==="defense"||k.startsWith("glove");
+const signedRun=v=>(v>0?"+":"")+v.toFixed(1);
 const statcastGroups={
+  defense:["Defense","Fielding run value|Adjusted runs per 1,200 innings","num|num"],
+  gloveRange:["Range runs","Range runs","num"],
+  gloveArm:["Arm runs","Arm runs","num"],
+  gloveDP:["Double play runs","Double play runs","num"],
+  gloveFrame:["Framing runs","Framing runs","num"],
+  gloveThrow:["Catcher throwing runs","Catcher throwing runs","num"],
+  gloveBlock:["Blocking runs","Blocking runs","num"],
+  gloveFirst:["First base receiving runs","First base receiving runs","num"],
+  gloveABS:["ABS runs","ABS runs","num"],
   decisions:["Swing decisions","Swing rate|First-pitch swing rate|Zone swing rate","%|%|%"],
   zonecontact:["Contact by zone","In-zone contact|Chase contact|Whiff rate","%|%|%"],
   trajectory:["Launch profile","Launch angle|Sweet-spot rate","°|%"],

@@ -50,7 +50,8 @@ test("named shortcuts and market filters use the same inclusive cutoffs",()=>{
 
 test("leader links preserve sample floors and do not exclude negative contributions",()=>{
   const leaders=vm.runInContext("statLeaders",context);
-  assert.equal(new Set(leaders.map(item=>item.slug)).size,15);
+  assert.equal(new Set(leaders.map(item=>item.slug)).size,16);
+  assert.equal(parseSearch("frv",allowed).rows[0][0],"track:defense:0");
   for(const leader of leaders){
     const q=parseSearch(leader.slug,allowed);
     const tests=q.rows.map(([key,target,op="min"])=>({key,target,op,scale:"raw"}));

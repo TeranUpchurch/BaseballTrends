@@ -10,10 +10,18 @@ function forecastRanks(p,include,model=$("forecastModel").value){
   const teams=original?[...f.teams,original]:f.teams;
   const extra=model==="signals"?ClubStudy.effects(p,teams.map(r=>r[0])):null;
   const combined=model==="combined"&&extension?new Map(extension[1].map(r=>[r[0],r.slice(1)])):null;
+  const trade=snapshot.exchange?.deals[p.id];
+  const offset=p.free?0:model==="package"?6:model==="glove"?12:0;
+  const exchange=trade&&["control","package","glove"].includes(model)?new Map(extension[1].map(([id,...data],j)=>[id,[trade[1][j].slice(offset),data.slice(7)]])):null;
   const rows=teams.map(([org,need,money,record,moves,payroll,wins,adds,same,usage],i)=>{
     const home=org===f.previous;
-    let style=0,room=0,depth=0;
-    if(combined){
+    let style=0,room=0,depth=0,defense=0;
+    if(exchange){
+      const [effects,context]=exchange.get(org);
+      if(p.free)[need,money,record,moves,style,room,depth,defense]=effects;
+      else [need,record,money,moves,style,defense]=effects;
+      [payroll,wins,adds,same,usage]=context;
+    }else if(combined){
       [need,money,record,moves,style,room,depth,payroll,wins,adds,same,usage]=combined.get(org);
     }else if(model==="scout"&&snapshot.strategy?.scout[p.id]){
       [need,money,record,moves,style,room,depth]=home?original.slice(20):snapshot.strategy.scout[p.id][i];
@@ -21,9 +29,9 @@ function forecastRanks(p,include,model=$("forecastModel").value){
       [need,money,record,moves,style]=home?original.slice(model==="committee"?15:10):winter[i];
     }
     if(extra)style=extra[i];
-    return {org,need,money,record,moves,style,room,depth,payroll,wins,adds,same,usage,
+    return {org,need,money,record,moves,style,room,depth,defense,payroll,wins,adds,same,usage,
       original:home,returning:Boolean(home&&include&&p.free),
-      weight:Math.exp((need+money+record+moves+style+room+depth)/10000)};
+      weight:Math.exp((need+money+record+moves+style+room+depth+defense)/10000)};
   });
   const total=rows.reduce((s,t)=>s+t.weight,0);
   const multiplier=29*historicReturn/(1-historicReturn);
@@ -57,6 +65,24 @@ function replayPanel(free){
       tr.insertCell().textContent=rank.toFixed(1);
     });
     board.replaceChildren(element("p",tables[0][index][0]+(free?" signings":" trades")+" · actual destination among 30 clubs. Ties receive fractional credit."),table);
+    if(snapshot.exchange){
+      const part=index===3||index===2?2:index;
+      if(!free){
+        const test=element("table");
+        test.createTHead().innerHTML="<tr><th>Trade model</th><th>Top 5</th><th>Top 10</th><th>Avg rank</th></tr>";
+        const body=test.createTBody();
+        for(const [i,label] of [[0,"Position need"],[1,"Buyer & seller"],[10,"Control + need"],[12,"Control + payroll"],[18,"+ defense"],[3,"Return assets"],[6,"Full package"],[7,"Package + defense"]]){
+          const [,five,ten,avg]=snapshot.exchange.tables[i][part];
+          const row=body.insertRow();
+          row.append(element("th",label));
+          for(const v of [shareLabel(five),shareLabel(ten),avg.toFixed(1)])row.insertCell().textContent=v;
+        }
+        board.append(element("h3","Trade destinations only"),element("p","29 potential partners · excludes the current club. Control + payroll led the non-defense models on earlier top-five results. First-place results are weak. Treat these as shortlists."),test);
+      }else if(index!==2){
+        const [base,defense]=snapshot.exchange.signs.map(m=>m[part][1]);
+        board.append(element("p","Combined top five · "+shareLabel(base)+" without defensive preferences, "+shareLabel(defense)+" with them. Defense remains outside the default forecast."));
+      }
+    }
   }
   period.onchange=draw;draw();
   panel.append(element("summary","How often did the model find the right team?"),period,board,
@@ -74,7 +100,7 @@ function openForecast(){
     for(const control of [type,position,team,$("forecastModel"),$("candidateSort"),$("forecastReturn")])control.onchange=()=>{
       if(control===type){
         query.value="";position.value="";
-        if(snapshot.landing&&!modelChosen)$("forecastModel").value=type.value==="trade"?"winter":"combined";
+        if(snapshot.landing&&!modelChosen)$("forecastModel").value=type.value==="trade"&&snapshot.exchange?"control":"combined";
       }
       if(control===$("forecastModel"))modelChosen=true;
       showForecast();
@@ -94,6 +120,10 @@ const shareLabel=value=>(value*100).toFixed(1)+"%";
 
 function showForecast(){
   const free=$("forecastType").value==="free",include=free&&$("forecastReturn").checked;
+  const menu=$("forecastModel");
+  for(const k of ["control","package"])menu.querySelector('[value="'+k+'"]').hidden=free||!snapshot.exchange;
+  if(free&&["control","package"].includes(menu.value)){menu.value="combined";modelChosen=false;}
+  if(!free&&!modelChosen&&snapshot.exchange)menu.value="control";
   const club=Number($("forecastTeam").value),position=$("forecastPosition").value;
   const q=playerQueryText($("forecastQuery").value);
   $("returnChoice").hidden=!free;
@@ -191,7 +221,23 @@ function forecastDetail(p,ranked,best){
     ];
     const model=$("forecastModel").value, winter=f[model];
     const scout=model==="scout"&&snapshot.strategy?.scout[p.id];
-    if(model==="combined"){
+    if(!p.free&&["control","package","glove"].includes(model)){
+      const [years,salary,wins]=snapshot.exchange.deals[p.id][0];
+      const broad=model==="package";
+      parts.length=0;
+      if(row.original){
+        explanation.append(element("p","Neutral benchmark. The club cannot trade with itself."));
+        return;
+      }
+      parts.push(["Position need × control",row.need,row.usage+" "+(p.role==="Hitter"?"PA":"BF")+" at "+f.position+" on November 1"],
+        ["Competitive window",row.record,row.wins+" wins at destination · "+wins+" at source. Prior record is a proxy for buying and selling."],
+        ["Contract fit",row.money,(years==null?"Unknown control":years+" estimated years of control")+" · "+(salary==null?"Unknown salary":"$"+salary.toFixed(2)+"M guaranteed next year or prior base")+" · $"+row.payroll+"M prior payroll"]);
+      if(broad)parts.push(["Potential return",row.moves,"Prospects by rank and level plus MLB depth at the selling club’s thinner positions"],
+                          ["Style & activity",row.style,"Season similarity and qualifying acquisitions"]);
+      explanation.append(element("p",broad?"Experimental · Includes prospect and surplus depth estimates. No actual return package is used.":"Estimated control uses service time and guaranteed years. Payroll room uses known commitments. Options and partial seasons can change the estimate."));
+      explanation.append(FanDesk.returnsFor(p,row.org));
+    }
+    if(model==="combined"||model==="glove"&&p.free){
       parts[0][0]="Position depth & performance";
       parts[0][2]+=" on November 1";
       parts[3][2]+=" before November 1";
@@ -219,6 +265,10 @@ function forecastDetail(p,ranked,best){
     if((winter||model==="signals"||scout)&&p.free){
       parts[1][0]="Payroll × player profile";
       parts[2][0]="Team record × player profile";
+    }
+    if(model==="glove"){
+      parts.push(["Defense",row.defense,p.tracking?.defense?"Primary-position fielding, incumbent defense and acquisition trends":"No direct fielding signal"]);
+      explanation.append(element("p","Experimental refit. Coefficients for non-fielding factors also change. The historical evidence is mixed."));
     }
     for(const [label,v,text] of parts){
       const item=element("div",null,"forecastFactor");

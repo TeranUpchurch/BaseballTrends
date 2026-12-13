@@ -28,6 +28,12 @@ const skillSearches=[
     [["stats:homeRuns",15],["stats:stolenBases",15]]],
   ["approachSearch","Plate discipline","10%+ BB · ≤20% K","Hitter","MLB",
     [["track:season:0",10],["track:season:1",20,"max"]]],
+  ["gloveSearch","Defense first","3+ fielding runs · wRC+ ≤ 105","Hitter","MLB",
+    [["track:defense:0",3],["fg:wRC+",105,"max"]]],
+  ["rangeSearch","Plus range","3+ range runs","Hitter","MLB",[["track:gloveRange:0",3]]],
+  ["groundSearch","Ground-ball pitchers","50%+ ground balls","Pitchers","MLB",[["track:balltypes:0",50]]],
+  ["slotSearch","Funky arm slots","Low slot · arm angle ≤ 20°","Pitchers","MLB",[["track:arm:0",20,"max"]]],
+  ["highSlotSearch","Overhand arms","Arm angle ≥ 55°","Pitchers","MLB",[["track:arm:0",55]]],
   ["heatSearch","Power arms","95+ mph FBv · 25%+ K","Pitchers","MLB",
     [["track:fastball:0",95],["track:season:1",25]]],
   ["commandSearch","Strike throwers","25%+ K · ≤7% BB","Pitchers","MLB",
@@ -40,6 +46,7 @@ const skillSearches=[
 // Rate leaderboards start with a modest, editable sample floor. Counting
 // statistics and WAR include everyone with a value, including negative WAR.
 const statLeaders=[
+  ["frv","Fielding run value","Hitter","track:defense:0","frv|defense|fielding runs"],
   ["ops","OPS","Hitter","stats:ops","on base plus slugging",100],
   ["avg","Batting average","Hitter","stats:avg","avg|ba",100],
   ["hr","Home runs","Hitter","stats:homeRuns","hr|homers"],
