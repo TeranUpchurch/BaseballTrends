@@ -56,6 +56,26 @@ class LabTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab_data.validate(data)
 
+    def test_transformation_intervals(self):
+        snapshot={"season":2026}
+        lab_data.attach(snapshot, Path(__file__).resolve().parents[1]/"data")
+        if "transform" not in snapshot.get("lab",{}):
+            self.skipTest("Projection cache unavailable")
+        data=snapshot["lab"]
+        projection=data["transform"]
+        self.assertEqual(len(projection["quality"]),26)
+        for profile in projection["profiles"].values():
+            for key,row in profile.items():
+                k=int(key)
+                if k in range(20,25) or k%4==3:
+                    self.assertTrue(all(0<=v<=100 for v in row[:32]))
+                if k not in range(20,25):
+                    for value,n in zip(row[2:32],row[32:]):
+                        if n<3:self.assertEqual(value,row[1])
+        projection["quality"]["0"][1]="unexpected"
+        with self.assertRaises(ValueError):
+            lab_data.validate(data)
+
     def test_exported_season(self):
         snapshot = {"season":2026}
         lab_data.attach(snapshot, Path(__file__).resolve().parents[1]/"data")

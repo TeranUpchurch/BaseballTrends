@@ -150,6 +150,14 @@ function drawFitGraph(list,legend,start,size){
   options(picker,[["horizontal","Horizontal bars"],["vertical","Vertical bars"],["scatter","Scatter plot"]],mode);
   const caption=element("strong");
   head.append(caption,picker);graph.append(head);
+  const tools=element("div",null,"fitShortcut"),count=WideFit.profile(active).length;
+  const all=button(preset==="complete"?"✓ All metrics · "+count:"Use all "+count+" metrics",()=>{
+    if(preset!=="complete")setPreset("complete");
+  });
+  all.disabled=preset==="complete";
+  all.setAttribute("aria-pressed",String(preset==="complete"));
+  tools.append(all,element("small",preset==="complete"?"Uses every available percentile with 3+ club peers.":"Currently using "+info(preset,role)[0]));
+  graph.append(tools);
   const board=element("div",null,"graphViewport");graph.append(board);
   function paint(){
     board.replaceChildren();
