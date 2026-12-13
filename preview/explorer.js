@@ -131,33 +131,33 @@ function metadata(p) {
 
 }
 
-function statValue(p,key) {
-  if(key.startsWith("track:")){
-    const [,group,i]=key.split(":");
-    return FitModel.profile(p,group)?.values[i]??null;
-  }
-
-  if(key==="bio:birth") return p.bio.age;
-
-  if(key==="bio:weight") return p.bio.weight;
-
-  if(key==="bio:height") {
-
-    const m=/^(\d+)'\s*(\d+)/.exec(p.bio.height||""); return m?12*Number(m[1])+Number(m[2]):null;
-
-  }
-
-  const [kind,k]=key.split(":");
-
-  const v=(kind==="fg"?p.fg:p.stats)?.[k];
-
-  if(v==null || v==="" || !Number.isFinite(Number(v))) return null;
-
-  if(k==="inningsPitched") {const [inn,outs]=String(v).split(".");return Number(inn)+Number(outs||0)/3;}
-
-  return Number(v);
-
+// Parse a stat key once. League distributions and club cells repeatedly read
+// the same field across thousands of profiles.
+const statReaders=new Map();
+function statReader(key){
+  if(statReaders.has(key))return statReaders.get(key);
+  const [kind,name,index]=key.split(":");
+  let read;
+  if(kind==="track")read=p=>FitModel.profile(p,name)?.values[index]??null;
+  else if(key==="bio:birth")read=p=>p.bio.age;
+  else if(key==="bio:weight")read=p=>p.bio.weight;
+  else if(key==="bio:height")read=p=>{
+    const match=/^(\d+)'\s*(\d+)/.exec(p.bio.height||"");
+    return match?12*Number(match[1])+Number(match[2]):null;
+  };
+  else read=p=>{
+    const value=(kind==="fg"?p.fg:p.stats)?.[name];
+    if(value==null||value===""||!Number.isFinite(Number(value)))return null;
+    if(name==="inningsPitched"){
+      const [innings,outs]=String(value).split(".");
+      return Number(innings)+Number(outs||0)/3;
+    }
+    return Number(value);
+  };
+  statReaders.set(key,read);
+  return read;
 }
+function statValue(p,key){return statReader(key)(p);}
 
 function metricUnit(k,r=role) {
   if(k.startsWith("track:")){
@@ -380,6 +380,11 @@ function pickPlayer(p) {
 
 let pendingSearch="";
 function navigate(next,keep=false,explicit=false,part=""){
+  pendingNavigation?.remove();
+  pendingNavigation=null;
+  if(snapshot.models&&["predictions","strategy"].includes(next)){
+    return withModels(()=>navigate(next,keep,explicit,part));
+  }
   pendingSearch=next==="finder"?part:"";
   closeMenus();
   if(next==="transactions"&&part){
@@ -530,6 +535,7 @@ $("addGroupButton").addEventListener("click",()=>{
 $("resetBlend").addEventListener("click",()=>{adjustments={};selectedGroups.forEach(g=>g.weight=1);weightEditor();renderBlend();page=0;chosen=null;render();});
 
 function setPreset(key){
+  if(key==="combined"&&snapshot.models)return withModels(()=>setPreset(key),controls);
   combinedMode=key==="combined";
   if(combinedMode){
     key="season";$("sort").value="fit";
@@ -605,8 +611,8 @@ function controls(){
     keys=[...broad,...keys];
   }
   if(freeBoard())keys=["complete",...keys];
-  const allowModel=!freeBoard()&&snapshot.landing&&!foreign&&dateIndex===latestDate&&
-    (["market","target","system","shortlist"].includes(view)||playerView&&active?.forecast);
+  const allowModel=!freeBoard()&&(snapshot.landing||snapshot.models)&&!foreign&&dateIndex===latestDate&&
+    (["market","target","system","shortlist"].includes(view)||playerView&&canForecast(active));
   if(!allowModel||preset!=="season")combinedMode=false;
   groupMenu(keys,allowModel);
   $("settings").classList.toggle("modelActive",combinedMode);
@@ -1562,7 +1568,7 @@ function showDetail(){
     if(labLinks.childElementCount)fit.append(labLinks);
   }
   if(view==="player"){
-    if(p.forecast&&!combinedMode)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
+    if(canForecast(p)&&!combinedMode)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
     panes.push(["Similar",null]);
     if(p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster",false,true);},"jump"));
   }
@@ -1622,6 +1628,8 @@ document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEve
 }));
 
 function routeFromHash(){
+  const startClub=preference("bt.startClub");
+  if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
   const [section,key]=location.hash.slice(1).split("/");
   if(section==="player"&&key){
     active=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);

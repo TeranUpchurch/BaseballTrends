@@ -705,6 +705,9 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #tradeReplay :is(td,th){font-size:clamp(.66rem,2.9vw,.82rem);padding-inline:1px}
 }
 
+.studyLoader{border:1px solid var(--rule);border-radius:16px;background:var(--surface);color:var(--ink);max-width:min(400px,90vw);padding:24px;margin:auto}
+.studyLoader::backdrop{background:#07172065}
+.studyLoader button{margin:12px 8px 0 0;min-height:44px}
 /* Keep the board close to the controls and use the same comparison on both layouts. */
 .fitBrief{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #detail .fitBrief button{display:grid;align-content:start;gap:5px;padding:10px 12px;text-align:left;border:1px solid var(--rule);border-radius:12px;background:var(--surface);white-space:normal;line-height:1.35;color:var(--ink)}
@@ -728,4 +731,66 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   [data-section=market] .toolbar[aria-label=Scope]{gap:8px 10px}
   [data-section=market] .panelhead{padding-block:10px}
   #detail .fitBrief button{padding:10px}
+}
+
+.dailyBrief{align-self:start}
+#fanDesk .dailyBrief .fanBar{gap:8px}
+#fanDesk .dailyBrief select{font-size:.89rem;min-width:0;flex:1 1 132px;padding-inline-start:9px;text-overflow:ellipsis}
+#fanDesk .dailyBrief [role=status]{margin:14px 0 8px;font-variant-numeric:tabular-nums}
+.dailyEvent{border-top:1px solid var(--rule);padding:0}
+.dailyEvent summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 8px;min-height:52px;padding:12px 0;align-items:center}
+.dailyEvent summary::-webkit-details-marker{display:none}
+.dailyEvent summary strong{grid-row:1;font-size:.97rem;grid-column:1}
+#fanDesk .dailyEvent summary small{grid-column:1;margin:0;line-height:1.45;font-size:.82rem}
+.dailyEvent summary:after{content:"+";font-size:1.12rem;color:var(--tone);grid-row:2;grid-column:2;justify-self:end}
+.dailyEvent[open] summary:after{content:"−"}
+.dailyEvent summary:hover strong,.dailyEvent[open] summary strong{color:var(--tone)}
+.dailyEvent[open]{padding-bottom:12px}
+.dailyEvent a{font-size:.85rem;font-weight:600;padding-block:8px}
+.dailyTag{justify-self:end;grid-column:2;grid-row:1;font-size:.74rem;padding:3px 7px;border-radius:8px;background:var(--tint);color:var(--tone);font-weight:600}
+#fanDesk .dailyChange{font-size:.78rem;color:var(--tone);font-weight:620}
+.dailyPrefs{font-size:.88rem;color:var(--muted)}
+.dailyPrefs summary{cursor:pointer;min-height:42px;display:flex;align-items:center;gap:6px}
+.dailyPrefs summary:before{content:"+"}
+.dailyPrefs[open] summary:before{content:"−"}
+#fanDesk .dailyPrefs button{margin:7px 8px 4px 0}
+#fanDesk .dailyBrief .fanBar:has(select){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#fanDesk .dailyBrief .fanBar select{width:100%;max-width:none}
+@media(max-width:470px){#fanDesk .dailyBrief .fanBar:has(select){grid-template-columns:minmax(0,1fr)}}
+
+[data-section=home]:has(.fanHero) .intro{padding-block:0 12px}
+[data-section=home]:has(.fanHero) .intro :is(#subtitle,.shortcuts){display:none}
+[data-section=home]:has(.fanHero) .introcopy{display:flex;align-items:center;gap:10px;justify-content:space-between;width:100%;max-width:none}
+[data-section=home]:has(.fanHero) #title{font-size:1.55rem;order:-1;margin:0}
+#fanDesk .fanHero{padding:18px 22px}
+#fanDesk .fanHero h2{margin:0;font-size:clamp(1.36rem,3vw,2rem)}
+#fanDesk .fanHero p{margin:5px 0 0;font-size:.87rem}
+#fanDesk .dailyEvent summary:before,#fanDesk .teamTools summary:before{display:none}
+.teamTools summary{color:white;cursor:pointer;display:flex;align-items:center;min-height:44px;font-weight:600;font-size:.9rem;gap:8px}
+.teamTools summary:after{content:"+"}
+.teamTools[open] summary:after{content:"−"}
+.teamTools .fanBar{margin:4px 0}
+.dailyShortcuts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#fanDesk .dailyShortcuts button{background:#ffffff19;color:#fff;border:1px solid #ffffff60;min-height:42px;padding:8px 12px;font-size:.86rem}
+#fanDesk .dailyShortcuts button:hover{background:#ffffff31}
+#fanDesk .dailyShortcuts button:focus-visible{outline-color:white}
+.dailyGrid .fanCard{scroll-margin-top:140px}
+.dailyGrid .fanCard:focus{outline:none}
+.dailyGrid .fanCard:focus-visible{outline:2px solid var(--tone)}
+@media(min-width:800px){
+  .fanHero .teamTools{position:static}
+  .teamTools summary{position:absolute;top:14px;right:24px;z-index:2}
+  .fanHero .teamTools[open] .fanBar{margin-top:16px}
+  .fanHero:has(.teamTools) h2{max-width:78%}
+  .dailyGrid{align-items:start}
+  .dailyGrid .dailyBrief{grid-row:span 2}
+}
+@media(max-width:799px){
+  #fanDesk .fanHero{padding:14px}
+  #fanDesk .teamTools .fanBar{display:grid;grid-template-columns:1fr 1fr}
+  #fanDesk .teamTools .fanBar>*{text-align:center}
+  #fanDesk .dailyShortcuts{margin-top:0}
+  #fanDesk .dailyShortcuts button{flex:1;padding:8px 4px;font-size:.8rem}
+  #fanDesk .dailyBrief{padding:15px}
+  #fanDesk .dailyBrief select{font-size:.84rem}
 }

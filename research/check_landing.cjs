@@ -11,6 +11,7 @@ const assert=require("node:assert/strict");
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(url+"#market");
     await page.waitForSelector("#profileChoice");
+    await page.evaluate(()=>loadModels());
     const count=await page.evaluate(()=>{
       const pool=players.filter(p=>p.forecast);
       for(const p of pool){

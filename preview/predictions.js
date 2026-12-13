@@ -1,4 +1,55 @@
 "use strict";
+// Load one release's model inputs atomically. No player gets a partial forecast.
+let modelRequest=null;
+function loadModels(){
+  if(!snapshot.models)return Promise.resolve();
+  if(!modelRequest){
+    modelRequest=Promise.all(["landing","exchange","strategy","forecast"].map(key=>readAsset(snapshot.models[key])))
+      .then(([landing,exchange,strategy,packed])=>{
+        const forecasts=unpackRows(packed);
+        if(!forecasts.every(([i,data])=>snapshot.players[i]&&data.teams.length===29))throw Error("Invalid forecast");
+        for(const [i,data] of forecasts)snapshot.players[i].forecast=data;
+        Object.assign(snapshot,{landing,exchange,strategy});
+        delete snapshot.models;
+        delete snapshot.forecastKeys;
+      }).finally(()=>modelRequest=null);
+  }
+  return modelRequest;
+}
+
+let pendingNavigation;
+function canForecast(p){
+  return p&&Boolean(p.forecast||snapshot.forecastKeys?.[profileKey(p)]);
+}
+function withModels(resume,back){
+  const dialog=element("dialog",null,"studyLoader");
+  pendingNavigation=dialog;
+  const status=element("p","Loading prediction data…");
+  status.setAttribute("role","status");
+  dialog.setAttribute("aria-label","Prediction data");
+  dialog.append(status);
+  document.body.append(dialog);
+  dialog.showModal();
+  const cancel=()=>{dialog.remove();(back||routeFromHashFallback)();};
+  function routeFromHashFallback(){
+    if(location.hash==="#"+view||!document.body.dataset.section)navigate("market",false,true);
+    else navigate(view);
+  }
+  dialog.oncancel=cancel;
+  function run(){
+    status.textContent="Loading prediction data…";
+    dialog.replaceChildren(status);
+    loadModels().then(()=>{
+      if(dialog.isConnected){dialog.remove();resume();}
+    },()=>{
+      if(!dialog.isConnected)return;
+      status.textContent="Prediction data couldn’t load. No partial results were used.";
+      dialog.append(button("Retry",run),button("Back",cancel));
+    });
+  }
+  run();
+}
+
 
 const historicReturn=106/615;
 let modelChosen=false,forecastPick=null,forecastJump=false,forecastReady=false;

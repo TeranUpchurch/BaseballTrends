@@ -49,3 +49,16 @@ From a second terminal, exercise the packaged site and print the last 31 recorde
 node research/check_ui.cjs --activity
 node research/activity/local.mjs --report
 ```
+
+## Daily dashboard and loading
+
+[My team](https://baseballtrends.pages.dev/#home) combines a selected team's transactions, saved-player moves and changes to the five highest all-metric MLB free agent fits. The first visit starts with seven days. Later dates compare against the previous dashboard date for that club, up to the transaction history available in the snapshot. Same-day updates preserve that baseline. A newly listed transaction from an earlier date can still be found in the 7- or 30-day view. The comparison tracks the all-role board. Role filtering does not replace it.
+
+Open **Team tools → Dashboard settings** to start on that club, switch back to the market or reset the comparison. The setting only affects visits to the root URL. Direct links still win. History is local to the browser and stores two dated observations per visited club, including top five profile keys and scores and that date's relevant move IDs. No account or background notifications.
+
+## Export architecture
+
+- Validate the reviewed public fields before packing. The Python exporter groups records into columns with a shape per key order, preserves missing and null fields and uses scaled integers only when exact. `preview/data.js` reconstructs ordinary records before app startup. The publisher splits oversized batches recursively. The public startup error guard prevents a partial board.
+- Rankings still run in the browser from the full statistical records. A market or dashboard visit needs no forecast payload. The first prediction, model ranking or team tendency request fetches the versioned model tables together. Verify each content hash before attaching the complete set. Forecast row offsets refer to the original domestic record order. Preserve that order.
+- Run `node research/check_packing.cjs` against a matching local preview and export under `data/qa/compact`. It reconstructs the entire export, including deferred studies, and compares it to the local source fixture. Run `node research/check_daily.cjs` with that folder served at loopback port 53325 or use `--live`. It uses an isolated browser with simulated previous visit data and aborts a forecast request to test recovery.
+- Measure fresh browser contexts separately from reloads. Distinguish encoded resource bytes, decoded bytes and elapsed time until the first ranked row. Recheck these against the same refresh date when changing packaging.

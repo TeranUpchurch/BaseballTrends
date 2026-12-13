@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +13,21 @@ import pages
 
 
 class ExportTest(unittest.TestCase):
+    def test_packed_records_round_trip_in_browser_decoder(self):
+        rows=[dict(id=i,stats={"K%":i/100,"rate":0.12345678},mixed=[None,False,"0",i],
+                   nested=[[i],[]],names=["A","B"] if i else []) for i in range(15)]
+        rows[1]["stats"]={"rate":None,"K%":0}
+        rows[3]["optional"]={}
+        rows[5]["stats"]={}
+        rows[7]["city"]="Montréal"
+        script="const unpack=require('./preview/data.js');process.stdout.write(JSON.stringify(unpack(JSON.parse(require('fs').readFileSync(0,'utf8')))))"
+        actual=subprocess.check_output(["node","-e",script],cwd=build_public.ROOT,
+                                       input=build_public.encoded(build_public.pack(rows)).encode())
+        result=json.loads(actual)
+        self.assertEqual(rows,result)
+        for a,b in zip(rows,result):
+            self.assertEqual(list(a["stats"]),list(b["stats"]))
+
     def test_activity_migration_and_refresh(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

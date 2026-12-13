@@ -2,17 +2,20 @@
 
 // Keep source-season ranks intact. Only raw statistics without stored ranks
 // need a distribution here. The compact sorted arrays are shared across clubs.
-const metricDistributions=new Map();
 const rankCohorts=new Map();
+const memberships=[new WeakMap(),new WeakMap()];
 function cohortMembers(p,bio){
-  const key=[p.role,p.level,bio?"bio":p.performanceYear||snapshot.season].join("/");
-  if(!rankCohorts.has(key)){
-    rankCohorts.set(key,players.filter(q=>q.ranks&&q.role===p.role&&q.level===p.level&&
-      (bio||(q.performanceYear||snapshot.season)===(p.performanceYear||snapshot.season))));
+  const cache=memberships[Number(bio)];
+  if(!cache.has(p)){
+    const key=[p.role,p.level,bio?"bio":p.performanceYear||snapshot.season].join("/");
+    if(!rankCohorts.has(key)){
+      rankCohorts.set(key,players.filter(q=>q.ranks&&q.role===p.role&&q.level===p.level&&
+        (bio||(q.performanceYear||snapshot.season)===(p.performanceYear||snapshot.season))));
+    }
+    cache.set(p,rankCohorts.get(key));
   }
-  return [key,rankCohorts.get(key)];
+  return cache.get(p);
 }
-
 function midrank(sorted,value){
   function boundary(after){
     let low=0,high=sorted.length;
@@ -25,22 +28,31 @@ function midrank(sorted,value){
   }
   return sorted.length?50*(boundary(false)+boundary(true))/sorted.length:null;
 }
+const rankReaders=new Map();
 function metricRank(p,key){
-  if(key.startsWith("track:")){
-    const [,group,i]=key.split(":");
-    return FitModel.profile(p,group)?.ranks[i]??null;
+  let rank=rankReaders.get(key);
+  if(!rank){
+    if(key.startsWith("track:")){
+      const [,group,i]=key.split(":");
+      rank=q=>FitModel.profile(q,group)?.ranks[i]??null;
+    }else{
+      const bio=key.startsWith("bio:"),read=statReader(key);
+      const distributions=new Map();
+      rank=q=>{
+        if(!q.ranks)return null;
+        if(!bio&&q.customRanks)return q.customRanks[key]??null;
+        const value=read(q);
+        if(!Number.isFinite(value))return null;
+        const members=cohortMembers(q,bio);
+        if(!distributions.has(members)){
+          distributions.set(members,Float64Array.from(members.map(read).filter(Number.isFinite)).sort());
+        }
+        return midrank(distributions.get(members),value);
+      };
+    }
+    rankReaders.set(key,rank);
   }
-  if(!p.ranks)return null;
-  const bio=key.startsWith("bio:");
-  if(!bio&&p.customRanks)return p.customRanks[key]??null;
-  const value=statValue(p,key);
-  if(!Number.isFinite(value))return null;
-  const [cohort,members]=cohortMembers(p,bio),id=cohort+"/"+key;
-  if(!metricDistributions.has(id)){
-    const numbers=members.map(q=>statValue(q,key)).filter(Number.isFinite);
-    metricDistributions.set(id,Float64Array.from(numbers).sort());
-  }
-  return midrank(metricDistributions.get(id),value);
+  return rank(p);
 }
 function groupLabel(group,r){
   if(pitches[group])return pitches[group]+" movement";

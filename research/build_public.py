@@ -1,5 +1,6 @@
 """Export only reviewed website assets and public baseball fields for hosting."""
 import hashlib
+import math
 import json
 import re
 import argparse
@@ -9,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
-ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","fans.js","experience.js","brand.svg","field.svg","refresh.json")
+ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","daily.js","fans.js","experience.js","data.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("exchange landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
 PLAYER_FIELDS=set("tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
@@ -95,17 +96,65 @@ def activity_build(output, config):
     return files
 
 
+def pack(rows):
+    """Transpose repeated records without dropping nulls or changing key order."""
+    if len(rows) >= 4 and all(type(r) is dict for r in rows):
+        columns={}
+        shapes={}
+        layout=[]
+        for row in rows:
+            order=[]
+            for key,value in row.items():
+                index,values=columns.setdefault(key,(len(columns),[]))
+                order.append(index)
+                values.append(value)
+            layout.append(shapes.setdefault(tuple(order),len(shapes)))
+        return {"keys":list(columns),"shapes":list(shapes),"order":layout,"columns":[pack(v) for _,v in columns.values()]}
+    if len(rows)>=4 and all(type(r) is list and len(r)==len(rows[0]) for r in rows):
+        return {"length":len(rows),"arrays":[pack(col) for col in zip(*rows)]}
+    if len(rows)>=4 and all(type(v) in (float,int) for v in rows):
+        for scale in (1,100,1000,1000000):
+            integers=[-0.0 if v==0 and math.copysign(1,v)<0 else round(v*scale) for v in rows]
+            if all(abs(n)<2**53 and n/scale==v for n,v in zip(integers,rows)):
+                return integers if scale==1 else {"scale":scale,"data":integers}
+    return list(rows)
+
+
+def row_chunks(kind,rows):
+    raw=encoded(pack(rows))
+    if len(raw)>4_800_000 and len(rows)>1:
+        mid=len(rows)//2
+        yield from row_chunks(kind,rows[:mid])
+        yield from row_chunks(kind,rows[mid:])
+    else:
+        yield f"window.currentFit.{kind}.push(...unpackRows({raw}));\n"
+
+
 def render(snapshot, *, cloudflare=False):
     validate_snapshot(snapshot)
     if set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"}:
         raise ValueError("Review new snapshot fields")
     output={name:(SOURCE/name).read_bytes() for name in ASSETS if name!="refresh.json"}
     meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS and k not in ("lab","landing","exchange")}
+    # Keep the default board and the dashboard independent from forecast tables.
+    models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
+    if models:
+        assets={}
+        for key in ("landing","exchange","strategy","forecast"):
+            value=(pack([[i,p["forecast"]] for i,p in enumerate(snapshot["players"]) if "forecast" in p])
+                   if key=="forecast" else snapshot[key])
+            raw=encoded(value).encode()
+            path=f"data-{key}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+            output[path]=raw
+            assets[key]=path
+        meta.pop("strategy")
+        meta["models"]=assets
+        meta["forecastKeys"]={str(p["id"])+"/"+p["role"]:1 for p in snapshot["players"] if p.get("forecast")}
     meta.update(players=[],internationalPlayers=[],transactions=[])
     chunks=["window.currentFit="+encoded(meta)+";\n"]
-    if "exchange" in snapshot:
+    if not models and "exchange" in snapshot:
         chunks.append("window.currentFit.exchange="+encoded(snapshot["exchange"])+";\n")
-    if "landing" in snapshot:
+    if not models and "landing" in snapshot:
         chunks.append("window.currentFit.landing="+encoded(snapshot["landing"])+";\n")
     if "lab" in snapshot:
         chunks.append("window.currentFit.lab={};\n")
@@ -118,31 +167,26 @@ def render(snapshot, *, cloudflare=False):
                 key="batters" if name=="parks" else "profiles"
                 table={"asset":path,key:dict.fromkeys(table[key],1)}
             chunks.append("window.currentFit.lab."+name+"="+encoded(table)+";\n")
-    for kind,fields in (("players",PLAYER_FIELDS),("internationalPlayers",PLAYER_FIELDS),("transactions",TRANSACTION_FIELDS)):
-        source=snapshot[kind]
-        for start in range(0,len(source),250):
-            rows=source[start:start+250]
-            if kind!="transactions": rows=[reviewed_player(p) for p in rows]
-            else:
-                if any(set(row)-fields for row in rows): raise ValueError("Review new transaction fields")
-            chunks.append("window.currentFit."+kind+".push(..."+encoded(rows)+");\n")
-    scripts=[]
-    # Fewer deferred requests on cold loads. Keep study assets independently cacheable.
-    bundles=[]
-    for chunk in chunks:
-        if (bundles and ".push(..." in chunk[:80] and ".push(..." in bundles[-1][:80]
-                and len(bundles[-1].encode("utf8"))+len(chunk.encode("utf8"))<=2_500_000):
-            bundles[-1]+=chunk
+    for kind in ("players","internationalPlayers","transactions"):
+        rows=snapshot[kind]
+        if kind=="transactions":
+            if any(set(row)-TRANSACTION_FIELDS for row in rows): raise ValueError("Review new transaction fields")
         else:
-            bundles.append(chunk)
-    for i,chunk in enumerate(bundles):
+            rows=[reviewed_player(p) for p in rows]
+            if models and kind=="players":
+                for player in rows:player.pop("forecast",None)
+        for start in range(0,len(rows),3000):
+            chunks.extend(row_chunks(kind,rows[start:start+3000]))
+    scripts=[]
+    for i,chunk in enumerate(chunks):
         raw=chunk.encode("utf8")
         name=f"data-{i:03d}-{hashlib.sha256(raw).hexdigest()[:12]}.js"
         output[name]=raw
         scripts.append(f'<script src="{name}" defer></script>')
     html=(SOURCE/"index.html").read_text(encoding="utf8")
     html=html.replace('<script src="current.js"></script>',"".join(scripts))
-    for name in ("model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","fans.js","explorer.js"):
+    for name in ASSETS:
+        if not name.endswith(".js") or name=="experience.js":continue
         html=html.replace(f'<script src="{name}">',f'<script src="{name}" defer>')
     html=html.replace('<meta charset="utf-8">','<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+CSP+'">')
     output["index.html"]=html.encode("utf8")

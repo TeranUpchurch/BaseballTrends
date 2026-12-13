@@ -6,6 +6,8 @@ Baseball Trends compares player tendencies with the percentile averages of all 3
 
 Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select a role under **Available MLB fits**. **See full ranking** opens that club’s free agents with the same role. Select a player, then **Closest match** or **Biggest difference** to open a category. Switch between **Stats** and **Percentiles** in Fit or All metrics. Use All metrics to search for a specific stat. Gaps between rates use percentage points.
 
+**Daily briefing** shows moves for your club, saved players or all followed teams and saved players. Open a player’s update for transaction details. The dashboard compares the all-role top five with your previous visit on a different data date. Rank changes can reflect a change in availability or in the club’s player mix. Use **Team tools → Dashboard settings** to open that team on startup or reset its comparison history. Preferences stay in this browser.
+
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
 [Player fits](https://baseballtrends.pages.dev/#player) starts with all measured metrics. Switch profiles, adjust category weights or choose a chart style. On [Predictions](https://baseballtrends.pages.dev/#predictions), select Trade scenarios and a destination to rank potential acquisitions. See [research, accuracy and limitations](winter.md).
