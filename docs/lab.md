@@ -2,6 +2,8 @@
 
 Use [Development fits](https://baseballtrends.pages.dev/#growth) for individual skill goals or switch to **By player type** for league-wide comparisons. [Ballpark fit](https://baseballtrends.pages.dev/#parks) replays the hitter's contact. [Team tendencies](https://baseballtrends.pages.dev/#strategy) covers acquisition and draft preferences and roster pressure. [Trade deadline](https://baseballtrends.pages.dev/#deadline) is a July replay with an editable playoff outlook. The original percentile comparisons and winter forecasts remain separate.
 
+See [positioning and pitch-level studies](positioning.md) for the two additional season tables, home defense adjustments and post-acquisition mechanics.
+
 ## How much do organizations explain?
 
 We found 16,897 qualifying season pairs from 2021–26, including 1,704 changes of club supported by offseason transactions. A player's representative single-team line needs 100 PA or BF. Workload breaks ties between levels with a 1.6 multiplier for MLB. Keep players who qualify again at the same level or higher. Count changes only with a matching arrival between October 1 and March 31. For two-way players the model keeps one line. Current search also requires an eligible directory profile.

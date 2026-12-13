@@ -32,6 +32,30 @@ class LabTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab_data.validate(data)
 
+    def test_position_and_mechanics(self):
+        snapshot = {"season":2026}
+        lab_data.attach(snapshot, Path(__file__).resolve().parents[1]/"data")
+        if "position" not in snapshot.get("lab",{}):
+            self.skipTest("Position study unavailable")
+        data=snapshot["lab"]
+        pos=data["position"]
+        import math
+        for side in pos["starts"]:
+            self.assertLess(math.hypot(*side[3][4]), math.hypot(*side[30][4]))
+        for values in pos["signals"].values():
+            for j in (0,30):
+                self.assertLessEqual(abs(sum(values[j:j+30])),15)
+        m=data["mechanics"]
+        for key,records in m["examples"].items():
+            row=m["groups"][key]
+            self.assertAlmostEqual(sum(x[4] for x in records)/(12+len(records)),row[3],delta=.006)
+            self.assertEqual(sum(row[6::2]),len(records))
+            if int(key.split("-")[0])>=27:
+                self.assertTrue(all(x[1]>=2025 for x in records))
+        m["examples"]["3-139"][0][0]="unexpected"
+        with self.assertRaises(ValueError):
+            lab_data.validate(data)
+
     def test_exported_season(self):
         snapshot = {"season":2026}
         lab_data.attach(snapshot, Path(__file__).resolve().parents[1]/"data")

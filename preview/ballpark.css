@@ -543,3 +543,12 @@ main{padding-top:20px;padding-bottom:48px}
  #fanDesk button.labRank{grid-template-columns:16px 28px 1fr auto;gap:6px;font-size:.84rem}
  .wallData{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
 }
+
+.skillSeason{display:grid;grid-template-columns:1.25fr 1fr 56px;align-items:center;text-align:right;gap:10px;padding:11px 0;border-bottom:1px solid var(--rule);font-size:.9rem;font-variant-numeric:tabular-nums}
+.skillSeason span:first-child{text-align:left}
+.fieldNote{padding:14px 0;border-top:1px solid var(--rule);font-size:.9rem}
+.fieldNote summary{cursor:pointer;color:var(--green);font-weight:650}
+.fieldDistances{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));margin:12px 0}
+.fieldDistances span{background:var(--paper);border-radius:10px;padding:9px;font-size:.8rem}
+.fieldDistances strong{display:block;font-size:1rem}
+#fanDesk .fieldDistances small{font-size:.76rem}

@@ -25,7 +25,7 @@ def validate(data):
         for x in a:
             require((nullable and x is None) or (type(x) in (int, float) and math.isfinite(x)))
 
-    fields(data, TABLES)
+    fields(data, (*TABLES, 'position', 'mechanics') if 'position' in data else TABLES)
     g, p, o, t = (data[k] for k in TABLES)
     fields(g, ("groups", "profiles"))
     for key, row in g["groups"].items():
@@ -45,6 +45,37 @@ def validate(data):
             vector(parts, 30)
         for ball in balls:
             vector(ball, 5)
+    if "position" in data:
+        z = data["position"]
+        fields(z, ("starts", "signals", "sides"))
+        require(len(z["starts"]) == 2)
+        for side in z["starts"]:
+            require(len(side) == 31)
+            for club in side:
+                require(len(club) == 7)
+                for point in club:
+                    vector(point, 2)
+        for value in rows(z["signals"]):
+            vector(value, 60)
+        fields(z["sides"], p["batters"])
+        for pid, hands in z["sides"].items():
+            require(len(hands) in (1,len(p["batters"][pid][2])))
+            vector(hands,len(hands))
+            require(all(x in (0,1) for x in hands))
+        m = data["mechanics"]
+        fields(m, ("groups", "profiles", "examples"))
+        fields(m["examples"], m["groups"])
+        for key, record in m["groups"].items():
+            require(bool(re.fullmatch(r"(?:[0-9]|[12][0-9]|3[0-2])-[0-9]{3}",key)))
+            require(len(m["examples"][key]) == record[0])
+            for example in m["examples"][key]:
+                vector(example,5)
+            vector(record,16,True)
+            vector(record[:6],6)
+            require(record[0]>=3 and sum(record[6::2])==record[0])
+        for profile in rows(m["profiles"]):
+            for v in rows(profile):
+                vector([v],1)
     fields(t, ("teams", "players", "weights"))
     fields(t["teams"], p["layout"])
     vector(t["weights"], 11)
@@ -72,5 +103,8 @@ def attach(snapshot, root):
     if snapshot["season"] != 2026 or not (folder / "development.json").exists():
         return
     data = {k: json.loads((folder / (k + ".json")).read_text(encoding="utf8")) for k in TABLES}
+    if (folder / "position.json").exists():
+        for name in ("position","mechanics"):
+            data[name] = json.loads((folder / (name + ".json")).read_bytes())
     validate(data)
     snapshot["lab"] = data

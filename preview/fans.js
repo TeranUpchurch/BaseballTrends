@@ -616,7 +616,7 @@ const FanDesk=(()=>{
     if(view==="home")home();
     if(view==="watch")watchlists();
     if(view==="needs")needs();
-    if(["parks","growth"].includes(view)||(view==="deadline"&&clubHeader("deadline"))){
+    if(["parks","growth","mechanics"].includes(view)||(view==="deadline"&&clubHeader("deadline"))){
       PlayerLab.draw({team,box:box(),card,row,identity,save,select,redraw:draw});
     }
     if(view==="partners")partners();

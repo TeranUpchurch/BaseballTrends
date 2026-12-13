@@ -15,6 +15,7 @@ const roles = ["All roles","Hitter","Starter","Reliever"];
 const pitches = {FF:"Four-seamer",SI:"Sinker",FC:"Cutter",SL:"Slider",ST:"Sweeper",CU:"Curveball",KC:"Knuckle curve",CH:"Changeup",FS:"Splitter",SV:"Slurve",CS:"Slow curve",EP:"Eephus",KN:"Knuckleball",FO:"Forkball",SC:"Screwball",FA:"Fastball"};
 
 const labels = {
+ mechanics:["Pitch & swing changes","See how pitches, arsenals and swings changed after an offseason move."],
  growth:["Development fits","Where have similar players improved? Explore skill changes across all 30 organizations."],
  parks:["Ballpark fit","Replay 2026 contact across the majors. Compare spray, wall heights and expected home runs."],
  deadline:["Trade deadline","Replay July 1, 2026 or try a different playoff outlook for the current roster."],
@@ -389,7 +390,7 @@ function navigate(next,keep=false,explicit=false,part=""){
   if(!keep&&!explicit&&views.has(next)&&[...$("sort").options].some(o=>o.value===views.get(next).values.sort))$("sort").value=views.get(next).values.sort;
   render();
   window.scrollTo({top:0,behavior:"instant"});
-  if(!["shortlist","compare","finder","predictions","home","watch","trade","partners","needs","control","strategy","growth","parks","deadline"].includes(next))countActivity(next);
+  if(!["shortlist","compare","finder","predictions","home","watch","trade","partners","needs","control","strategy","mechanics","growth","parks","deadline"].includes(next))countActivity(next);
 
 }
 
@@ -827,7 +828,7 @@ function render(){
   $("returnBox").hidden=dateIndex!==latestDate||!(view==="market"&&["all","mlb","domestic"].includes($("marketRegion").value)||
     view==="player"&&active?.previousMLB&&(active.free||signing(active)));
   $("study").hidden=!["market","player","transactions"].includes(view);
-  const fanView=["home","watch","trade","partners","needs","control","strategy","growth","parks","deadline"].includes(view);
+  const fanView=["home","watch","trade","partners","needs","control","strategy","mechanics","growth","parks","deadline"].includes(view);
   $("fanDesk").hidden=!fanView;
   if(fanView||view==="finder"||view==="predictions"){
     $("clubHub").hidden=true;
