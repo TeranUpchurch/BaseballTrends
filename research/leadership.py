@@ -42,7 +42,7 @@ def build_history():
 # Top baseball decision-maker, using effective handoff when reported.
 # MLB's tenure list covers the long-running offices. Local announcements
 # cover subsequent changes, including interim leadership.
-TENURES = {
+BASEBALL = {
     108: ("John Mozeliak (interim)", "2026-06-26"),
     109: ("Mike Hazen", "2016-10-16"),
     110: ("Mike Elias", "2018-11-16"),
@@ -65,7 +65,7 @@ TENURES = {
     138: ("Chaim Bloom", "2025-09-30"),
     139: ("Erik Neander", "2017-11-10"),
     140: ("Chris Young", "2022-08-17"),
-    141: ("Mark Shapiro", "2015-08-31"),
+    141: ("Mark Shapiro", "2015-11-02"),
     142: ("Jeremy Zoll", "2026-01-30"),
     143: ("Dave Dombrowski", "2020-12-11"),
     144: ("Alex Anthopoulos", "2017-11-13"),
@@ -76,12 +76,31 @@ TENURES = {
 }
 
 
+# Control means the controlling owner or MLB-designated control person.
+# Use closing over approval where both dates are known. See docs/leadership.md.
+CONTROL = {
+    110: ("David Rubenstein", "2024-03-27"),
+    113: ("Phil Castellini", "2026-02-12"),
+    135: ("José E. Feliciano & Kwanza Jones", "2026-08-21"),
+    136: ("John Stanton", "2016-08-19"),
+    139: ("Patrick Zalupski group", "2025-09-30"),
+    142: ("Tom Pohlad", "2026-02-12"),
+    147: ("Hal Steinbrenner", "2008-11-20"),
+}
+TENURES = {c:max(head,CONTROL.get(c,head),key=lambda entry:entry[1])
+           for c,head in BASEBALL.items()}
+
+
+def directory():
+    if TENURES.keys()!=SLUGS.keys():raise ValueError("Incomplete leadership directory")
+    return {str(c):dict(name=name,start=stamp,kind="Control" if stamp>BASEBALL[c][1] else "Baseball",
+                        executive=BASEBALL[c][0],appointed=BASEBALL[c][1])
+            for c,(name,stamp) in TENURES.items()}
+
+
 def attach(snapshot):
     from collections import defaultdict
-    if TENURES.keys() != SLUGS.keys():
-        raise ValueError("Incomplete front office directory")
-    snapshot["leadership"] = {str(org): dict(name=name, start=start)
-                              for org, (name, start) in TENURES.items()}
+    snapshot["leadership"] = directory()
     if not (CACHE/"history.json").exists():
         build_history()
     old = defaultdict(list)

@@ -1,7 +1,7 @@
 """Coverage tests that do not need downloaded pitch logs."""
 import unittest
 
-from leadership import TENURES
+from leadership import TENURES, BASEBALL, CONTROL, directory
 from refresh_daily import SLUGS
 from statcast import enrich, metrics
 
@@ -43,3 +43,10 @@ class TrackingTests(unittest.TestCase):
     def test_all_clubs_have_a_decision_maker(self):
         self.assertEqual(TENURES.keys(), SLUGS.keys())
         self.assertEqual(len(TENURES), 30)
+        dates=directory()
+        for club,(_,appointed) in BASEBALL.items():
+            control=CONTROL.get(club,(None,""))[1]
+            self.assertEqual(dates[str(club)]["start"],max(control,appointed))
+            self.assertEqual(dates[str(club)]["kind"],"Control" if control>appointed else "Baseball")
+        self.assertEqual(TENURES[110][1],"2024-03-27")
+        self.assertEqual(TENURES[141][1],"2015-11-02")

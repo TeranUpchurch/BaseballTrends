@@ -102,6 +102,13 @@ def attach(snapshot, root):
         attach_forecasts(snapshot,events.values(),tracker,offline=True)
     from landing_data import attach as add_landing
     add_landing(snapshot,root,stage)
+    from leadership import directory, TENURES
+    snapshot["leadership"]=directory()
+    # A reused snapshot already has the historical ledger. Cutoffs only move forward.
+    for player in snapshot["players"]:
+        old=player.pop("tenureMoves",[])
+        kept=[e for e in old if e["date"]>=TENURES[e["org"]][1]]
+        if kept:player["tenureMoves"]=kept
     from exchange_data import attach as add_exchange
     add_exchange(snapshot,root)
     return snapshot

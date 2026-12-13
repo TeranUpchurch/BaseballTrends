@@ -8,8 +8,8 @@ from refresh_daily import SLUGS
 from winter_lab import logistic
 
 CUTOFF={2021:"07-30",2022:"08-02",2023:"08-01",2024:"07-30",2025:"07-31",2026:"08-03"}
-def standings(y):
-    records=json.loads((CACHE/f"standing-{y}.json").read_bytes())["records"]
+def standings(y,records=None):
+    if records is None:records=json.loads((CACHE/f"standing-{y}.json").read_bytes())["records"]
     rng=np.random.default_rng(y)
     teams={}
     sims=5000
@@ -23,7 +23,7 @@ def standings(y):
             for t in div["teamRecords"]:
                 c=t["team"]["id"]
                 w,l=t["wins"],t["losses"]
-                if w+l>100 or w+l<60:raise ValueError("Not a midyear record")
+                if w+l>120 or w+l<60:raise ValueError("Not a midyear record")
                 # Stabilize win rates and allow uncertainty in rest-of-season talent.
                 draw=rng.beta(w+35,l+35,sims)
                 sample.append(w+rng.binomial(162-w-l,draw)+rng.random(sims))
