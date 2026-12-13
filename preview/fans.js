@@ -29,7 +29,8 @@ const FanDesk=(()=>{
   }
   const known=()=>players.filter(p=>p.discoverable!==false);
   const roster=team=>snapshot.players.filter(p=>p.org===Number(team)&&!p.free&&p.discoverable!==false);
-  const moves=()=>[...snapshot.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  let sortedMoves;
+  const moves=()=>sortedMoves??=[...snapshot.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const groups=new Map();
   function fit(p,id){
     if(view==="home"){
@@ -74,6 +75,71 @@ const FanDesk=(()=>{
     const b=button(saved.has(id)?"Saved":"+ Save",()=>toggleSaved(p));
     b.setAttribute("aria-label",(saved.has(id)?"Unsave ":"Save ")+p.name);return b;
   }
+  let dailyScope="team",dailyRange="";
+  const dailyKey=id=>"bt.daily.v1."+id;
+  function briefing(clubEvents,tracked,board){
+    const date=snapshot.dates[latestDate];
+    const trackedIds=new Set([...tracked].map(k=>Number(k.split("/")[0])));
+    const followed=new Set([team,...state.teams].map(Number));
+    const byPlayer=new Map(known().filter(p=>!p.international).map(p=>[p.id,p]));
+    const relevant=moves().filter(t=>trackedIds.has(t.playerId)||followed.has(t.fromOrg)||followed.has(t.toOrg));
+    const memo=DailyBoard.update(preference(dailyKey(team)),date,relevant.filter(t=>t.date===date),board.slice(0,5).map(([p,n])=>[profileKey(p),Number(n.toFixed(1))]));
+    if(memo)remember(dailyKey(team),JSON.stringify(memo));
+    const prior=memo?.prior;
+    const panel=card("Daily briefing","dailyBrief");
+    const controls=node("div",null,"fanBar");
+    const body=node("div");
+    const caption=node("small");
+    caption.setAttribute("role","status");
+    const scope=select("Briefing feed",[["team",clubCodes[team][0]+" moves"],["tracked","Saved players"],["all","All followed + saved"]],dailyScope,value=>{
+      dailyScope=value;display();
+    });
+    const periods=[["7","Last 7 days"],["30","Last 30 days"]];
+    if(prior)periods.unshift(["new","Since "+prior.date]);
+    const period=select("Briefing window",periods,periods.some(([k])=>k===dailyRange)?dailyRange:periods[0][0],value=>{
+      dailyRange=value;display();
+    });
+    controls.append(scope,period);
+    panel.append(controls,caption,body);
+    function display(){
+      const pool=dailyScope==="team"?clubEvents:dailyScope==="tracked"?relevant.filter(t=>trackedIds.has(t.playerId)):relevant;
+      const items=DailyBoard.select(pool,date,period.value,prior);
+      const arrivals=items.filter(t=>t.arrival).length;
+      caption.textContent=items.length+" move"+(items.length===1?"":"s")+" · "+arrivals+" arrival"+(arrivals===1?"":"s")+" · through "+date;
+      body.replaceChildren();
+      if(!items.length){
+        const empty=dailyScope==="tracked"&&!trackedIds.size;
+        body.append(node("p",empty?"Save a player to follow his moves here.":"No moves in this window."));
+        if(empty)body.append(button("Browse free agents",()=>openClubView(team,"market")));
+        else if(period.value!=="30")body.append(button("Show last 30 days",()=>{period.value="30";period.onchange();}));
+      }
+      const grouped=DailyBoard.group(items);
+      let shown=0;
+      function more(){
+        const stop=Math.min(grouped.length,shown+5);
+        for(;shown<stop;shown++){
+          const group=grouped[shown],t=group.find(e=>e.arrival)||group[0],p=byPlayer.get(t.playerId);
+          const line=node("details",null,"dailyEvent"),title=node("summary");
+          const label=id=>clubCodes[id]?.[0];
+          const route=[...new Set([label(t.fromOrg),label(t.toOrg)].filter(Boolean))].join(" → ");
+          title.append(node("strong",t.name||p?.name||"Roster move"),node("small",t.date.slice(5)+" · "+t.type+(route?" · "+route:"")+(group.length>1?" · +"+(group.length-1)+" more":"")));
+          if(trackedIds.has(t.playerId))title.prepend(node("span","Saved","dailyTag"));
+          line.append(title,...group.map(e=>node("p",e.description||e.type)));
+          const links=node("div",null,"fanBar");
+          if(p)links.append(personLink(p));
+          for(const id of new Set(group.flatMap(e=>[e.fromOrg,e.toOrg])))if(clubs(id))links.append(teamLink(id));
+          line.append(links);body.append(line);
+        }
+        if(stop<grouped.length){
+          const next=button("More moves",()=>{next.remove();more();});
+          body.append(next);
+        }
+      }
+      more();
+    }
+    display();
+    return {panel,prior,changes:DailyBoard.changes(memo)};
+  }
   let team="",need="";
   function openClub(id){
     team=String(id);navigate("home",false,true,team);
@@ -106,27 +172,68 @@ const FanDesk=(()=>{
     const members=roster(team),events=moves().filter(t=>t.toOrg==team||t.fromOrg==team);
     const hero=card(null,"fanHero");
     hero.style.setProperty("--team",clubCodes[team][1]);
-    hero.append(node("small","TEAM DASHBOARD   /   "+snapshot.dates[latestDate]),node("h2",orgs[team]));
+    hero.append(node("h2",orgs[team]));
     hero.dataset.code=clubCodes[team][0];
     const major=members.filter(p=>p.level==="MLB").length;
-    hero.append(node("p",major+" MLB profiles   ·   "+(members.length-major)+" other levels   ·   "+events.filter(t=>t.arrival&&t.toOrg==team).length+" arrivals in the transaction window"));
+    hero.append(node("p",major+" MLB profiles · "+(members.length-major)+" other levels"));
+    const tools=node("details",null,"teamTools");
+    tools.append(node("summary","Team tools"));
     const actions=node("div",null,"fanBar");
     actions.append(teamLink(team),button("Free agents",()=>openClubView(team,"market")),button("Transactions",()=>openClubView(team,"transactions")),button("Simulate trade",()=>start(team)));
     actions.append(button("Team needs",()=>goClub("needs",team)),button("Control calendar",()=>goClub("control",team)));
-    actions.firstChild.textContent="Roster & trends";hero.append(actions);box().append(hero);
-    const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),feed=card("Recent moves"),watch=card("On your radar");
+    actions.firstChild.textContent="Roster & trends";
+    tools.append(actions);
+    hero.append(tools);box().append(hero);
+    const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),watch=card("On your radar");
     targets.append(select("Target role",[["","All roles"],["Pitchers","All pitchers"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
-    const top=known().filter(p=>p.free&&!p.international&&FitModel.inLevel(p,"mlb")&&fitsRole(p,need||"All roles")).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name)).slice(0,5);
-    for(const [p,n] of top)targets.append(row(identity(p),score(n),save(p)));
+    const board=known().filter(p=>p.free&&!p.international&&FitModel.inLevel(p,"mlb")).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name));
+    const tracked=new Set([...saved,...state.lists.flatMap(list=>list.keys)]);
+    const {panel,changes,prior}=briefing(events,tracked,board);
+    const top=board.filter(([p])=>fitsRole(p,need||"All roles")).slice(0,5);
+    if(!need&&prior)targets.append(node("small","Compared with "+prior.date+(changes.size?"":" · Top five unchanged")));
+    for(const [p,n] of top){
+      const info=identity(p),change=changes.get(profileKey(p));
+      if(change&&!need)info.append(node("small",change,"dailyChange"));
+      targets.append(row(info,score(n),save(p)));
+    }
     if(!top.length)targets.append(node("p","No scored free agents for this role."));
     targets.append(node("small","All metrics · Overall system · Fit out of 100"),
       button("See full ranking →",()=>openClubView(team,"market",need),"fanPrimary"));
-    timeline(feed,events,"club."+team,5);
-    const watching=known().filter(p=>saved.has(profileKey(p))||state.lists.some(l=>l.keys.includes(profileKey(p))));
+    const watching=known().filter(p=>tracked.has(profileKey(p)));
     for(const p of watching.slice(0,6))watch.append(row(identity(p),score(fit(p,team))));
     if(!watching.length)watch.append(node("p","Save a player to see their fit here."));
     watch.append(button("Open watchlists",()=>navigate("watch")));
-    grid.append(targets,feed,watch);box().append(grid);
+    grid.classList.add("dailyGrid");
+    grid.append(panel,targets,watch);box().append(grid);
+    const jumps=node("div",null,"dailyShortcuts");
+    for(const [label,destination] of [["Briefing",panel],["Top fits",targets],["Saved",watch]]){
+      destination.tabIndex=-1;
+      jumps.append(button(label,()=>{
+        destination.focus({preventScroll:true});
+        destination.scrollIntoView({block:"start"});
+      }));
+    }
+    hero.append(jumps);
+    const prefs=node("details",null,"dailyPrefs");
+    const pinned=preference("bt.startClub")===team;
+    prefs.append(node("summary","Dashboard settings"),node("small","This browser keeps your last two dashboard dates per club, move IDs and top five rankings. New comparisons appear after a daily refresh."));
+    const notice=node("small");
+    notice.setAttribute("role","status");
+    const pin=button(pinned?"Start on the market":"Open "+clubCodes[team][0]+" on startup",()=>{
+      remember("bt.startClub",pinned?null:team);
+      if(preference("bt.startClub")!==(pinned?null:team)){notice.textContent="Browser storage unavailable.";return;}
+      draw();
+    });
+    prefs.append(pin,button("Reset this club’s history",()=>{
+      remember(dailyKey(team),null);dailyRange="";draw();
+    }),notice);
+    box().append(prefs);
+    actions.append(button("Dashboard settings",()=>{
+      prefs.open=true;
+      prefs.querySelector("summary").focus();
+      prefs.scrollIntoView({block:"center"});
+    }));
+
   }
   let listIndex=-1;
   function lookup(parent,pool,action,placeholder){
@@ -373,7 +480,8 @@ const FanDesk=(()=>{
       const b=button(label,()=>{pool=k;draw();});b.setAttribute("aria-pressed",String(pool===k));bar.append(b);
     }
     bar.append(button("Trade partners",()=>{partnerPosition=g.pos;goClub("partners",team);}));
-    if(pool==="trade")bar.append(button("Rank trade candidates",()=>{
+    if(pool==="trade")bar.append(button("Rank trade candidates",function rankCandidates(){
+      if(snapshot.models)return withModels(rankCandidates,()=>{});
       forecastPick=null;
       navigate("predictions");
       $("forecastType").value="trade";$("forecastQuery").value="";

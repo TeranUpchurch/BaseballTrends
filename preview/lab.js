@@ -38,9 +38,7 @@ const PlayerLab=(()=>{
     status.setAttribute("role","status");
     box.append(status);
     if(!pending.has(mode)){
-      const request=fetch(stub.asset,{credentials:"omit"}).then(async response=>{
-        if(!response.ok)throw Error("Unavailable study");
-        const table=await response.json();
+      const request=readAsset(stub.asset).then(table=>{
         const key=mode==="parks"?"batters":"profiles";
         if(!table?.[key]||!Object.keys(stub[key]).every(id=>Object.hasOwn(table[key],id))||
             !(mode==="parks"?table.layout:table.quality))throw Error("Incomplete study");
