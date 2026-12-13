@@ -77,4 +77,4 @@ def pressure():
 if __name__=="__main__":
     data=front()
     data["pressure"]=pressure()
-    (CACHE/"operations.json").write_text(json.dumps(data,separators=(",",":")))
+    (CACHE/"regimes.json").write_text(json.dumps(data,separators=(",",":")))

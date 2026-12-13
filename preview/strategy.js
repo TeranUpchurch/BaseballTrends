@@ -90,13 +90,13 @@ const ClubStudy=(()=>{
       return;
     }
     if(tab==="grades"){
-      choice("Draft sample",[["all","2021–26 drafts"],["office","Current front office"]],regime,v=>regime=v);
+      choice("Draft sample",[["all","2021–26 drafts"],["office","Since leadership change"]],regime,v=>regime=v);
       choice("Player type",[["pit","Pitchers"],["bat","Hitters"]],role,v=>role=v);
       const a=card("Pre-draft scouting grades"),b=card("League comparison");
       const keys=["Hit","Power","Run","Arm","Field","Fastball","Slider","Curveball","Changeup","Control","Overall"];
       const results=snapshot.lab.operations.grades[regime],idx=focus===""?(role==="bat"?0:5):+focus;
       a.append(note("20–80 grades vs other clubs’ picks within 30 selections in the same draft. Eight neutral observations temper small samples. Overall covers both roles."));
-      if(regime==="office")a.append(note(snapshot.leadership[team].name+" · since "+snapshot.leadership[team].start));
+      if(regime==="office")a.append(note(windowLabel(team,"tenure")));
       keys.forEach((name,i)=>{
         if(i!==10&&(i<5)!==(role==="bat"))return;
         const r=results[team][i],btn=button(name,()=>{focus=String(i);redraw();});
@@ -118,7 +118,7 @@ const ClubStudy=(()=>{
         choice("Acquired via",[["-1","Trades + signings"],["0","Signings"],["1","Trades"]],market,v=>market=v);
       }
       if(draft&&years==="office")years="5";
-      choice("Sample",[...(!draft&&snapshot.lab?[["office","Current front office"]]:[]),["5",draft?"2022–26 drafts":"Last 5 winters"],["3",draft?"2024–26 drafts":"Last 3 winters"]],years,v=>years=v);
+      choice("Sample",[...(!draft&&snapshot.lab?[["office","Since leadership change"]]:[]),["5",draft?"2022–26 drafts":"Last 5 winters"],["3",draft?"2024–26 drafts":"Last 3 winters"]],years,v=>years=v);
       const k=draft?"-1":market;
       const group=years==="office"?snapshot.lab.operations.office[k]:data.groups[years+"/"+k];
       const rows=group[org].map((r,i)=>({r,i})).filter(({i})=>draft?i>=14:role==="pit"?i<7:i>=7&&i<14);
@@ -127,7 +127,7 @@ const ClubStudy=(()=>{
       const fmt=n=>n.toFixed(1)+(draft?"%":"");
       const signed=v=>(v>0?"+":"")+v.toFixed(1);
       panel.append(note(draft?"Pick share vs other teams in the same 30-pick bands. School type uses known entries only.":"Acquired players vs other movers of the same role, winter and move type. Values are pre-move percentiles."));
-      if(years==="office")panel.append(note(snapshot.leadership[team].name+" · since "+snapshot.leadership[team].start+" · up to five completed winters. Other clubs use their respective handoffs."));
+      if(years==="office")panel.append(note(windowLabel(team,"tenure")+" · up to five completed winters. Other clubs use their respective handoffs."));
       rows.sort((a,b)=>Math.abs(b.r?.[3]||0)-Math.abs(a.r?.[3]||0));
       for(const {i,r} of rows){
         const btn=button("",()=>{focus=focus===String(i)?"":String(i);redraw();},"studyTrait");

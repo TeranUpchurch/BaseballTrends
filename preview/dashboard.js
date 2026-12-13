@@ -50,6 +50,8 @@ const modelNames=["Position need","Payroll & wins","Recent activity","Full model
 const measureNames=["Top 1","Top 5","Top 10","Mean rank"];
 const winter=y=>y+"–"+String(y+1).slice(-2);
 function openScores(show,push=false){
+  $("tradeReplay").hidden=true;
+  $("showReplay").setAttribute("aria-pressed","false");
   $("accuracy").hidden=!show;
   $("projectionBoard").hidden=show;
   $("showProjections").setAttribute("aria-pressed",String(!show));
@@ -112,4 +114,106 @@ function drawScores(){
     row.insertCell().append(element("strong",fmt(total(i))));
     row.insertCell().textContent=live?.[2]?fmt(score(live,i)):"—";
   }
+}
+
+function openTradeReplay(push=false){
+  if(!snapshot.lab?.destinations)return;
+  if(push&&location.hash!=="#predictions/replay")window.history.pushState(null,"","#predictions/replay");
+  const root=$("tradeReplay");
+  $("accuracy").hidden=$("projectionBoard").hidden=true;
+  for(const k of ["showScores","showProjections","showReplay"])$(k).setAttribute("aria-pressed",String(k==="showReplay"));
+  root.hidden=false;
+  if(root.childElementCount)return;
+  const data=snapshot.lab.destinations,clubs=Object.keys(orgs).map(Number).sort((a,b)=>a-b);
+  const names=["Position need","Record","Need + record","Record interactions","Playoff odds","Bubble","Need + odds","Playoff race","Buyer & seller","Momentum","Active buyers","Market","Team strength","Full model"];
+  const heading=element("h2","Where did traded players land?");
+  const bar=element("div",null,"tradeReplayTools");
+  function picker(title,items,value){
+    const label=element("label",title),menu=element("select");
+    options(menu,items,value);label.append(menu);bar.append(label);return menu;
+  }
+  const period=picker("Trade window",[["summer","Deadline"],["winter","Offseason"]],"summer");
+  const year=picker("Evaluation period",[],"");
+  const source=picker("Playoff odds",[["summer","Standings simulation"],...(data.archive?[["archive","FanGraphs archive"]]:[])],data.archive?"archive":"summer");
+  const intro=element("p"),table=element("table"),context=element("p");
+  const history=element("div",null,"replayRows");
+  const byId=new Map(snapshot.players.map(p=>[p.id,p]));
+  const filters=element("div",null,"tradeReplayTools");
+  const lookup=element("input");lookup.type="search";lookup.placeholder="Player or team";lookup.setAttribute("aria-label","Filter trade replays");
+  const side=element("select");side.setAttribute("aria-label","Trade result");
+  options(side,[["0","All results"],["1","Picked first"],["5","Top five"],["6","Outside top five"]],"0");
+  filters.append(lookup,side);
+  root.append(heading,bar,intro,table,context,element("h3","Actual trades"),filters,history);
+  function renderReplay(){
+    const isSummer=period.value==="summer",which=isSummer?source.value:"winter",series=data[which];
+    const index=Number(year.value),winner=series.winner;
+    const scores=series.scores.map((s,i)=>[i,...s[index]]);
+    scores.sort((a,b)=>b[2]-a[2]||b[3]-a[3]);
+    const [n,first,five]=series.scores[winner][index];
+    intro.textContent=n+" player moves · "+names[winner]+" ranked the destination first "+shareLabel(first)+" of the time and in the top five "+shareLabel(five)+".";
+    table.replaceChildren();
+    const h=table.createTHead().insertRow();
+    for(const title of ["Model","First","Top 5","Top 10","Avg rank"])h.append(element("th",title));
+    const body=table.createTBody();
+    for(const [id,,one,top,ten,avg] of scores){
+      const line=body.insertRow();
+      line.classList.toggle("pickedModel",id===winner);
+      line.append(element("th",names[id]+(id===winner?" ★":"")));
+      for(const v of [one,top,ten])line.insertCell().textContent=shareLabel(v);
+      line.insertCell().textContent=avg.toFixed(1);
+    }
+    context.replaceChildren(element("span","★ Selected by earlier first-place results. Each season trains on prior years. Ties split credit across 29 destinations. "+(isSummer?
+      "July 1 roster, stats through June 30 and previous-day MLB standings. "+(which==="archive"?"Archived FanGraphs odds.":"5,000 simulated finishes per date.")+" Odds reflect playoff contention, not stated intent.":
+      "November–February · Final standings and season workload. No in-season playoff odds are carried into winter. Different eligibility rules apply.")));
+    if(which==="archive"){
+      const link=element("a"," FanGraphs playoff odds");link.href="https://www.fangraphs.com/standings/playoff-odds";context.append(link);
+    }
+    const label=c=>clubCodes[c][0],yearOf=d=>Math.floor(d/10000)-(d%10000<300?1:0);
+    function draw(){
+      const query=clean(lookup.value);
+      const rows=series.rows.filter(([d,pid,a,b,rank])=>{
+        const yr=yearOf(d);
+        if(index===0&&yr===(isSummer?2026:2025)||index>=3&&yr!==2019+index)return false;
+        if(side.value==="6"?rank<=5:+side.value&&rank>+side.value)return false;
+        return !query||clean([byId.get(pid)?.name||data.names[pid],orgs[a],orgs[b],label(a),label(b)].join(" ")).includes(query);
+      }).sort((a,b)=>b[0]-a[0]);
+      history.replaceChildren(element("small",rows.length+" moves · "+names[winner]+" · rank of actual destination"));
+      let start=0;
+      function more(){
+        const stop=Math.min(start+20,rows.length);
+        for(;start<stop;start++){
+          const [date,pid,a,b,rank,...top]=rows[start],p=byId.get(pid);
+          const day=String(date).replace(/(....)(..)(..)/,"$1-$2-$3");
+          const details=element("details"),line=element("summary");
+          line.append(element("span",(p?.name||data.names[pid]||"Player #"+pid)+" · "+label(a)+" → "+label(b)),element("strong","#"+rank));
+          details.append(line,element("p",day+" · Top five in model order · "+top.map(label).join(" / ")));
+          if(isSummer){
+            const before=new Date(Date.parse(day)-86400000).toISOString().slice(0,10);
+            const rates=data.dates[before.replaceAll("-","")];
+            for(const c of [a,b]){
+              const r=rates[clubs.indexOf(c)];
+              const info=element("div",null,"fanRow");
+              info.append(teamLink(c),element("strong",r[0]+"–"+r[1]+" · "+shareLabel(r[which==="archive"?3:2])));
+              details.append(info);
+            }
+            details.append(element("small","Playoff chance on "+before+" · "+source.selectedOptions[0].textContent));
+          }
+          if(p?.discoverable)details.append(personLink(p));
+          history.append(details);
+        }
+        if(stop<rows.length){
+          const next=button("Show more trades",()=>{next.remove();more();});history.append(next);
+        }
+      }
+      more();
+    }
+    lookup.oninput=side.onchange=draw;draw();
+  }
+  function dates(){
+    const summer=period.value==="summer",last=summer?2026:2025;
+    source.parentElement.hidden=!summer;
+    options(year,[["2","All years"],["0","Earlier years"],...Array.from({length:last-2021},(_,i)=>[String(last-i-2019),summer?String(last-i):winter(last-i)])],"2");
+    renderReplay();
+  }
+  period.onchange=dates;year.onchange=source.onchange=renderReplay;dates();
 }

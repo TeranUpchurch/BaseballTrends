@@ -503,6 +503,7 @@ const PlayerLab=(()=>{
     const grid=group();
     gauge.append(element("h2","Five deadline replays"),note("2022–26 · Adding standings and playoff interactions raised average AUC from 0.579 to 0.610. The top 100 each year contained 93 of 449 traded players overall vs 36 without club context. This ranks potential departures, not destinations."),
       note("Replay uses the July 1 roster and performance through June 30. Injured players appear where listed. Profiles missing from today's directory are counted but omitted from the list."));
+    if(snapshot.lab.destinations)gauge.append(button("Compare deadline and offseason destinations",()=>navigate("predictions",false,true,"replay"),"seeMetrics"));
     grid.append(gauge,list);box.append(bar,grid);
   }
   return {draw,open,linkButtons,supports};

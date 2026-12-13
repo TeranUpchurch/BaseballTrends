@@ -1,4 +1,4 @@
-"""Allow only the reviewed 2026 numeric research tables through the exporter."""
+"""Allow only the reviewed 2026 research tables and validated player labels through the exporter."""
 import json
 import math
 import re
@@ -26,6 +26,26 @@ def validate(data):
             require((nullable and x is None) or (type(x) in (int, float) and math.isfinite(x)))
 
     expected=(*TABLES,"position","mechanics") if "position" in data else TABLES
+    if "destinations" in data:
+        expected=(*expected,"destinations")
+        replay=data["destinations"]
+        archive="archive" in replay
+        for label in rows(replay["names"]):
+            require(isinstance(label,str) and 1<=len(label)<=65 and all(c.isalpha() or c in " .-'’" for c in label))
+        fields(replay,["names","summer","winter","dates"]+(["archive"] if archive else []))
+        for day in rows(replay["dates"]):
+            require(len(day)==30)
+            for rate in day:vector(rate,4 if archive else 3)
+        for name in ("summer","winter","archive"):
+            if name not in replay:continue
+            market=replay[name]
+            fields(market,["winner","rows","scores"])
+            n=4 if name=="winter" else 14
+            require(type(market["winner"]) is int and 0<=market["winner"]<n and len(market["scores"])==n)
+            for method in market["scores"]:
+                require(len(method)==(7 if name=="winter" else 8))
+                for series in method:vector(series,6)
+            for move in market["rows"]:vector(move,10)
     fields(data, (*expected,"transform") if "transform" in data else expected)
     g, p, o, t = (data[k] for k in TABLES)
     fields(g, ("groups", "profiles"))
@@ -124,5 +144,9 @@ def attach(snapshot, root):
             data[name] = json.loads((folder / (name + ".json")).read_bytes())
     if (folder/"transform.json").exists():
         data["transform"]=json.loads((folder/"transform.json").read_bytes())
+    if (folder/"regimes.json").exists():
+        data["operations"]=json.loads((folder/"regimes.json").read_bytes())
+    if (folder/"destinations.json").exists():
+        data["destinations"]=json.loads((folder/"destinations.json").read_bytes())
     validate(data)
     snapshot["lab"] = data

@@ -202,7 +202,7 @@ function clubOverview(){
   group.setAttribute("aria-label","Team ranking metrics");
   options(roleMenu,roles.slice(1).map(r=>[r,r+"s"]),"Hitter");
   const period=$("window").cloneNode(true),caption=element("p");
-  period.removeAttribute("id");
+  period.removeAttribute("id");period.disabled=false;
   period.setAttribute("aria-label","New acquisitions window");
   period.value=$("window").value;
   controls.append(roleMenu,group,level,period);

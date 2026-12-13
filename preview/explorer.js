@@ -420,7 +420,10 @@ function navigate(next,keep=false,explicit=false,part=""){
     next==="market"&&$("target").value?"market/"+$("target").value:next;
   if(location.hash!=="#"+route)history.pushState(null,"","#"+route);
 
-  if(next==="predictions")openScores(part==="accuracy");
+  if(next==="predictions"){
+    if(part==="replay"&&snapshot.lab?.destinations)openTradeReplay();
+    else openScores(part==="accuracy");
+  }
   controls();
   if(!keep&&!explicit&&views.has(next)&&[...$("sort").options].some(o=>o.value===views.get(next).values.sort))$("sort").value=views.get(next).values.sort;
   render();
@@ -585,7 +588,8 @@ function controls(){
 
 
   options($("rolePick"),[...roles,"Pitchers"].map(r=>[r,r==="Pitchers"?"All pitchers":r==="All roles"?r:r+"s"]),role);
-  $("windowBox").hidden=roster||(!moves&&$("basis").value!=="acquisitions");
+  $("windowBox").hidden=roster;
+  $("window").disabled=!moves&&$("basis").value!=="acquisitions";
   const bat=role==="Hitter";let keys=role==="All roles"?["season","custom"]:bat?["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","defense","versatility","custom"]:["season","runprevention","command","misses","allowed","fastball","extensionAll","delivery","arm","trajectory","balltypes","expectedContact","value","stuff","pitch","release","custom"];
 
   const foreign=international||(playerView&&(active?.international||active?.sourceLeague))||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international");
@@ -770,7 +774,7 @@ for(const player of snapshot.players){
 function windowLabel(org,period=$("window").value){
   if(period!=="tenure")return period+" days";
   const lead=snapshot.leadership?.[org];
-  return lead?lead.name+" · since "+lead.start:"Since front office change";
+  return lead?lead.kind+" · "+lead.name+" · since "+lead.start+(+org===142?" (approx.)":""):"Since leadership change";
 }
 
 function buildTransactionRows(){
@@ -1217,34 +1221,77 @@ function comparisonHeader(row){
   return box;
 }
 
-function percentileTable(row,names,units,groupNames,indices){
+let showRaw=preference("bt.comparison")==="stats";
+function comparisonDisplay(header,row,contributors){
+  const switcher=element("div",null,"measureSwitch");
+  const buttons=[],tables=[],memo=new Map();
+  const note=element("small");
+  function update(){
+    buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(showRaw===!!i)));
+    for(const paint of tables)paint();
+    note.textContent=showRaw?"Club = average of measured peers. Rate gaps use percentage points. Fit stays percentile-based.":
+      "Club = average percentile. Gaps use percentile points.";
+  }
+  for(const [i,text] of ["Percentiles","Stats"].entries()){
+    const b=button(text,()=>{showRaw=!!i;remember("bt.comparison",showRaw?"stats":"percentiles");update();});
+    buttons.push(b);switcher.append(b);
+  }
+  switcher.setAttribute("role","group");
+  switcher.setAttribute("aria-label","Player and club comparison");
+  header.append(switcher,note);
+  update();
+  function raw(i){
+    if(memo.has(i))return memo.get(i);
+    const col=row.columns?.[i],player=row.data.values[i];
+    const values=[];
+    for(const q of contributors){
+      if(col&&!Number.isFinite(metricRank(q,col.key)))continue;
+      const v=col?statValue(q,col.key):FitModel.profile(q,preset)?.values[i];
+      if(Number.isFinite(v))values.push(v);
+    }
+    if(!Number.isFinite(player)||!values.length)return null;
+    const club=values.reduce((sum,v)=>sum+v,0)/values.length;
+    const gap=row.neighbors?values.reduce((s,v)=>s+Math.abs(v-player),0)/values.length:Math.abs(player-club);
+    const lo=Math.min(player,...values),hi=Math.max(player,...values);
+    const scale=v=>hi===lo?50:100*(v-lo)/(hi-lo);
+    const result={player,club,gap,a:scale(player),b:scale(club)};
+    memo.set(i,result);return result;
+  }
+  return {raw,tables};
+}
+
+function percentileTable(row,names,units,groupNames,display,indices){
   const table=element("table",null,"percentiles");
   const head=table.createTHead().insertRow();
-  for(const n of ["Percentile","Player","Club","Gap"])head.append(element("th",n));
+  for(const n of ["Metric","Player","Club","Gap"])head.append(element("th",n));
   const body=table.createTBody();
-  const metrics=names.split("|");
   const rawUnits=units.split("|");
-  metrics.forEach((n,i)=>{
+  names.split("|").forEach((n,i)=>{
     if(indices&&!indices.has(i))return;
-    const r=body.insertRow();
-    const label=groupNames[i]?groupNames[i]+" · "+n:n;
-    const h=element("th",label);
+    const r=body.insertRow(),unit=rawUnits[i];
+    const h=element("th",groupNames[i]?groupNames[i]+" · "+n:n);
     h.scope="row";
-    h.append(element("small",rawFmt(row.data.values[i],rawUnits[i])+(row.counts?" · "+row.counts[i]+" peers":"")));
-    const player=row.data.ranks[i],club=row.average[i];
-    r.append(h,...[player,club,row.gaps[i]].map(x=>element("td",x.toFixed(1))));
+    const sub=element("small");h.append(sub);r.append(h);
+    const cells=[r.insertCell(),r.insertCell(),r.insertCell()];
     const graph=body.insertRow().insertCell();
-    graph.colSpan=4;
-    graph.setAttribute("aria-hidden","true");
-    graph.className="plotCell";
-    const rail=element("div",null,"percentileRail");
-    rail.style.setProperty("--player",player+"%");
-    rail.style.setProperty("--club",club+"%");
-    const distance=element("i");
-    distance.style.left=Math.min(club,player)+"%";
-    distance.style.width=row.gaps[i]+"%";
-    rail.append(distance);
-    graph.append(rail);
+    graph.colSpan=4;graph.setAttribute("aria-hidden","true");graph.className="plotCell";
+    const rail=element("div",null,"percentileRail"),distance=element("i");
+    rail.append(distance);graph.append(rail);
+    const paint=()=>{
+      const player=row.data.ranks[i],club=row.average[i],raw=showRaw?display.raw(i):null;
+      const value=(v,j)=>unit==="%"&&j===2?(100*v).toFixed(1)+" pp":
+        unit==="int"&&!Number.isInteger(v)?v.toFixed(1):rawFmt(v,unit);
+      const text=showRaw?(raw?[raw.player,raw.club,raw.gap].map(value):["—","—","—"]):
+        [player,club,row.gaps[i]].map(v=>v.toFixed(1));
+      sub.textContent=(showRaw?"Percentile "+player.toFixed(1):rawFmt(row.data.values[i],unit))+
+        (row.counts?" · "+row.counts[i]+" peers":"");
+      cells.forEach((td,j)=>td.textContent=text[j]);
+      const a=raw?.a??player,b=raw?.b??club;
+      rail.hidden=showRaw&&!raw;
+      rail.style.setProperty("--player",a+"%");rail.style.setProperty("--club",b+"%");
+      distance.style.left=Math.min(a,b)+"%";distance.style.width=Math.abs(a-b)+"%";
+    };
+    display.tables.push(paint);paint();
   });
   return table;
 }
@@ -1316,7 +1363,11 @@ function showDetail(){
 
     const [,names,units]=row.columns?["",row.columns.map(c=>statTitle(c.key,p.role)).join("|"),row.columns.map(c=>metricUnit(c.key,p.role)).join("|")]:info(preset,p.role);
     const groupNames=preset==="blend"?selectedGroups.flatMap(g=>info(g.key,p.role)[1].split("|").map(()=>info(g.key,p.role)[0])):[];
+    const contributorIds=row.ids?row.ids:row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
+    const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
+    if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
     const header=comparisonHeader(row);
+    const display=comparisonDisplay(header,row,contributors);
     const metrics=names.split("|");
     if(metrics.length>1&&!row.columns){
       const close=row.gaps.indexOf(Math.min(...row.gaps));
@@ -1324,13 +1375,13 @@ function showDetail(){
       if(close!==far){
         const metric=i=>(groupNames[i]?groupNames[i]+" · ":"")+metrics[i];
         const summary=element("p",null,"gapNote");
-        summary.append(element("strong",metric(close)), " is the closest match ("+row.gaps[close].toFixed(1)+" points). ",
+        summary.append(element("strong",metric(close)), " is the closest percentile match ("+row.gaps[close].toFixed(1)+" points). ",
           element("strong",metric(far))," has the widest gap ("+row.gaps[far].toFixed(1)+" points).");
         header.append(summary);
       }
     }
     if(row.columns){
-      header.append(element("small",row.columns.length+" of "+row.count+" metrics compared · Each gap is in percentile points."));
+      header.append(element("small",row.columns.length+" of "+row.count+" metrics compared · Category scores use percentiles."));
       const groups=element("div",null,"fitSlices");
       for(const k of new Set(row.columns.map(c=>c.category))){
         const indices=row.columns.flatMap((c,i)=>c.category===k?[i]:[]);
@@ -1339,17 +1390,14 @@ function showDetail(){
         if(preset!=="complete")part.open=true;
         label.append(element("strong",score.toFixed(1)));part.append(label);
         part.ontoggle=()=>{
-          if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,new Set(indices)));
+          if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,display,new Set(indices)));
         };
         groups.append(part);
       }
       box.prepend(header,groups);
-    }else box.prepend(header,percentileTable(row,names,units,groupNames));
+    }else box.prepend(header,percentileTable(row,names,units,groupNames,display));
     const expl=explanations[preset]||(pitches[preset]?explanations.pitch:preset.startsWith("release_")?explanations.release:null);
     if(expl) box.append(expandable("What these stats mean",element("p",expl)));
-    const contributorIds=row.ids?row.ids:row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
-    const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
     const contributorBox=element("div",null,"contributors");
     const renderContributors=limit=>{
       contributorBox.replaceChildren();
@@ -1502,6 +1550,16 @@ searchHints();
 narrowHeader.addEventListener("change",searchHints);
 setupDirectory();
 setupMenus();
+$("showReplay").hidden=!snapshot.lab?.destinations;
+$("showReplay").onclick=()=>openTradeReplay(true);
+for(const [id,name] of entries){
+  const lead=snapshot.leadership?.[id];
+  if(!lead)continue;
+  const item=button("",()=>{ClubStudy.open("moves");FanDesk.goClub("strategy",id);});
+  item.append(element("strong",name),element("span",lead.start+(+id===142?" (approx.)":"")+" · "+lead.kind+" · "+lead.name));
+  if(lead.kind==="Control")item.append(element("small","Baseball · "+lead.executive+" since "+lead.appointed));
+  $("allDates").append(item);
+}
 $("showScores").onclick=()=>openScores(true,true);
 $("showProjections").onclick=()=>{openScores(false,true);openForecast();};
 document.querySelectorAll("[data-kind]").forEach(a=>a.onclick=e=>{
@@ -1530,7 +1588,7 @@ function routeFromHash(){
     if(views.get("market")?.values.target===key){navigate("market");return;}
     openClubView(Number(key),"market");return;
   }
-  const part=["growth","parks","transform"].includes(section)&&/^\d+$/.test(key)?key:["home","control","needs","partners","strategy","deadline"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&key==="accuracy"||section==="transactions"&&["signings","trades"].includes(key)?key:"";
+  const part=["growth","parks","transform"].includes(section)&&/^\d+$/.test(key)?key:["home","control","needs","partners","strategy","deadline"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&["accuracy","replay"].includes(key)||section==="transactions"&&["signings","trades"].includes(key)?key:"";
   if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
   navigate(section||"market",false,!!key&&!part,part);
 }

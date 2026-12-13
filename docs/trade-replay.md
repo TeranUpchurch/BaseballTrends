@@ -1,0 +1,13 @@
+# Trade destination replay
+
+Open Predictions → Trade replay. This answers where a player landed, conditional on a trade. It does not estimate whether he would move. Each player counts separately, including teammates in packages. Small gains can depend on a single deal.
+
+- Deadline uses the July 1 roster, stats through June 30 and the first qualifying trade after July 1 through that year's deadline. Match the sender to the roster. Compare [MLB standings](https://www.mlb.com/standings/2026/08/02) from the previous day with the same date in the [FanGraphs archive](https://www.fangraphs.com/standings/playoff-odds?date=2026-08-02&season=2026). Require matching records. The alternative simulation samples 5,000 independent finishes with a Beta(35,35) prior, random ties, division winners and the year's wild card count. It ignores schedule strength and injuries.
+- Winter uses November 1 through February 28, final records, and the season performance cohort. Use the first qualifying trade or signing and keep trades. Always exclude the actual sender. The two cohorts differ and should be judged against their own baselines.
+- Need is low prior workload at the player's position. Active buyers adds net earlier July trades of rostered players to need and odds. Buyer & seller adds winning percentage, bubble proximity, interactions of odds with seller elimination chance, need, volume and performance. These are proxies for intent.
+- Start with 2021. Refit conditional logistic models each year on earlier seasons. Choose L2 per variant on earlier rolling log loss, then mark the earlier first-place leader within each odds source. The final year is held out from these choices. Ties split credit. Pooled scores include tuning seasons. A uniform pick gets 1/29. Individual ranks use midranks with team ID breaking display ties.
+- Run `python -B research/partners_study.py --collect` after building the existing historical season, July roster and transaction caches. Omit the flag for offline builds. Keep raw archives local. Publish only the validated replay, including public player names for historical results. No daily calls to the odds archive.
+
+The strongest pooled deadline result was need plus simulated odds (31 of 449). The same specification with archived odds got 28. The latest summer contributed nine and eight correct first picks respectively across 103 players. Avoid transferring that signal into the winter forecast.
+
+In the market, Stats uses the same contributing peers as Percentiles. Rate gaps use percentage points. The club value is a mean of player values. Nearest comparisons average absolute differences, which can exceed the distance to the displayed mean.
