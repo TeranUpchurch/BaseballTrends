@@ -24,7 +24,12 @@ const assert=require("node:assert/strict");
     await choose("target","111");
     assert(await page.evaluate(()=>lastRows.every((r,i)=>r.org===111&&!r.destination&&
       (r.score==null||(!i||r.score<=lastRows[i-1].score)&&r.columns.length>0))));
+    await choose("rolePick","Pitchers");
+    assert.equal(await page.inputValue("#rolePick"),"Pitchers");
+    await page.click("#rankOptions");
+    await page.click('#marketNeeds [aria-label="All roles"]');
     await page.click('#marketNeeds [aria-label="All pitchers"]');
+    await page.click("#rankOptions");
     assert(await page.evaluate(()=>new Set(lastRows.map(r=>r.player.role)).size===2&&lastRows.every(r=>r.player.role!=="Hitter")));
     for(const key of ["groundSearch","slotSearch","highSlotSearch","rangeSearch","gloveSearch"]){
       await choose("marketSkill",key);

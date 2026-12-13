@@ -4,6 +4,8 @@
 
 Baseball Trends compares player tendencies with the percentile averages of all 30 MLB organizations. Explore free agents, search a player, compare farm systems, or see how a recent acquisition lined up with its destination. Every score has a metric breakdown. The project measures similarity. A score of 90 means a ten-point average percentile gap and says nothing about the probability of a signing.
 
+Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select a role under **Available MLB fits**. **See full ranking** opens that club’s free agents with the same role. Select a player, then **Closest match** or **Biggest difference** to open a category. Switch between **Stats** and **Percentiles** in Fit or All metrics. Use All metrics to search for a specific stat. Gaps between rates use percentage points.
+
 Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Shortlist** to re-rank your saved players against any club. Select **Export CSV** for the complete filtered ranking. On the result list, arrow keys move focus and Enter opens the focused player or organization.
 
 [Player fits](https://baseballtrends.pages.dev/#player) starts with all measured metrics. Switch profiles, adjust category weights or choose a chart style. On [Predictions](https://baseballtrends.pages.dev/#predictions), select Trade scenarios and a destination to rank potential acquisitions. See [research, accuracy and limitations](winter.md).

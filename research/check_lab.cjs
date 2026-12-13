@@ -9,7 +9,7 @@ const assert=require("node:assert/strict");
   p.on("pageerror",e=>{errors.push(e.message);console.error(e.message,e.stack?.slice(0,240))});
   p.setDefaultTimeout(12000);
   const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53324/";
-  const go=async path=>{await p.goto(url+"#"+path);await p.waitForFunction(v=>document.body.dataset.section===v,path.split("/")[0]);};
+  const go=async path=>{await p.goto(url+"#"+path);await p.waitForFunction(v=>document.body.dataset.section===v&&!document.querySelector('#fanDesk [role=status]'),path.split("/")[0]);};
   const desk=p.locator("#fanDesk");
   const click=label=>desk.getByText(label,{exact:true}).first().click();
   const choose=(label,v)=>desk.locator('[aria-label="'+label+'"]').selectOption(v);

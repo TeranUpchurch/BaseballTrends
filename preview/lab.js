@@ -32,9 +32,33 @@ const PlayerLab=(()=>{
       if(supports(p,mode))box.append(button(title+(target?" · "+clubCodes[target][0]:""),()=>open(p,mode,target),"seeMetrics"));
     }
   }
+  const pending=new Map();
+  function loadStudy(mode,stub,box,redraw){
+    const status=note(mode==="parks"?"Loading spray charts…":"Loading pitcher projections…");
+    status.setAttribute("role","status");
+    box.append(status);
+    if(!pending.has(mode)){
+      const request=fetch(stub.asset,{credentials:"omit"}).then(async response=>{
+        if(!response.ok)throw Error("Unavailable study");
+        const table=await response.json();
+        const key=mode==="parks"?"batters":"profiles";
+        if(!table?.[key]||!Object.keys(stub[key]).every(id=>Object.hasOwn(table[key],id))||
+            !(mode==="parks"?table.layout:table.quality))throw Error("Incomplete study");
+        snapshot.lab[mode]=table;
+      }).finally(()=>pending.delete(mode));
+      pending.set(mode,request);
+    }
+    const active=()=>view===mode&&status.isConnected;
+    pending.get(mode).then(()=>{if(active())redraw();},()=>{
+      if(!active())return;
+      status.textContent="This study couldn’t load. ";
+      status.append(button("Retry",redraw));
+    });
+  }
   function draw(ui){
     const {box,card,row,select,redraw}=ui;
     if(!snapshot.lab){box.append(card("Research data unavailable for this season."));return;}
+    if(snapshot.lab[view]?.asset)return loadStudy(view,snapshot.lab[view],box,redraw);
     if(view==="mechanics"){mechanics(ui);return;}
     if(view==="deadline"){deadline(ui);return;}
     if(view==="growth"){

@@ -32,12 +32,16 @@ const FanDesk=(()=>{
   const moves=()=>[...snapshot.transactions].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
   const groups=new Map();
   function fit(p,id){
+    if(view==="home"){
+      const pool=getGroups(p,"system",latestDate,"complete","all");
+      return WideFit.match(p,Number(id),pool,{})?.score??null;
+    }
     if(!groups.has(p.role))groups.set(p.role,FitModel.buildGroups(snapshot.players,p.role,"season"));
     return FitModel.compare(p,Number(id),groups.get(p.role),"season",-1)?.score??null;
   }
   function score(n){
     const value=node("strong",n==null?"Unrated":n.toFixed(1),"fanScore");
-    value.title="Season fit out of 100";return value;
+    value.title=view==="home"?"All metrics fit out of 100":"Season fit out of 100";return value;
   }
   function identity(p){
     const block=node("div");
@@ -111,11 +115,12 @@ const FanDesk=(()=>{
     actions.append(button("Team needs",()=>goClub("needs",team)),button("Control calendar",()=>goClub("control",team)));
     actions.firstChild.textContent="Roster & trends";hero.append(actions);box().append(hero);
     const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),feed=card("Recent moves"),watch=card("On your radar");
-    targets.append(select("Target role",[["","All roles"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
-    const top=known().filter(p=>p.free&&p.level==="MLB"&&(!need||need===p.role)).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    targets.append(select("Target role",[["","All roles"],["Pitchers","All pitchers"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
+    const top=known().filter(p=>p.free&&!p.international&&FitModel.inLevel(p,"mlb")&&fitsRole(p,need||"All roles")).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name)).slice(0,5);
     for(const [p,n] of top)targets.append(row(identity(p),score(n),save(p)));
     if(!top.length)targets.append(node("p","No scored free agents for this role."));
-    targets.append(node("small","Season fit out of 100 · All levels contribute to the club profile."));
+    targets.append(node("small","All metrics · Overall system · Fit out of 100"),
+      button("See full ranking →",()=>openClubView(team,"market",need),"fanPrimary"));
     timeline(feed,events,"club."+team,5);
     const watching=known().filter(p=>saved.has(profileKey(p))||state.lists.some(l=>l.keys.includes(profileKey(p))));
     for(const p of watching.slice(0,6))watch.append(row(identity(p),score(fit(p,team))));

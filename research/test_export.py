@@ -40,6 +40,27 @@ class ExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"Unexpected public asset"):
                     build_public.main()
 
+    def test_research_assets_are_separate_and_versioned(self):
+        sample=dict(players=[],internationalPlayers=[],transactions=[],refresh={},lab={
+            "parks":{"batters":{"123":[111222333]},"layout":{}},
+            "transform":{"profiles":{"456":[444555666]},"quality":{}}
+        })
+        # Test packing independently from the full MLB feed schema.
+        with patch.object(build_public,"validate_snapshot"):
+            files=build_public.pages_export(sample)
+            scripts=b"".join(blob for name,blob in files.items() if name.startswith("data-") and name.endswith(".js"))
+            for mode,key in (("parks","batters"),("transform","profiles")):
+                name,= [n for n in files if n.startswith("data-"+mode+"-")]
+                self.assertIn(name.encode(),scripts)
+                self.assertEqual(json.loads(files[name]),sample["lab"][mode])
+                player,=sample["lab"][mode][key]
+                self.assertIn(('"'+player+'":1').encode(),scripts)
+                self.assertNotIn(str(sample["lab"][mode][key][player][0]).encode(),scripts)
+                self.assertNotIn(name.encode(),files["index.html"])
+            sample["lab"]["parks"]["batters"]["123"].append(42)
+            changed=build_public.pages_export(sample)
+            self.assertEqual(len(set(files)-set(changed)),2)
+
     def test_pages_export_only_serves_reviewed_data(self):
         sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
                     refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})

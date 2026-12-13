@@ -24,6 +24,10 @@ node research/check_winter.cjs
 node research/check_strategy.cjs
 ```
 
+## Market journey
+
+Run `node research/check_journey.cjs --live` against the deployed site. The test runs in a fresh browser context, switches among 30 clubs, rotates roles and widths, and checks scores and display modes. It blocks one study request inside the browser to verify retry. Without the flag, serve a generated Pages export on loopback port 53325. The single-file preview on 53324 does not exercise lazy loading. See the [product review](refinement.md).
+
 ## Optional activity fixture
 
 The activity counter is dormant. When enabled in the server-backed Sites build, it records one daily row with page loads, visits to the seven research sections and explicit result selections. Shortlist membership and visits to the shortlist stay private. Read `daily_activity` through the **Sites database tools** for the deployed project. Ask Codex in the owning workspace to “Show Baseball Trends daily activity for the last seven UTC days, totals by section and the busiest day.” The table is private. There is no public reporting route. A static build has no collection endpoint.

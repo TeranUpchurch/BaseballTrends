@@ -99,14 +99,17 @@ function metricRows(p,peers){
     const value=statValue(p,key);
     const raw=key==="stats:inningsPitched"?p.stats.inningsPitched:rawFmt(value,metricUnit(key,p.role));
     const rank=metricRank(p,key);
-    let n=0,sum=0;
+    const ranks=[],values=[];
     for(const q of peers){
-      const other=metricRank(q,key);
-      if(Number.isFinite(other)){sum+=other;n++;}
+      const other=metricRank(q,key),stat=statValue(q,key);
+      if(Number.isFinite(other))ranks.push(other);
+      if(Number.isFinite(stat)&&(Number.isFinite(other)||!Number.isFinite(rank)))values.push(stat);
     }
-    const mean=n>=3?sum/n:null;
-    const gap=Number.isFinite(mean)&&Number.isFinite(rank)?Math.abs(mean-rank):null;
-    return {key,name,source,label,raw,rank,mean,n,gap,sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
+    const nearest=$("basis").value==="neighbors";
+    const {club:mean,gap}=compareValues(rank,ranks.length>=3?ranks:[],nearest);
+    const stats=compareValues(value,values.length>=3?values:[],nearest);
+    return {key,name,source,label,raw,rank,mean,n:ranks.length,gap,stats,rawCount:values.length,
+      unit:metricUnit(key,p.role),sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
   });
 }
 function allMetrics(p,row){
@@ -129,7 +132,8 @@ function allMetrics(p,row){
   const summary=element("p"),results=element("div");
   summary.setAttribute("role","status");
   const context=element("small");
-  panel.append(controls,context,summary,results);
+  const format=element("div");
+  panel.append(controls,context,format,summary,results);
   let metrics=[];
   function display(){
     const query=clean(search.value.trim());
@@ -141,25 +145,25 @@ function allMetrics(p,row){
       const key=sort==="high"?"rank":"gap";
       selected.sort((a,b)=>Scout.order(a[key],b[key],sort==="near"));
     }
-    const count=selected.filter(m=>m.gap!=null).length;
+    const count=selected.filter(m=>(showRaw?m.stats.gap:m.gap)!=null).length;
     summary.textContent=selected.length+" of "+metrics.length+" stats · "+count+" comparable. "+(org.value?
-      "Each club mean uses at least 3 other players with that stat. A dash means insufficient data.":"Choose a club for percentile gaps.");
+      "Each club mean uses at least 3 other players with that stat. A dash means insufficient data.":"Choose a club to see gaps.");
     results.replaceChildren();
     if(!selected.length){results.append(element("p","No matching stats. Clear the search or choose All metrics."));return;}
     const table=element("table",null,"metricTable");
     const head=table.createTHead().insertRow();
-    for(const text of ["Metric · value","Player","Club","Gap"])head.append(element("th",text));
+    for(const text of ["Metric","Player","Club","Gap"])head.append(element("th",text));
     const body=table.createTBody();
     const number=x=>Number.isFinite(x)?x.toFixed(1):"—";
     for(const m of selected){
       const tr=body.insertRow(),name=element("th",m.name);
       name.scope="row";
-      name.append(element("small",m.raw+" · "+m.source+(m.sample?" · n="+m.sample:"")));
-      const mean=element("td",number(m.mean));
-      mean.append(element("small","n="+m.n));
-      const gap=element("td",number(m.gap));
+      name.append(element("small",(showRaw?"Percentile "+number(m.rank):m.raw)+" · "+m.source+(m.sample?" · n="+m.sample:"")));
+      const mean=element("td",showRaw?comparisonValue(m.stats.club,m.unit):number(m.mean));
+      mean.append(element("small","n="+(showRaw?m.rawCount:m.n)));
+      const gap=element("td",showRaw?comparisonValue(m.stats.gap,m.unit,true):number(m.gap));
       if(m.gap!=null)gap.className=m.gap<=5?"near":m.gap>=25?"far":"";
-      tr.append(name,element("td",number(m.rank)),mean,gap);
+      tr.append(name,element("td",showRaw?m.raw:number(m.rank)),mean,gap);
     }
     results.append(table);
   }
@@ -173,11 +177,16 @@ function allMetrics(p,row){
     choices=[["","All metrics","Sources"],...sources.map(s=>[s,s,"Sources"]),
       ...[...groups].map(([name,cat])=>["group:"+name,name,cat])];
     group.showChoice(choices.find(([k])=>k===selectedGroup)[1]);
-    display();
+    if(format.childElementCount)display();
   }
   org.onchange=load;
   search.oninput=order.onchange=display;
   load();
+  comparisonSwitch(format,()=>{
+    order.querySelector('[value="near"]').textContent=showRaw?"Closest percentile":"Closest first";
+    order.querySelector('[value="far"]').textContent=showRaw?"Widest percentile gap":"Widest gap";
+    display();
+  });
   return panel;
 }
 
