@@ -215,6 +215,45 @@ const FanDesk=(()=>{
     }
     return Boolean(team);
   }
+  function returnsFor(p,id){
+    const seller=p.forecast.previous;
+    const panel=node("details",null,"returnIdeas");
+    panel.append(node("summary","Potential returns from "+orgs[id]));
+    panel.ontoggle=()=>{
+      if(!panel.open||panel.childElementCount>1)return;
+      const table=depths(),price=Office.asset(p,terms,{season})?.value;
+      const seen=new Set();
+      const candidates=[];
+      for(const q of snapshot.players){
+        if(!q.activeRoster||q.org!==id||q.free||terms[q.id]?.restriction||q.discoverable===false||seen.has(q.id))continue;
+        const pos=Office.position(q),need=table[seller]?.[pos],supply=table[id]?.[pos];
+        if(!need||need.score<50||!supply)continue;
+        const asset=Office.asset(q,terms,{season});
+        if(!asset||asset.value<=0||asset.minor&&!asset.rank)continue;
+        seen.add(q.id);
+        const balance=price>0?1-Office.gap(price,asset.value):0;
+        const score=need.score-supply.score*.4+balance*60;
+        candidates.push({q,pos,need,asset,score});
+      }
+      candidates.sort((a,b)=>b.score-a.score);
+      panel.append(node("p","Current roster ideas for "+orgs[seller]+". Ranked by need, depth and estimated value balance. Availability and acceptance are unknown. Separate from the November replay."));
+      for(const minor of [false,true]){
+        const subset=candidates.filter(c=>!!c.asset.minor===minor).slice(0,3);
+        if(!subset.length)continue;
+        panel.append(node("strong",minor?"Ranked prospects":"Major leaguers"));
+        for(const {q,pos,need,asset} of subset){
+          const info=node("div");
+          info.append(personLink(q),node("small",pos+" · "+q.level+" · Need #"+need.rank+" · "+money(asset.value)+" est."));
+          panel.append(row(info,button("Try swap",()=>{
+            team=String(id);sides=[team,String(seller)];packages=[[q],[p]];
+            levels=[minor?"MiLB":"MLB","MLB"];edits={};scenarios={};assumptions={season};navigate("trade");
+          })));
+        }
+      }
+      if(!candidates.length)panel.append(node("p","No eligible assets found at the seller’s higher-need positions."));
+    };
+    return panel;
+  }
   function startTarget(p){
     sides=[team,String(p.org)];packages=[[],[p]];edits={};scenarios={};navigate("trade");
   }
@@ -312,6 +351,7 @@ const FanDesk=(()=>{
     if(!g.players.length)detail.append(node("p","No MLB primary-position profiles here. Check secondary positions on the roster."));
     for(const p of [...g.players].sort((a,b)=>b.sample-a.sample)){
       const item=identity(p);item.append(node("small",contractText(p)));
+      if(p.tracking?.defense)item.append(node("small",p.performanceYear+" · "+signedRun(p.tracking.defense.values[0])+" fielding runs"));
       detail.append(row(item,node("strong",p.performanceYear===season&&p.fg?.WAR!=null?p.fg.WAR.toFixed(1)+" WAR":"—")));
     }
     const rankings=node("details",null,"officeBreak");
@@ -637,5 +677,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,start,openClub,goClub,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

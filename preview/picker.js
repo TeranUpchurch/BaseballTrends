@@ -20,6 +20,7 @@ const StatPicker=(()=>{
       if(/WAR|WPA|wRC|RAR|RA9|SIERA|FIP|Clutch|Wins|Defense|Offense/.test(group))return "Value & results";
       return "Other FanGraphs";
     }
+    if(group==="defense"||group.startsWith("glove"))return "Running & fielding";
     const trait=group.split("_")[0];
     if(pitches[group]||["shape","velocity","fastball"].includes(trait))return "Velocity & movement";
     if(["arm","delivery","release","spin","extension","extensionAll","origin","effective"].includes(trait))return "Release & spin";

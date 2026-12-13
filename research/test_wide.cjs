@@ -28,3 +28,10 @@ const near=wide.match(p,111,wide.build(peers,p,"complete",true),{});
 assert.equal(near.neighbors.length,3);
 assert(near.counts.every(n=>n===3));
 console.log("Sparse player fits, zeroes, coverage, self-exclusion, category weights and neighbors passed.");
+
+const shared=wide.index(peers);
+const indexed=wide.forPlayer(shared,p,"complete",false);
+assert.equal(wide.best(indexed,p,{},null),111);
+assert.equal(wide.match(p,111,indexed,{}).score,match().score);
+assert.equal(wide.match(p,111,wide.forPlayer(shared,p,"complete",true),{}).score,
+  wide.match(p,111,wide.build(peers,p,"complete",true),{}).score);

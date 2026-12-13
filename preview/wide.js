@@ -3,11 +3,12 @@
 // Sparse, player-specific profiles. Missing observations never become zeroes.
 const WideFit=(()=>{
   const labels={complete:"All metrics",overall:"Overall stats",arsenal:"Pitch arsenal",motion:"Overall mechanics",
-    execution:"Command & misses",approach:"Plate discipline & contact",impact:"Power & batted ball",running:"Speed & versatility",body:"Physical profile"};
+    execution:"Command & misses",approach:"Plate discipline & contact",impact:"Power & batted ball",running:"Speed & versatility",body:"Physical profile",fielding:"Defense"};
   function section(key,bat){
     const [source,k]=key.split(":");
     if(source==="bio")return "body";
     if(source==="track"){
+      if(k==="defense"||k.startsWith("glove"))return "fielding";
       if(["season","production","value","runprevention","expected"].includes(k))return "overall";
       if(bat){
         if(["speed","baserunning","versatility"].includes(k))return "running";
@@ -63,6 +64,87 @@ const WideFit=(()=>{
     }
     const min=Math.ceil(.6*Math.max(1,...rows.map(r=>r.n)));
     return rows.filter(r=>r.n>=min).sort((a,b)=>b.score-a.score);
+  }
+  // Market-wide queries reuse club measurements across candidates. Construct
+  // only the requested columns and leave the subject out of every club pool.
+  function index(pool){
+    const clubs=new Map();
+    for(const q of pool){
+      if(!q.org||(!q.ranks&&!q.tracking))continue;
+      if(!clubs.has(q.org))clubs.set(q.org,new Map());
+      const club=clubs.get(q.org);
+      if(club.has(q.id))continue;
+      club.set(q.id,q);
+    }
+    const shared=new Map();
+    for(const [org,club] of clubs){
+      const cells=new Map();
+      shared.set(org,{members:club,cell(key){
+        if(!cells.has(key)){
+          const entries=[];
+          for(const q of club.values()){
+            const value=metricRank(q,key);
+            if(Number.isFinite(value))entries.push([q.id,value]);
+          }
+          entries.total=entries.reduce((s,v)=>s+v[1],0);
+          cells.set(key,entries);
+        }
+        return cells.get(key);
+      }});
+    }
+    return shared;
+  }
+  // Score all destinations with sufficient coverage once per set of weights.
+  // Expand the winning row only, retaining full breakdowns on demand.
+  function best(groups,p,weights,previous){
+    if(groups.nearest)return null;
+    const config=JSON.stringify([weights,previous]);
+    if(!groups.shared.results)groups.shared.results=new WeakMap();
+    const saved=groups.shared.results.get(p);
+    if(saved?.config===config)return saved.club;
+    let club=null,score=-Infinity;
+    for(const [org,team] of groups.shared){
+      let cost=0,mass=0;
+      for(const c of groups.columns){
+        const values=team.cell(c.key);
+        let n=values.length,sum=values.total;
+        if(team.members.has(p.id)){
+          const self=values.find(([id])=>id===p.id);
+          if(self){sum-=self[1];n--;}
+        }
+        if(n<3)continue;
+        const w=weights[c.category]||1;
+        cost+=Math.abs(c.rank-sum/n)*w;mass+=w;
+      }
+      if(!mass)continue;
+      const value=100-cost/mass;
+      if(org===previous){club=org;break;}
+      if(value>score||value===score&&orgs[org].localeCompare(orgs[club])<0){club=org;score=value;}
+    }
+    groups.shared.results.set(p,{config,club});
+    return club;
+  }
+  function forPlayer(shared,p,key,nearest){
+    const columns=profile(p).filter(c=>key==="complete"||c.category===key);
+    const groups=new Map();
+    return {shared,columns,nearest,get(org){
+      const club=shared.get(org);
+      if(!club||groups.has(org))return groups.get(org);
+      const ids=new Set(),peers=new Map();
+      const cells=columns.map(({key},i)=>{
+        const all=club.cell(key);
+        const cell=club.members.has(p.id)?all.filter(([id])=>id!==p.id):all;
+        for(const [id,value] of cell){
+          ids.add(id);
+          if(!nearest)continue;
+          if(!peers.has(id))peers.set(id,{id,count:0,values:Array(columns.length).fill(null)});
+          const peer=peers.get(id);peer.values[i]=value;peer.count++;
+        }
+        return cell;
+      });
+      groups.set(org,{columns,cells,ids,nearest,peers:[...peers.values()]});
+      return groups.get(org);
+    }};
   }
   function build(pool,p,key,nearest){
     const columns=profile(p).filter(c=>key==="complete"||c.category===key);
@@ -124,7 +206,7 @@ const WideFit=(()=>{
   function editor(panel,p){
     panel.append(element("strong","Category weights"),element("p","Every measured metric starts at 1. Adjust its category multiplier below."));
     const grid=element("div",null,"weightsGrid");
-    for(const k of choices(p).slice(1)){
+    for(const k of (p?choices(p):Object.keys(labels)).slice(1)){
       const label=element("label",labels[k]),input=element("input");
       input.type="number";input.min=1;input.max=10;input.value=adjustments[k]||1;
       input.onchange=()=>{input.value=adjustments[k]=Math.min(10,Math.max(1,Math.round(Number(input.value)||1)));page=0;chosen=null;render();};
@@ -132,7 +214,7 @@ const WideFit=(()=>{
     }
     panel.append(grid,button("Equal weights",()=>{adjustments={};controls();render();}));
   }
-  return {similar,build,match,labels,choices,profile,editor};
+  return {best,index,forPlayer,similar,build,match,labels,choices,profile,editor};
 })();
 
 function drawFitGraph(list,legend,start,size){

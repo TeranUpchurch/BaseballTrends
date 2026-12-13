@@ -4,7 +4,8 @@
 const ClubStudy=(()=>{
   const traits=["Fastball extension","Arm angle","Fastball velocity","Fastball spin","Whiffs","Chase induced","Strikeouts",
     "Peak exit velocity","Hard-hit rate","Barrel rate","Expected wOBA","Expected ISO","Walk rate","Sprint speed","Pitchers selected","High school picks"];
-  const pages={moves:"Acquisitions",draft:"Draft",grades:"Scouting grades",pressure:"Roster pressure",watch:"Trade watch",depth:"Depth & pay"};
+  const pages={moves:"Acquisitions",field:"Defense",draft:"Draft",grades:"Scouting grades",pressure:"Roster pressure",watch:"Trade watch",depth:"Depth & pay"};
+  let field=0;
   let regime="all";
   let tab="moves",years="5",market="-1",role="pit",type="prospects",level="all",focus="",region="team",query="";
   const intel=()=>snapshot.strategy;
@@ -34,6 +35,7 @@ const ClubStudy=(()=>{
     if(!data){box.append(card("Waiting for the season research snapshot."));return;}
     const nav=element("div",null,"fanBar studyTabs");
     for(const [k,label] of Object.entries(pages)){
+      if(!snapshot.exchange&&k==="field")continue;
       if(!snapshot.lab&&["grades","pressure"].includes(k))continue;
       const b=button(label,()=>{open(k);redraw();});
       b.setAttribute("aria-pressed",String(tab===k));nav.append(b);
@@ -48,6 +50,27 @@ const ClubStudy=(()=>{
     };
     const note=text=>element("p",text,"officeNote");
     const grid=element("div",null,"fanGrid studyGrid");
+    if(tab==="field"){
+      const prior=snapshot.exchange.prior;
+      const overview=card("Defense in acquisitions"),compare=card(fieldPositions[field]+" · League comparison");
+      overview.append(note("Five winters · Position-adjusted fielding percentiles of incoming players, compared with other movers at that position. Select a row to compare teams."));
+      for(const [i,label] of fieldPositions.entries()){
+        const [n,pct,gap]=prior[org][i];
+        const b=button(label,()=>{field=i;redraw();});
+        b.setAttribute("aria-pressed",String(field===i));
+        overview.append(row(b,element("small",n>=3?"P"+Math.round(pct)+" · "+signedRun(gap)+" pts · n="+n:n+" measured · low sample")));
+      }
+      const ranks=entries.map(([id])=>[id,prior[id][field]]).filter(([,r])=>r[0]>=3).sort((a,b)=>b[1][2]-a[1][2]);
+      const wrap=element("div",null,"studyClubs");
+      for(const [j,[id,[n,pct,gap]]] of ranks.entries()){
+        wrap.append(row(button((j+1)+" · "+orgs[id],()=>ui.club(id)),element("small",signedRun(gap)+" pts · n="+n)));
+      }
+      if(!ranks.length)wrap.append(note("Too few measured acquisitions at this position."));
+      compare.append(wrap);
+      grid.append(overview,compare);
+      box.append(grid,note("2021–22 through 2025–26 · New clubs only. At least 200 innings, four same-position movers at other teams and three acquisitions per displayed trend. Gaps shrink toward zero by six average observations. Small samples describe recent moves, not scouting intent."));
+      return;
+    }
     if(tab==="pressure"){
       const records=snapshot.lab?.operations.pressure[org];
       if(!records){box.append(note("No dated roster study."));return;}

@@ -24,6 +24,7 @@ const Scout=(()=>{
 
 const moneyShort=n=>"$"+(n/1e6).toLocaleString("en-US",{maximumFractionDigits:2})+"M";
 const sorts={
+  frv:["Fielding run value",p=>p.tracking?.defense?.values[0],n=>signedRun(n)+" FRV"],
   fit:["Best fit"],name:["Name A–Z"],
   contract:["Projected contract",Scout.total,moneyShort],
   aav:["Projected AAV",p=>p.projection?.aav,moneyShort],
@@ -51,7 +52,7 @@ function sortMenu(){
     if(k==="fit")return view!=="roster";
     if(["contract","aav","affordable","projected"].includes(k))return market&&!intl;
     if(["war","salaryHigh","salaryLow"].includes(k))return !intl;
-    if(["ops","homers","steals"].includes(k))return ["Hitter","All roles"].includes(role);
+    if(["ops","homers","steals","frv"].includes(k))return ["Hitter","All roles"].includes(role);
     if(["era","whip","strikeouts"].includes(k))return role!=="Hitter";
     return true;
   });
@@ -60,7 +61,7 @@ function sortMenu(){
   for(const [label,items] of [
     ["Overview",["fit","name","age","senior","sample"]],
     ["Value & pay",["war","projected","contract","aav","affordable","salaryHigh","salaryLow"]],
-    ["Hitting",["ops","homers","steals"]],
+    ["Hitting & defense",["ops","homers","steals","frv"]],
     ["Pitching",["era","strikeouts","whip"]]
   ]){
     const group=element("optgroup");group.label=label;
@@ -93,8 +94,8 @@ let adjustments={};
 function weightEditor(){
   const panel=$("metricWeights");
   panel.replaceChildren();
-  if(WideFit.labels[preset]&&active){
-    if(preset==="complete")WideFit.editor(panel,active);
+  if(WideFit.labels[preset]){
+    if(preset==="complete")WideFit.editor(panel,view==="player"?active:null);
     else panel.append(element("p","Each measured stat counts equally. Choose All metrics to weight categories or Mix stat groups for custom weights."));
     return;
   }
@@ -148,7 +149,7 @@ function blendToggle(){
   }
   if(role==="All roles"){
     const ask=$("blendRole");ask.replaceChildren(element("strong","Choose a role to combine its metrics"));
-    for(const r of ["Hitter","Starter","Reliever"])ask.append(button(r+"s",()=>{role=r;openBlend();}));
+    for(const r of ["Hitter","Starter","Reliever","Pitcher"])ask.append(button(r+"s",()=>{role=r==="Pitcher"?"Pitchers":r;openBlend();}));
     ask.hidden=false;$("blendEditor").hidden=true;$("blendPanel").hidden=false;
     $("mix").setAttribute("aria-expanded","true");
   }else if(preset==="blend"){
@@ -215,7 +216,7 @@ function projectionFacts(p,box){
 // Quick filters use the same role and position fields as the full form.
 const marketNeeds=[
   ["All","All roles","All roles",""], ["Hitters","Hitters","Hitter",""],
-  ["SP","Starters","Starter",""], ["RP","Relievers","Reliever",""],
+  ["Pitchers","All pitchers","Pitchers",""], ["SP","Starters","Starter",""], ["RP","Relievers","Reliever",""],
   ["C","Catchers","Hitter","C"], ["IF","Infield","Hitter","IF"], ["OF","Outfield","Hitter","OF"]
 ];
 function activeSkill(){
@@ -242,8 +243,8 @@ function setupMarketNeeds(){
     if(skill){
       const bat=skill[3]==="Hitter";
       if(bat?$("position").value==="P":$("position").value!=="P")$("position").value="";
-      if(bat?role!=="Hitter":role==="Hitter"){
-        $("rolePick").value=bat?"Hitter":"All roles";
+      if(bat?role!=="Hitter":["Hitter","All roles"].includes(role)){
+        $("rolePick").value=bat?"Hitter":"Pitchers";
         $("rolePick").dispatchEvent(new Event("change"));return;
       }
     }
@@ -274,7 +275,7 @@ function updateMarketNeeds(){
   if(market&&picker.hidden)picker.value="";
   const skill=activeSkill(),pos=$("position").value;
   if(skill&&(skill[3]==="Hitter"?
-    role==="Starter"||role==="Reliever"||pos==="P":
+    role==="Pitchers"||role==="Starter"||role==="Reliever"||pos==="P":
     role==="Hitter"||(pos&&pos!=="P")))picker.value="";
   picker.classList.toggle("filtered",Boolean(picker.value));
   $("aavBox").hidden=!market||["milb","international"].includes($("marketRegion").value);

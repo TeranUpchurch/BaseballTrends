@@ -102,6 +102,8 @@ def attach(snapshot, root):
         attach_forecasts(snapshot,events.values(),tracker,offline=True)
     from landing_data import attach as add_landing
     add_landing(snapshot,root,stage)
+    from exchange_data import attach as add_exchange
+    add_exchange(snapshot,root)
     return snapshot
 
 
