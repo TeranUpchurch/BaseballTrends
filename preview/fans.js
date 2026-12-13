@@ -193,8 +193,16 @@ const FanDesk=(()=>{
       team=v;roleNeed="";history.replaceState(null,"","#"+next+(v?"/"+v:""));draw();
     }));
     if(team){
-      bar.append(button("Team dashboard",()=>openClub(team)),button(next==="needs"?"Control calendar":"Team needs",()=>goClub(next==="needs"?"control":"needs",team)),button("Simulate trade",()=>start(team)));
-      if(next!=="strategy")bar.append(button("Team tendencies",()=>{ClubStudy.open("moves");goClub("strategy",team);}));
+      bar.classList.add("clubHeader");
+      const actions=node("div",null,"fanBar clubActions");
+      const more=button("Team tools",()=>{
+        const expanded=more.getAttribute("aria-expanded")==="true";
+        more.setAttribute("aria-expanded",String(!expanded));
+      });
+      more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls","clubActions");
+      actions.id="clubActions";bar.append(more,actions);
+      actions.append(button("Team dashboard",()=>openClub(team)),button(next==="needs"?"Control calendar":"Team needs",()=>goClub(next==="needs"?"control":"needs",team)),button("Simulate trade",()=>start(team)));
+      if(next!=="strategy")actions.append(button("Team tendencies",()=>{ClubStudy.open("moves");goClub("strategy",team);}));
       document.title=orgs[team]+" · "+labels[next][0]+" · Baseball Trends";
     }
     box().append(bar);

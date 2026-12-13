@@ -73,7 +73,11 @@ function showForecast(){
   const heading=$("forecastListTitle");
   heading.replaceChildren(element("strong",rows.length+(free?" free agents":" scenarios")),element("small",candidates?"Candidate rank":club?"Share for "+orgs[club]:"Leading destination"));
   if(!rows.length){
-    detail.append(element("p","No eligible players match. Try another position or clear the search."));
+    forecastPick=null;
+    list.append(element("p","No eligible players match these filters.","empty"),button("Clear prediction filters",()=>{
+      $("forecastQuery").value=$("forecastPosition").value=$("forecastTeam").value="";showForecast();
+    }));
+    detail.append(element("p","Choose a player to see projected destinations."));
     return;
   }
   const selected=rows.find(row=>row.p===forecastPick)||rows[0];

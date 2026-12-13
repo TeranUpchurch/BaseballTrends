@@ -71,11 +71,23 @@ document.addEventListener("keydown",event=>{
   event.preventDefault();document.getElementById("search").focus();
  }
 });
+// Never display rankings assembled from a partial snapshot.
+let startupFailed=false;
+function startupNotice(message,failed=false){
+  const status=document.getElementById("loading");
+  if(!status||document.body.classList.contains("ready"))return;
+  startupFailed=startupFailed||failed;
+  const retry=document.createElement("button");
+  retry.type="button";retry.textContent="Retry";retry.onclick=()=>location.reload();
+  status.replaceChildren(document.createTextNode(message),retry);
+  status.classList.toggle("loaderror",startupFailed);
+  if(startupFailed)status.setAttribute("role","alert");
+}
 window.addEventListener("error",event=>{
- if(document.body?.classList.contains("ready"))return;
- const status=document.getElementById("loading");
- if(status && (event.target.tagName==="SCRIPT"||event.error)){
-  status.replaceChildren(document.createTextNode("Player data could not load. Refresh this page to try again."));
-  status.classList.add("loaderror");
- }
+  if(event.target?.tagName==="SCRIPT"||event.error){
+    startupNotice("Some site files didn’t load. Check your connection and retry.",true);
+  }
 },true);
+setTimeout(()=>{
+  if(!startupFailed)startupNotice("Still loading the player database. You can wait or retry.");
+},15000);
