@@ -12,6 +12,8 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 [Development fits](https://baseballtrends.pages.dev/#growth) compares individual skills and player types. [Ballpark fit](https://baseballtrends.pages.dev/#parks) breaks down contact by direction and launch angle. Explore the [July trade replay](https://baseballtrends.pages.dev/#deadline) and read the [methods and limitations](docs/lab.md).
 
+[Pitch & swing changes](https://baseballtrends.pages.dev/#mechanics) shows before-and-after records for offseason arrivals. Ballpark fit includes a home-defense overlay and a doubles comparison. Read the [research plan and validation](docs/positioning.md).
+
 ## Follow a team and build a trade
 
 - [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.

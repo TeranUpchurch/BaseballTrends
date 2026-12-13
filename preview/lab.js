@@ -32,6 +32,7 @@ const PlayerLab=(()=>{
   function draw(ui){
     const {box,card,row,select,redraw}=ui;
     if(!snapshot.lab){box.append(card("Research data unavailable for this season."));return;}
+    if(view==="mechanics"){mechanics(ui);return;}
     if(view==="deadline"){deadline(ui);return;}
     if(view==="growth"){
       const tabs=element("div",null,"fanBar studyTabs");
@@ -39,6 +40,7 @@ const PlayerLab=(()=>{
         const el=button(label,()=>{byType=type;growthOrg=0;redraw();});
         el.setAttribute("aria-pressed",String(byType===type));tabs.append(el);
       }
+      if(snapshot.lab.mechanics)tabs.append(button("Pitch & swing changes",()=>{family=0;metric=0;mechClub=0;navigate("mechanics");}));
       box.append(tabs);
       if(byType){compareTypes(ui);return;}
     }
@@ -62,6 +64,13 @@ const PlayerLab=(()=>{
     header.append(ui.identity(p),ui.save(p));
     if(view==="growth"&&supports(p,"parks"))header.append(button("Ballpark fit",()=>open(p,"parks")));
     if(view==="parks"&&supports(p,"growth"))header.append(button("Development fits",()=>open(p,"growth")));
+    if(view==="growth"&&snapshot.lab.mechanics?.profiles[p.id]){
+      header.append(button(p.role==="Hitter"?"Swing mechanics":"Pitch changes",()=>{
+        metric=+Object.keys(snapshot.lab.mechanics.profiles[p.id])[0];
+        family=metric>=27?6:metric>=20?5:Math.floor(metric/4);
+        mechClub=growthOrg;navigate("mechanics");
+      }));
+    }
     box.append(header,bar,results);
     if(view==="growth")growth(ui,p,bar);else parks(ui,p,bar);
   }
@@ -158,25 +167,116 @@ const PlayerLab=(()=>{
     grid.append(board,right);box.append(grid);
     box.append(note("2021–26 · Higher is better for each skill. The model compares next-season percentile change to similar players by age, role, level, workload and starting skill. Missing narrow samples contribute zero. The automatic mix weights weaker skills more heavily. Players without a qualifying follow-up are excluded. Team effects were small in testing and do not establish causation."));
   }
+  let family=0,metric=0,sortMode="up",mechClub=0;
+  const families=["Four-seam","Sinker","Slider","Sweeper","Curveball","Pitch mix","Swing mechanics"];
+  const attributes=["Speed","Induced vertical break","Horizontal break magnitude","Whiff rate",
+    "Four-seam share","Sinker share","Cutter share","Breaking share","Offspeed share","Most-used pitch share","Pitches used ≥10%",
+    "Bat speed","Ideal attack angle rate","Attack angle","Swing tilt","Attack direction","Contact point vs plate"];
+  function mechanics({box,card,select,redraw}){
+    const data=snapshot.lab.mechanics;
+    if(!data){box.append(card("Mechanics data unavailable for this season."));return;}
+    const bar=element("div",null,"fanBar labControls");
+    const first=family<5?family*4:family===5?20:27;
+    const name=i=>attributes[i<20?i%4:i-16];
+    const unit=i=>i<20?["mph","in","in","pp"][i%4]:i<26||i===28?"pp":i===26?"pitches":i===27?"mph":i===32?"in":"°";
+    const title=name(metric),u=unit(metric);
+    const reset=()=>{mechClub=0;redraw();};
+    bar.append(control("Focus",select("Focus",families.map((s,i)=>[i,s]),family,v=>{
+      family=+v;metric=family<5?family*4:family===5?20:27;reset();
+    })),control("Metric",select("Metric",Array.from({length:family<5?4:family===5?7:6},(_,i)=>[first+i,name(first+i)]),metric,v=>{metric=+v;reset();})),
+    control("Rank by",select("Rank by",[["up","Largest increase"],["down","Largest decrease"],["repeat","Years above peers"],["count","Most acquisitions"]],sortMode,v=>{sortMode=v;reset();})));
+    const rows=[];
+    for(const c of clubs()){
+      const r=data.groups[metric+"-"+c];if(!r)continue;
+      const years=Array.from({length:5},(_,i)=>[2022+i,r[6+i*2],r[7+i*2]]).filter(x=>x[1]);
+      const above=years.filter(x=>x[2]>0).length;
+      const score={up:r[3],down:-r[3],repeat:above,count:r[0]}[sortMode];
+      rows.push({c,r,years,above,score});
+    }
+    rows.sort((a,b)=>b.score-a.score||b.r[3]-a.r[3]);
+    const grid=group(),board=card(families[family]+" · "+title),right=card(),list=element("div",null,"labList");
+    box.append(bar);
+    if(!rows.length){box.append(card("No club has three qualifying arrivals here. Try another metric."));return;}
+    const current=rows.find(x=>x.c===mechClub)||rows[0];
+    if(mechClub&&current.c!==mechClub)box.append(note(orgs[mechClub]+" has fewer than three qualifying arrivals for this metric. Showing the leading club."));
+    board.append(note("Adjusted change after joining · "+rows.length+" clubs with 3+ arrivals"+(u==="pp"?" · pp = percentage points":"")),list);
+    rows.forEach(({c,r,above,years},i)=>ranking(list,c,i,current.c,sig(r[3])+" "+u,r[0]+" arrivals · "+above+"/"+years.length+" years above peers",()=>{mechClub=c;redraw();}));
+    const {c,r,years}=current;
+    right.append(teamLink(c),element("h2",sig(r[3])+" "+u+" vs expected"),
+      note(r[5]+" of "+r[0]+" arrivals exceeded their expected change. The average observed change was "+sig(r[1])+" "+u+". After comparing with similar returning players it was "+sig(r[2])+" "+u+" (standard error "+r[4].toFixed(2)+")."),
+      element("h3","Year by year · before shrinkage"));
+    for(const [year,n,gap] of years){
+      const row=element("div",null,"skillSeason"),rail=element("span",null,"studyRail"),fill=element("i");
+      const w=47*Math.abs(gap)/Math.max(.001,...years.map(x=>Math.abs(x[2])));
+      fill.style.left=(gap<0?50-w:50)+"%";fill.style.width=w+"%";rail.append(fill);
+      row.append(element("span",year+" · "+n+" "+(n===1?"player":"players")),rail,element("strong",sig(gap)));right.append(row);
+    }
+    right.append(note("Only seasons with matches appear. A single player can drive a year. We add 12 neutral observations to stabilize the overall comparison."));
+    const samples=element("details",null,"fieldNote");
+    samples.append(element("summary","Before and after · "+r[0]+" arrivals"));
+    const directory=new Map(snapshot.players.filter(x=>x.discoverable).map(x=>[x.id,x]));
+    const suffix=u==="pp"?"%":" "+u;
+    for(const [id,year,start,end,gap] of data.examples[metric+"-"+c].slice().reverse()){
+      const player=directory.get(id),line=element("div",null,"fanRow");
+      const who=element("div");
+      who.append(player?personLink(player):element("strong","Historical player #"+id),
+        element("small",(year-1)+" → "+year+" · "+start+suffix+" → "+end+suffix));
+      line.append(who,element("strong",sig(gap)+" "+u+" vs peers"));samples.append(line);
+    }
+    right.append(samples);
+    const p=selected.growth||carry,base=data.profiles[p?.id]?.[metric];
+    if(base!=null)right.append(element("h3",p.name),note("2026 baseline · "+base+" "+(u==="pp"?"%":u)+". The club history describes past arrivals and cannot predict this player’s change."));
+    if(family<5&&metric%4!==3)right.append(button("Check whiff rate",()=>{mechClub=c;metric=first+3;redraw();}));
+    if(family===6&&metric!==28)right.append(button("Check ideal angle rate",()=>{mechClub=c;metric=28;redraw();}));
+    grid.append(board,right);
+    box.append(grid,note((family===6?"2024–26 · 100+ competitive swings each season.":family===5?"2021–26 · Breaking includes sliders, sweepers, curves and slurves. Offspeed includes changeups and splitters.":"2021–26 · 75+ pitches for shape, 100+ for whiffs in both seasons.")+" MLB offseason arrivals only. Peers match on starting metric, age, workload and starter status. More movement, a steeper swing or a larger pitch share can hurt or help. Use the season history to check consistency."));
+    const active=list.querySelector('[aria-pressed="true"]');
+    if(active)list.scrollTop=Math.max(0,active.offsetTop-list.offsetTop-list.clientHeight/2);
+  }
   const directions=["Left line","Left gap","Center","Right gap","Right line"];
   const la=["Below 0°","0–9°","10–19°","20–29°","30–39°","40°+"];
+  let positioned=true,markers="home";
+  function fieldEffects(data,balls,id){
+    const mix=data.sides[id],parts=Array.from({length:30},()=>Array(30).fill(0)),doubles=Array(30).fill(0);
+    let left=0,total=0;
+    balls.forEach(([d,,v,a],i)=>{
+      const side=mix[i]??mix[0],s=Math.min(4,Math.floor((d+45)/18)),l=Math.max(0,Math.min(5,Math.floor(a/10)+1));
+      if((sector>=0&&sector!==s)||(angle>=0&&angle!==l))return;
+      total++;left+=side;
+      const spray=Math.min(8,Math.floor((d+45)/10)),launch=Math.max(0,Math.min(6,Math.floor(a/10)+1));
+      const speed=[80,90,95,100,105,110].filter(x=>v>=x).length;
+      const r=data.signals[((side*9+spray)*7+launch)*7+speed];if(!r)return;
+      for(let j=0;j<30;j++){
+        parts[j][6*s+l]+=r[j]/10;
+        doubles[j]+=r[j+30]/(100*balls.length);
+      }
+    });
+    const weight=total?left/total:mix[0];
+    const points=j=>data.starts[0][j].map((pair,k)=>pair.map((v,i)=>v*(1-weight)+data.starts[1][j][k][i]*weight));
+    return {parts,doubles,points,weight};
+  }
   function parks({box,card,select,redraw},p,bar){
     const {layout,batters}=snapshot.lab.parks;
     const [hr,delta,balls]=batters[p.id],clubsById=clubs();
     const filtered=sector>=0||angle>=0;
-    const mode=hr&&!filtered?order:"bases";
+    const field=snapshot.lab.position&&fieldEffects(snapshot.lab.position,balls,p.id);
+    const options=[...(hr&&!filtered?[["xhr","Adjusted home runs"]]:[]),["bases","Contact effect"],...(field?[["doubles","Doubles · positioning"]]:[])];
+    const mode=options.some(x=>x[0]===order)?order:"bases";
     const include=(s,a)=>(sector<0||s===sector)&&(angle<0||a===angle);
     const visible=balls.filter(([d,r,v,a])=>include(Math.min(4,Math.floor((d+45)/18)),Math.max(0,Math.min(5,Math.floor(a/10)+1))));
-    const effects=delta.map(parts=>parts.reduce((sum,v,j)=>sum+(include(Math.floor(j/6),j%6)?v:0),0)/10/balls.length);
+    const adjusted=field&&positioned?delta.map((r,i)=>r.map((x,j)=>x+field.parts[i][j])):delta;
+    const effects=adjusted.map(parts=>parts.reduce((sum,v,j)=>sum+(include(Math.floor(j/6),j%6)?v:0),0)/10/balls.length);
     const top=()=>{parkOrg=0;redraw();};
     const update=()=>{parkOrg=c;redraw();};
-    bar.append(control("Rank parks by",select("Rank parks by",hr&&!filtered?[["xhr","Adjusted home runs"],["bases","Contact effect"]]:[["bases","Contact effect"]],mode,v=>{order=v;top();})));
-    const rows=clubsById.map((c,i)=>({c,xhr:hr?.[i],bases:effects[i]})).sort((a,b)=>b[mode]-a[mode]||b.bases-a.bases);
+    bar.append(control("Rank parks by",select("Rank parks by",options,mode,v=>{order=v;top();})));
+    if(field)bar.append(control("Contact model",select("Contact model",[[1,"Include positioning"],[0,"Original park model"]],Number(positioned),v=>{positioned=!!+v;update();})));
+    const rows=clubsById.map((c,i)=>({c,xhr:hr?.[i],bases:effects[i],doubles:field?.doubles[i]})).sort((a,b)=>b[mode]-a[mode]||b.bases-a.bases);
     const selected=rows.find(r=>r.c===parkOrg)||rows[0],c=selected.c,wall=layout[c];
     const grid=group(),board=card("All 30 parks"),list=element("div",null,"labList"),panel=card();
-    board.append(note(mode==="xhr"?"Statcast replay · same season of contact at each park":"Estimated total bases vs average per 100 balls in play"),list);
-    rows.forEach((r,i)=>ranking(list,r.c,i,c,mode==="xhr"?r.xhr+" HR":sig(r.bases),
-      mode==="xhr"?sig(r.bases)+" TB / 100":hr?r.xhr+" adjusted HR":"",()=>{parkOrg=r.c;redraw();}));
+    board.append(note(mode==="doubles"?"Estimated doubles from positioning vs average per 100 season balls":mode==="xhr"?"Statcast replay · same season of contact at each park":"Estimated total bases vs average per 100 balls in play"),list);
+    rows.forEach((r,i)=>ranking(list,r.c,i,c,mode==="xhr"?r.xhr+" HR":sig(r[mode]),
+      mode!=="bases"?sig(r.bases)+" TB / 100":hr?r.xhr+" adjusted HR":"",()=>{parkOrg=r.c;redraw();}));
+    const parkIndex=clubsById.indexOf(c),labels=["1B","2B","3B","SS","LF","CF","RF"];
     const filters=element("div",null,"fanBar"),plot=element("canvas"),readout=element("p",null,"officeNote");
     plot.width=1040;plot.height=740;plot.className="sprayField";plot.setAttribute("role","img");
     const draw=()=>{
@@ -199,6 +299,19 @@ const PlayerLab=(()=>{
       }
       ctx.font="600 15px system-ui";ctx.fillStyle=getComputedStyle(panel).color;ctx.textAlign="center";
       verts.forEach(([x,y],i)=>ctx.fillText(Math.round(wall[i])+"′",Math.max(25,Math.min(495,x)),y-14));
+      if(field&&markers!=="off"){
+        const coords=pair=>[260+pair[0]*.72,338-pair[1]*.72];
+        const home=field.points(parkIndex),neutral=field.points(30);
+        for(const [i,pt] of home.entries()){
+          const [x,y]=coords(pt),[u,v]=coords(neutral[i]);
+          if(markers==="both"){
+            ctx.beginPath();ctx.arc(u,v,6,0,tau);ctx.strokeStyle="#994bb0";ctx.lineWidth=2;ctx.stroke();
+          }
+          ctx.beginPath();ctx.arc(x,y,4,0,tau);ctx.fillStyle="#082e33";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1.4;ctx.stroke();
+          ctx.font="bold 13px system-ui";ctx.fillStyle="#082e33";ctx.strokeStyle="#fff";ctx.lineWidth=3;
+          ctx.strokeText(labels[i],x,y+17);ctx.fillText(labels[i],x,y+17);
+        }
+      }
       const n=visible.length;
       readout.textContent=n? n+" of "+balls.length+" mapped · "+(visible.reduce((s,v)=>s+v[2],0)/n).toFixed(1)+" mph · "+(visible.reduce((s,v)=>s+v[3],0)/n).toFixed(1)+"° average · "+visible.filter(v=>v[4]===4).length+" actual HR":"No contacts in this selection.";
       plot.setAttribute("aria-label","Spray chart for "+p.name+" at "+orgs[c]+". "+readout.textContent);
@@ -206,11 +319,28 @@ const PlayerLab=(()=>{
     filters.append(control("Direction",select("Direction",[[-1,"All fields"],...directions.map((n,i)=>[i,n])],sector,v=>{sector=+v;update();})),
       control("Launch angle",select("Launch angle",[[-1,"All angles"],...la.map((n,i)=>[i,n])],angle,v=>{angle=+v;update();})));
     if(filtered)filters.append(button("Clear filters",()=>{angle=sector=-1;update();}));
-    const part=delta[clubsById.indexOf(c)];
+    if(field)filters.append(control("Fielder markers",select("Fielder markers",[["home","Home defense"],["both","Compare league"],["off","Hide markers"]],markers,v=>{markers=v;draw();})));
+    const part=adjusted[parkIndex];
     const contribution=s=>part.slice(s*6,s*6+6).reduce((sum,v,j)=>sum+(include(s,j)?v:0),0)/10/balls.length;
     if(filtered)board.prepend(note("Ranked by the selected contact’s contribution per 100 season balls. Full-season HR stay fixed."));
     panel.append(teamLink(c),element("h2",(hr?selected.xhr+(filtered?" season HR replay · ":" adjusted HR · "):"")+sig(selected.bases)+" TB / 100"),
       filters,plot,readout,note("Orange · home run   /   Blue · other hit   /   Gray · no hit. Points show original field locations. Signed values below show each direction’s contribution in total bases per 100 season balls."));
+    if(field){
+      const info=element("details",null,"fieldNote"),home=field.points(parkIndex),neutral=field.points(30);
+      const gaps=home.map((pt,i)=>Math.round(Math.hypot(...pt)-Math.hypot(...neutral[i])));
+      const main=[4,5,6].sort((a,b)=>Math.abs(gaps[b])-Math.abs(gaps[a]))[0];
+      const describe=i=>gaps[i]===0?"at league depth":Math.abs(gaps[i])+" ft "+(gaps[i]<0?"shallower":"deeper");
+      const effect=field.parts[parkIndex].reduce((t,x)=>t+x,0)/10/balls.length;
+      info.append(element("summary",labels[main]+" "+describe(main)+" · "+sig(selected.doubles)+" doubles / 100"));
+      const distances=element("div",null,"fieldDistances");
+      for(const i of [4,5,6,0,1,3,2]){
+        const item=element("span",labels[i]);
+        item.append(element("strong",Math.round(Math.hypot(...home[i]))+" ft"),element("small",describe(i)));distances.append(item);
+      }
+      info.append(distances,note("Estimated home starts · bases empty, unshaded · "+Math.round(100*field.weight)+"% left-handed contact. Purple rings show league reference in Compare league. Positions are derived from Savant density charts, not exact play locations."),
+        note("More distance to cover can open a gap, while shallow starts can take away short hits. Estimated positioning contribution vs average · "+sig(effect)+" TB per 100 season balls"+(positioned?" included.":" excluded.")+" Doubles show the separate positioning contrast. Both reflect park and defense together. HR stay fixed."));
+      info.open=mode==="doubles";panel.append(info);
+    }
     const table=element("div",null,"wallData");
     directions.forEach((d,i)=>{const cell=element("span",d);cell.append(element("strong",Math.round(wall[i])+" ft"),element("small",wall[i+6].toFixed(1)+" ft high"),element("strong",sector<0||sector===i?sig(contribution(i)):"—"));table.append(cell);});
     panel.append(table,note("Deepest point "+Math.round(wall[5])+" ft · Highest wall "+Math.round(wall[11])+" ft. Outline interpolates five fence measurements."));
