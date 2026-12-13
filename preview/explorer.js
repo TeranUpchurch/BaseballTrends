@@ -12,9 +12,10 @@ const $ = id => document.getElementById(id);
 const entries = Object.entries(orgs).sort((a,b) => a[1].localeCompare(b[1]));
 
 const roles = ["All roles","Hitter","Starter","Reliever"];
-function matchesRole(p){
-  return role==="All roles"||(role==="Pitchers"?["Starter","Reliever"].includes(p.role):p.role===role);
+function fitsRole(p,wanted){
+  return wanted==="All roles"||(wanted==="Pitchers"?["Starter","Reliever"].includes(p.role):p.role===wanted);
 }
+function matchesRole(p){return fitsRole(p,role);}
 function freeBoard(){return view==="market"||view==="target"&&$("pool").value==="free";}
 
 const pitches = {FF:"Four-seamer",SI:"Sinker",FC:"Cutter",SL:"Slider",ST:"Sweeper",CU:"Curveball",KC:"Knuckle curve",CH:"Changeup",FS:"Splitter",SV:"Slurve",CS:"Slow curve",EP:"Eephus",KN:"Knuckleball",FO:"Forkball",SC:"Screwball",FA:"Fastball"};
@@ -36,7 +37,7 @@ const labels = {
  finder:["Stat search","Set thresholds or match a profile across multiple metrics."],
  compare:["Head-to-head","Compare two players against the same club or find their strongest shared fit."],
  shortlist:["My shortlist","Save players from any profile. Compare their best fits or rank everyone against one club using the latest roster."],
- market:["Free agent market","Find a player’s best fits or rank free agents for one club."],
+ market:["Free agent market","Choose a team or explore every player’s best fit."],
 
  player:["Player fits","Explore team fits, similar players and season stats."],
 
@@ -293,11 +294,11 @@ window.addEventListener("storage",event=>{
   else savedButton(lastRows[chosen]?.player||(view==="player"?active:null));
 });
 
-function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset){
-  const same=$("scope").value==="level" && !["NPB","KBO"].includes(p.level);
-  const scope=same?p.level:$("scope").value==="level"?"*":$("scope").value;
+function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset,selection=$("scope").value){
+  const same=selection==="level" && !["NPB","KBO"].includes(p.level);
+  const scope=same?p.level:selection==="level"?"*":selection;
   const wide=WideFit.labels[profile];
-  const shared=wide&&freeBoard();
+  const shared=wide&&(freeBoard()||view==="home");
   const key=[shared?"market":wide?profileKey(p):"",p.role,profile,scope,basis,$("window").value,at].join("/");
   if(!groupsCache.has(key)) {
     let contributors=snapshot.players.filter(x=>x.role===p.role && FitModel.inLevel(x,scope));
@@ -921,7 +922,7 @@ function buildRows(){
 }
 
 function render(){
-  $("rankOptions").textContent="Ranking details";
+  $("rankOptions").textContent=view==="market"?"Ranking & position filters":"Ranking details";
   $("boostBox").hidden=!combinedMode||!(view==="market"||view==="player"&&active?.free||view==="shortlist"||view==="target"&&$("pool").value==="free");
   $("rankBoost").checked=$("forecastReturn").checked;
   const fitSort=$("sort").querySelector('[value="fit"]');
@@ -1216,21 +1217,34 @@ function comparisonHeader(row){
     grid.append(tile);
   }
   box.append(grid);
-  if(row.neighbors)box.append(element("p","Average similarity to the three closest players. Gaps are individual distances averaged."));
+
   if(row.transaction)box.append(element("p","Compared before "+row.transaction.date));
   return box;
 }
 
 let showRaw=preference("bt.comparison")==="stats";
-function comparisonDisplay(header,row,contributors){
+function compareValues(player,values,nearest){
+  if(!values.length)return {club:null,gap:null};
+  const club=values.reduce((sum,v)=>sum+v,0)/values.length;
+  const gap=!Number.isFinite(player)?null:nearest?
+    values.reduce((s,v)=>s+Math.abs(v-player),0)/values.length:Math.abs(player-club);
+  return {club,gap};
+}
+function comparisonValue(v,unit,gap=false){
+  if(!Number.isFinite(v))return "—";
+  if(unit==="%"&&gap)return (100*v).toFixed(1)+" pp";
+  return unit==="int"&&!Number.isInteger(v)?v.toFixed(1):rawFmt(v,unit);
+}
+function comparisonSwitch(header,paint){
   const switcher=element("div",null,"measureSwitch");
-  const buttons=[],tables=[],memo=new Map();
+  const buttons=[];
   const note=element("small");
   function update(){
     buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(showRaw===!!i)));
-    for(const paint of tables)paint();
-    note.textContent=showRaw?"Club = average of measured peers. Rate gaps use percentage points. Fit stays percentile-based.":
-      "Club = average percentile. Gaps use percentile points.";
+    note.textContent=showRaw?"Club average · Rate gaps in percentage points. Fit uses percentiles.":
+      "Club average · Gaps in percentile points.";
+    if($("basis").value==="neighbors")note.append(" Gaps average individual distances.");
+    paint();
   }
   for(const [i,text] of ["Percentiles","Stats"].entries()){
     const b=button(text,()=>{showRaw=!!i;remember("bt.comparison",showRaw?"stats":"percentiles");update();});
@@ -1238,8 +1252,15 @@ function comparisonDisplay(header,row,contributors){
   }
   switcher.setAttribute("role","group");
   switcher.setAttribute("aria-label","Player and club comparison");
+  switcher.refresh=()=>{
+    if(buttons[1].getAttribute("aria-pressed")!==String(showRaw))update();
+  };
   header.append(switcher,note);
   update();
+}
+function comparisonDisplay(header,row,contributors){
+  const tables=[],memo=new Map();
+  comparisonSwitch(header,()=>tables.forEach(paint=>paint()));
   function raw(i){
     if(memo.has(i))return memo.get(i);
     const col=row.columns?.[i],player=row.data.values[i];
@@ -1250,8 +1271,7 @@ function comparisonDisplay(header,row,contributors){
       if(Number.isFinite(v))values.push(v);
     }
     if(!Number.isFinite(player)||!values.length)return null;
-    const club=values.reduce((sum,v)=>sum+v,0)/values.length;
-    const gap=row.neighbors?values.reduce((s,v)=>s+Math.abs(v-player),0)/values.length:Math.abs(player-club);
+    const {club,gap}=compareValues(player,values,row.neighbors);
     const lo=Math.min(player,...values),hi=Math.max(player,...values);
     const scale=v=>hi===lo?50:100*(v-lo)/(hi-lo);
     const result={player,club,gap,a:scale(player),b:scale(club)};
@@ -1279,8 +1299,7 @@ function percentileTable(row,names,units,groupNames,display,indices){
     rail.append(distance);graph.append(rail);
     const paint=()=>{
       const player=row.data.ranks[i],club=row.average[i],raw=showRaw?display.raw(i):null;
-      const value=(v,j)=>unit==="%"&&j===2?(100*v).toFixed(1)+" pp":
-        unit==="int"&&!Number.isInteger(v)?v.toFixed(1):rawFmt(v,unit);
+      const value=(v,j)=>comparisonValue(v,unit,j===2);
       const text=showRaw?(raw?[raw.player,raw.club,raw.gap].map(value):["—","—","—"]):
         [player,club,row.gaps[i]].map(v=>v.toFixed(1));
       sub.textContent=(showRaw?"Percentile "+player.toFixed(1):rawFmt(row.data.values[i],unit))+
@@ -1381,18 +1400,42 @@ function showDetail(){
       }
     }
     if(row.columns){
-      header.append(element("small",row.columns.length+" of "+row.count+" metrics compared · Category scores use percentiles."));
+      header.append(element("small",row.columns.length+" of "+row.count+" metrics · Fit measures similarity, not signing odds."));
       const groups=element("div",null,"fitSlices");
-      for(const k of new Set(row.columns.map(c=>c.category))){
-        const indices=row.columns.flatMap((c,i)=>c.category===k?[i]:[]);
-        const score=100-indices.reduce((a,i)=>a+row.gaps[i],0)/indices.length;
+      const categories=new Map();
+      row.columns.forEach((c,i)=>{
+        if(!categories.has(c.category))categories.set(c.category,[]);
+        categories.get(c.category).push(i);
+      });
+      const slices=Array.from(categories,([key,indices])=>({
+        key,indices,score:100-indices.reduce((sum,i)=>sum+row.gaps[i],0)/indices.length
+      }));
+      const overview=element("div",null,"fitBrief");
+      const ranked=slices.filter(s=>s.indices.length>=3).sort((a,b)=>b.score-a.score);
+      for(const slice of slices){
+        const {key:k,indices,score}=slice;
         const part=element("details"),label=element("summary",WideFit.labels[k]+" · "+indices.length);
         if(preset!=="complete")part.open=true;
-        label.append(element("strong",score.toFixed(1)));part.append(label);
+        label.append(element("strong",score.toFixed(1)));label.style.setProperty("--fit",score+"%");part.append(label);
         part.ontoggle=()=>{
           if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,display,new Set(indices)));
         };
         groups.append(part);
+        slice.part=part;
+      }
+      if(ranked.length>1&&ranked[0].score.toFixed(1)!==ranked.at(-1).score.toFixed(1)){
+        for(const [slice,label] of [[ranked[0],"Closest match"],[ranked.at(-1),"Biggest difference"]]){
+          const link=button("",()=>{
+            slice.part.open=true;
+            const target=slice.part.querySelector("summary");
+            target.focus({preventScroll:true});
+            target.scrollIntoView({block:"center"});
+          });
+          link.append(element("small",label),element("strong",WideFit.labels[slice.key]),
+            element("span",slice.score.toFixed(1)+" fit · "+slice.indices.length+" metrics ↓"));
+          overview.append(link);
+        }
+        header.querySelector(".basisScores").after(overview);
       }
       box.prepend(header,groups);
     }else box.prepend(header,percentileTable(row,names,units,groupNames,display));
@@ -1516,7 +1559,7 @@ function showDetail(){
   if((view==="player"||["market","target","system"].includes(view)&&row?.org)&&dateIndex===latestDate){
     const labLinks=element("div",null,"fanBar labLinks");
     PlayerLab.linkButtons(p,labLinks,view==="player"?0:row.org,row?.org);
-    if(labLinks.childElementCount)fit.prepend(labLinks);
+    if(labLinks.childElementCount)fit.append(labLinks);
   }
   if(view==="player"){
     if(p.forecast&&!combinedMode)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
@@ -1528,6 +1571,7 @@ function showDetail(){
   const choose=(index)=>{
     if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
     content.replaceChildren(panes[index][1]);
+    content.querySelector(".measureSwitch")?.refresh();
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
   panes.forEach(([label],i)=>tabs.append(button(label,()=>choose(i))));

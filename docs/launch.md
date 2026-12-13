@@ -13,7 +13,7 @@ Develop on a separate checkout of dev, run the README checks, then merge through
 
 ## Boundaries
 
-- Test on localhost with the README fixture instructions. The old GitHub Pages and Sites addresses are retired. No deployment uses GitHub Actions. Keep validation on dev and PRs.
+- Test on localhost with the [development guide](development.md). The old GitHub Pages and Sites addresses are retired. No deployment uses GitHub Actions. Keep validation on dev and PRs.
 - Browser storage is scoped to a host. Saved shortlists, preferences and appearance do not transfer between hosts. Keep existing hash routes stable.
 - Field allowlists, source labels and secret scans are technical safeguards. They do not establish redistribution rights. Review [MLB's data notice](https://gdx.mlb.com/components/copyright.txt), [MLB's terms](https://www.mlb.com/official-information/terms-of-use), [FanGraphs terms](https://www.fangraphs.com/about/terms-of-service) and other providers' conditions before relying on the data for wider distribution or commercial use. Document any written permissions privately and replace sources that lack suitable rights.
 - Check [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) when scaling. No domain purchase or DNS changes are planned. If a custom domain is approved later, add it to this project, update verification and canonical URLs, preserve fragments and verify HTTPS and redirects.

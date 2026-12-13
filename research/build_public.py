@@ -110,6 +110,13 @@ def render(snapshot, *, cloudflare=False):
     if "lab" in snapshot:
         chunks.append("window.currentFit.lab={};\n")
         for name,table in snapshot["lab"].items():
+            if cloudflare and name in ("parks","transform"):
+                # Profile links need only eligibility. Fetch the full study on first use.
+                raw=encoded(table).encode("utf8")
+                path=f"data-{name}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+                output[path]=raw
+                key="batters" if name=="parks" else "profiles"
+                table={"asset":path,key:dict.fromkeys(table[key],1)}
             chunks.append("window.currentFit.lab."+name+"="+encoded(table)+";\n")
     for kind,fields in (("players",PLAYER_FIELDS),("internationalPlayers",PLAYER_FIELDS),("transactions",TRANSACTION_FIELDS)):
         source=snapshot[kind]

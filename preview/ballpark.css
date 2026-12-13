@@ -36,7 +36,7 @@ main{padding-top:20px;padding-bottom:48px}
 .intro #subtitle{font-size:1rem;line-height:1.45}
 .intro .introcopy #freshness{font-size:.8rem;display:flex;align-items:center;gap:8px;margin:0;color:var(--muted);font-weight:500}
 #freshness:before{content:"";height:7px;width:7px;flex:none;border-radius:50%;background:#28ae82;box-shadow:0 0 0 3px #28ae821e}
-[data-section=market] .intro{background:#092d30;color:#fff;isolation:isolate;overflow:hidden;border-radius:20px;margin-bottom:16px;padding:26px clamp(22px,2.5vw,40px);min-height:154px}
+[data-section=market] .intro{background:#092d30;color:#fff;isolation:isolate;overflow:hidden;border-radius:20px;margin-bottom:14px;padding:16px clamp(22px,2.5vw,40px);min-height:126px}
 [data-section=market] .intro #title{color:#fbfffc;margin:8px 0 7px;letter-spacing:-.05em}
 [data-section=market] .intro #subtitle{color:#d5e9e4;max-width:54ch}
 [data-section=market] .intro #freshness{color:#c3e3dc;letter-spacing:.01em}
@@ -197,9 +197,9 @@ main{padding-top:20px;padding-bottom:48px}
   .intro .introcopy #freshness{font-size:.73rem}
   [data-section] .intro h1{font-size:1.76rem}
   [data-section] .intro #subtitle{font-size:.87rem}
-  [data-section=market] .intro{padding:17px 16px;min-height:102px;border-radius:15px;margin-bottom:12px;align-items:center}
+  [data-section=market] .intro{padding:12px 14px;min-height:82px;border-radius:15px;margin-bottom:12px;align-items:center}
   [data-section=market] .intro .shortcuts{width:55%}
-  [data-section=market] .intro #title{font-size:clamp(1.53rem,5vw,2rem);padding:0;max-width:55%;margin-bottom:0}
+  [data-section=market] .intro #title{font-size:clamp(1.24rem,5.65vw,2rem);padding:0;max-width:79%;margin-bottom:0}
   [data-section=market] .intro #subtitle{display:none}
   [data-section=market] .intro .introcopy{width:100%}
   .park{mask-image:linear-gradient(90deg,transparent 12%,#000 70%)}
@@ -703,4 +703,29 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #tradeReplay table{table-layout:fixed}
   #tradeReplay th:first-child{width:32%;overflow-wrap:anywhere}
   #tradeReplay :is(td,th){font-size:clamp(.66rem,2.9vw,.82rem);padding-inline:1px}
+}
+
+/* Keep the board close to the controls and use the same comparison on both layouts. */
+.fitBrief{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#detail .fitBrief button{display:grid;align-content:start;gap:5px;padding:10px 12px;text-align:left;border:1px solid var(--rule);border-radius:12px;background:var(--surface);white-space:normal;line-height:1.35;color:var(--ink)}
+#detail .fitBrief button:hover{border-color:var(--tone);background:var(--tint)}
+#detail .fitBrief strong{font-size:.89rem;overflow-wrap:anywhere}
+#detail .fitBrief span{font-size:.76rem;color:var(--tone)}
+#detail .fitBrief small{font-size:.76rem;color:var(--muted)}
+.fitSlices summary{scroll-margin-top:120px}
+.fitSlices summary strong{position:relative;padding:4px 0;min-width:40px;text-align:right}
+.fitSlices summary strong:after{content:"";position:absolute;bottom:0;left:0;height:3px;width:var(--fit);border-radius:2px;background:var(--tone)}
+@media(min-width:1081px){
+  [data-section=market] .settings .basis-controls{gap:10px}
+  [data-section=market] #settings:not(.modelActive) .basis-controls:has(#profileChoice option[value=complete]:checked){display:grid;grid-template-columns:1fr 1.55fr auto 1.4fr 1.4fr auto;align-items:end}
+  [data-section=market] #settings .basis-controls label{min-width:0;max-width:none}
+  [data-section=market] #settings .basis-controls select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}
+  [data-section=market] #settings .basis-controls #returnBox{grid-column:1/4;order:5;min-height:38px}
+  [data-section=market] #settings:not(.modelActive) #viewMatches{grid-column:5/7;order:7}
+}
+@media(max-width:720px){
+  [data-section=market]:has(#rankOptions[aria-expanded=false]) #marketNeeds{display:none}
+  [data-section=market] .toolbar[aria-label=Scope]{gap:8px 10px}
+  [data-section=market] .panelhead{padding-block:10px}
+  #detail .fitBrief button{padding:10px}
 }

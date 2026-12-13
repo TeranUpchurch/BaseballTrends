@@ -158,7 +158,7 @@ function setupDirectory(){
   });
 }
 
-function openClubView(id,next){
+function openClubView(id,next,requestedRole=""){
   $("target").value=String(id);
   $("scope").value="all";$("basis").value="system";
   $("pool").value="external";
@@ -168,7 +168,12 @@ function openClubView(id,next){
     $("moveType").value="";$("moveDays").value="90";
     $("moveScope").value="all";$("moveOrg").value=id;
   }
+  if(next==="market")$("returnFirst").checked=false;
   navigate(next,false,true);
+  if(next==="market"&&requestedRole){
+    $("rolePick").value=requestedRole;
+    $("rolePick").dispatchEvent(new Event("change"));
+  }
 }
 
 function clubOverview(){

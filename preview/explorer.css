@@ -357,8 +357,9 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .metricExplorer>small{display:block;margin:12px 0 4px}
 .metricExplorer>p{font-size:.79rem;line-height:1.5}
 .profileBody table.metricTable{table-layout:fixed;margin:10px 0}
-.profileBody .metricTable th:first-child{width:48%;overflow-wrap:anywhere}
+.profileBody .metricTable th:first-child{width:40%;overflow-wrap:anywhere}
 .metricTable thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:inset 0 -1px var(--rule)}
+.profileBody .metricTable td{overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
 .metricTable td small{display:block;font-size:.69rem}
 .metricTable td.near{color:var(--green);font-weight:650}
 .metricTable td.far{color:#a34725;font-weight:650}
@@ -379,7 +380,7 @@ nav a[aria-current=page]:after{background:var(--tone)}
 }
 @media(max-width:400px){
   .metricTools{grid-template-columns:minmax(0,1fr)}
-  .profileBody .metricTable th:first-child{width:43%}
+  .profileBody .metricTable th:first-child{width:36%}
   .metricTable th,.metricTable td{font-size:.71rem}
 }
 

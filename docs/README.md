@@ -1,0 +1,13 @@
+# Baseball Trends documentation
+
+| Guide | Contents |
+| --- | --- |
+| [Using Baseball Trends](using-baseball-trends.md) | Player fits, watchlists, search, and the trade simulator |
+| [Development](development.md) | Local preview, browser checks, and the optional activity fixture |
+| [Hosting and publishing](launch.md) | Cloudflare Pages, daily updates, source permissions, and rollback |
+| [Project guide](../PROJECT.md) | Code map, scoring, data lifecycle, and model history |
+| [Fan search](fan-search.md) | Search workflows and sample rules |
+| [Winter projections](winter.md) and [trade replay](trade-replay.md) | Prediction results and historical evaluation |
+| [Trade value](trades.md) and [team tendencies](tendencies.md) | Trade assumptions, acquisition models, and team needs |
+| [Acquisition windows](leadership.md) | Baseball leadership, controlling ownership, and date cutoffs |
+| [Development lab](lab.md), [positioning](positioning.md), and [pitcher projections](transform.md) | Player development, ballpark research, and pitch changes |
