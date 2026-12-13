@@ -3,9 +3,32 @@
 ## What to use
 
 - **Player fits** opens on All metrics. The selector includes broad profiles, specialist groups and individual stats. The chart preference stays in this browser. Scatter shows club rank on the horizontal axis and fit on a labeled, zoomed vertical scale. The bar charts use 0–100.
-- **Predictions** ranks 29 destinations conditional on a move. The optional previous club switch reserves the observed five-winter return fraction (106 of 615 signings) and scales down the other shares. No previous club identity enters the model.
+- **Predictions** compares all 30 clubs. Return advantage uses 106 returns in 615 historical signings and starts off. The original club stays visible either way.
 - **Predictions → Trade scenarios → Destination** opens an experimental candidate list. Change Rank by to see destination share alone. Use Build trade to inspect terms or Team needs to review alternatives. The simulator applies separate value assumptions.
 - **Accuracy over time** compares 17 rankings with the same eligible outcomes. Recorded scores require a forecast from an earlier date. A club's model share is a relative weight. It is not a calibrated chance of signing or trading for that player.
+
+## All signals and the return switch
+
+Choose **Rank by → All signals · prediction** on the current free agent, player, organization comparison, target or shortlist board. Predictions uses the same Combined calculation. The share ranks destinations for a given player. A high share across players indicates concentrated model preference, not a probability of a transaction. A dash indicates no eligible forecast. The Fit tab and CSV retain the separate descriptive percentile fit. The historical accuracy archive below still evaluates the original 29-way question for team changers.
+
+Use `python -B research/landing.py` with NumPy and the local season fixtures from intel_seasons, plus the July–October 2026 transaction cache. Keep `data/backtest/history/landing-2026.json` private on the publishing machine alongside the winter and scouting artifacts. Daily publication requires the cache, recomputes salary terms, updates eligibility and recomputes the older models on a common 30-team scale. Run `node research/check_landing.cjs` against the preview or add `--live` after release.
+
+The combined model freezes workloads and arrivals at November 1. It uses position depth, playing time, performance, payroll, projected salary, record, recent acquisitions, prior acquisition and draft tendencies, measured trait similarity, guarantees and estimated retained workload. Its 25 columns include interactions. Salary projection terms are neutral for trades and missing projections. The subject is excluded from peer pools, retained workload, guarantees and current transaction counts. Team-wide records, payroll, league percentiles and historical tendencies remain aggregate inputs. Original club identity has no coefficient. With the optional return setting, multiply its weight by 29 × r / (1 − r) before normalizing. Equal starting weights would assign the club r, while real players vary. Trade charts include the incumbent for context only.
+
+Compared eight feature sets at three penalties per market. The trade winter baseline duplicates workload alone. For each winter, train only on earlier winters starting in 2021–22. Select on mean log loss for 2022–23 through 2024–25. Inspect 2025–26 separately, then refit on all five winters. This is retrospective with reconstructed inputs, including historical crowd projections that may have been published after November 1. The final winter has also informed earlier site research. It is not prospective proof. The return adjustment uses only earlier outcomes in each replay. Ties split credit.
+
+| Top five | 2022–26 | 2025–26 | Changed teams 2022–26 |
+|---|---:|---:|---:|
+| Signing sample | 552 | 124 | 460 |
+| Season fit | 18.3% | 19.4% | 16.7% |
+| Winter | 25.7% | 25.0% | 23.3% |
+| Combined | 26.4% | 29.0% | 23.3% |
+| Combined with return | 33.2% | 35.5% | 19.8% |
+| Trade sample | 205 | 65 | 205 |
+| Position need | 17.8% | 12.3% | 17.8% |
+| Combined | 17.1% | 16.9% | 17.1% |
+
+The full signing model had the best selection log loss (3.352). The trade need model (3.397) edged equal shares (3.401), while the full trade model (3.439) underperformed both. All signals remains an experimental alternative for trades. The position-only option is Winter model in Predictions. The trade replay assesses destination rank conditional on a trade, separate from trade risk.
 
 ## Statistical profiles
 

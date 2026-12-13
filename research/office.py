@@ -100,6 +100,8 @@ def attach(snapshot, root):
                 for e in json.loads(file.read_bytes())["transactions"]}
         tracker=next_data(stage/"market.html","roster-resource/free-agent-tracker/data")
         attach_forecasts(snapshot,events.values(),tracker,offline=True)
+    from landing_data import attach as add_landing
+    add_landing(snapshot,root,stage)
     return snapshot
 
 
