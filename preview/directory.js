@@ -50,15 +50,51 @@ function bindLookup(input,panel,teams){
       }
     }
     if(teams&&q.length>=2){
-      for(const [page,words] of [["transform","pitcher projections transformation velocity arsenal change"],["mechanics","pitch movement pitch mix swing mechanics after acquisition"],["growth","development fits improve skills"],["parks","ballpark fit spray chart"],["deadline","trade deadline playoff"],["strategy","team tendencies draft scouting grades roster pressure trade watch prospects payroll"],["needs","team needs"],["partners","trade partners"],["trade","trade simulator"],["control","team control"]]){
-        if(q===words||q===words.split(" ").at(-1))add(labels[page][0],labels[page][1],()=>navigate(page));
-        const club=q.endsWith(" "+words)?q.slice(0,-words.length-1):"";
-        if(club){
-          const matches=entries.filter(([id,name])=>clean(name).includes(club)||clubCodes[id][0].toLowerCase()===club);
-          if(matches.length===1){
-            const [id,name]=matches[0];
-            add(name+" · "+labels[page][0],labels[page][1],()=>page==="trade"?FanDesk.start(id):FanDesk.goClub(page,id));
-          }
+      if(["trades","traded players","signings","free agent signings"].includes(q)){
+        const trades=q.startsWith("trade");
+        add(trades?"Traded players":"Free-agent signings","Transactions · Review destination fits",()=>navigate("transactions",false,false,trades?"trades":"signings"));
+      }
+      const shortcuts={
+        transform:["pitcher projections","pitcher transformation","velocity projections"],
+        mechanics:["pitch movement","pitch mix","swing mechanics","pitch changes"],
+        growth:["player development","development","improve skills"],
+        parks:["spray chart","spray charts","ballpark","park fit"],
+        deadline:["deadline","playoff odds"],strategy:["scouting grades","draft","roster pressure","trade watch","payroll"],
+        needs:["needs"],partners:["partners"],trade:["simulate trade"],control:["control"],
+        market:["market"],player:["player fits"],finder:["stat finder","search stats"],compare:["compare players"],
+        home:["dashboard"],roster:["rosters","browse teams"],target:["team targets"],watch:["watchlist"],
+        shortlist:["shortlist"],transactions:["transactions"],system:["compare systems"],predictions:["predictions"]
+      };
+      const phrase=s=>clean(s).replace(/[^a-z0-9]+/g," ").trim();
+      const term=phrase(q);
+      const pages=Object.keys(labels).map(page=>{
+        const aliases=[labels[page][0],...(shortcuts[page]||[])].map(phrase);
+        return {page,aliases,exact:aliases.includes(term)};
+      });
+      const navigateTool=(page,club)=>{
+        const tab={draft:"draft","scouting grades":"grades","trade watch":"watch","roster pressure":"pressure",payroll:"depth"};
+        if(page==="strategy")ClubStudy.open(Object.keys(tab).map(k=>term.endsWith(k)?tab[k]:null).find(Boolean)||"moves");
+        if(!club)return navigate(page);
+        if(page==="trade")return FanDesk.start(club);
+        if(page==="roster"){$("source").value=club;return navigate(page,false,true);}
+        if(page==="target")return openClubView(club,page);
+        FanDesk.goClub(page,club);
+      };
+      for(const {page,aliases,exact} of pages){
+        if(exact)add(labels[page][0],labels[page][1],()=>navigateTool(page));
+        if(!["strategy","needs","deadline","trade","control","home","roster","target"].includes(page))continue;
+        const alias=aliases.find(a=>term.endsWith(" "+a));
+        if(!alias)continue;
+        const prefix=term.slice(0,-alias.length-1);
+        const matches=entries.filter(([id,name])=>phrase(name).includes(prefix)||clubCodes[id][0].toLowerCase()===prefix);
+        if(matches.length===1){
+          const [id,name]=matches[0];
+          add(name+" · "+labels[page][0],labels[page][1],()=>navigateTool(page,id));
+        }
+      }
+      if(term.length>=4&&!pages.some(r=>r.exact)){
+        for(const {page} of pages.filter(r=>r.aliases.some(a=>a.startsWith(term))).slice(0,2)){
+          add(labels[page][0],labels[page][1],()=>navigateTool(page));
         }
       }
       const query=q.replace(/^(free agents?|fa) /,"").replace(/ leaders?$/,"");
@@ -335,6 +371,10 @@ function restoreBoard(next,keep,explicit){
   const old=views.get(next);
   restoreRow=null;
   if(!keep&&!explicit&&old){
+    if(next==="international"){
+      $("internationalLeague").value=old.values.internationalLeague;
+      syncInternationalClubs();
+    }
     for(const [id,v] of Object.entries(old.values))if(id!=="sort")$(id).value=v;
     if(!["market","international","transactions","shortlist","compare"].includes(next))setDate(old.dateIndex);
     page=old.page;

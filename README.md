@@ -16,6 +16,8 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 [Pitcher projections](https://baseballtrends.pages.dev/#transform) compares 2027 pitch shape, usage and effectiveness across 30 clubs with historical prediction ranges. See [backtests and assumptions](docs/transform.md). The All metrics shortcut sits above the player fit chart.
 
+Press / to search for a player, team, stat or tool. Try **BOS needs**, **Boston scouting grades**, **trades** or **spray chart**. On Stat search, sort with numeric headers or the mobile results menu. Select an applied filter by the results count to remove it.
+
 ## Follow a team and build a trade
 
 - [Teams → My team](https://baseballtrends.pages.dev/#home) lets you follow several clubs. Check recent moves and compare the team's full system with available MLB players or players you saved. The counts describe profiles by performance level, not the active roster size.
@@ -51,6 +53,8 @@ The application uses plain JavaScript and Python's standard library. Use Python 
 ```powershell
 python -B research/check.py
 ```
+
+For broader interaction coverage, run `node research/check_flows.cjs` with the local preview on port 53324. Add `--live` to check production. After release, `node research/check_startup.cjs` aborts one data file in a private browser context and confirms a retry restores the market. These optional checks run locally.
 
 The command checks whitespace, JavaScript and Python syntax, and runs the unit tests. GitHub Actions runs it on pushes to `dev` and PRs to either branch, and cancels older runs for the same branch or PR. Browser tests and source downloads stay local. Tests requiring a snapshot or cached league pages skip when the files are absent.
 

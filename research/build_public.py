@@ -110,7 +110,15 @@ def render(snapshot, *, cloudflare=False):
                 if any(set(row)-fields for row in rows): raise ValueError("Review new transaction fields")
             chunks.append("window.currentFit."+kind+".push(..."+encoded(rows)+");\n")
     scripts=[]
-    for i,chunk in enumerate(chunks):
+    # Fewer deferred requests on cold loads. Keep study assets independently cacheable.
+    bundles=[]
+    for chunk in chunks:
+        if (bundles and ".push(..." in chunk[:80] and ".push(..." in bundles[-1][:80]
+                and len(bundles[-1].encode("utf8"))+len(chunk.encode("utf8"))<=2_500_000):
+            bundles[-1]+=chunk
+        else:
+            bundles.append(chunk)
+    for i,chunk in enumerate(bundles):
         raw=chunk.encode("utf8")
         name=f"data-{i:03d}-{hashlib.sha256(raw).hexdigest()[:12]}.js"
         output[name]=raw

@@ -35,9 +35,9 @@ const sorts={
   sample:["Largest sample",p=>p.sample,(n,p)=>n+(p.role==="Hitter"?" PA":" BF")],
   salaryHigh:["Highest 2026 salary",p=>baseSalary(p),moneyShort],
   salaryLow:["Lowest 2026 salary",p=>baseSalary(p),moneyShort,true],
-  ops:["Highest OPS",p=>statValue(p,"stats:ops"),n=>n.toFixed(3)+" OPS"],
+  ops:["Highest OPS",p=>p.role==="Hitter"?statValue(p,"stats:ops"):null,n=>n.toFixed(3)+" OPS"],
   homers:["Most home runs",p=>p.role==="Hitter"?statValue(p,"stats:homeRuns"):null,n=>n+" HR"],
-  steals:["Most steals",p=>statValue(p,"stats:stolenBases"),n=>n+" SB"],
+  steals:["Most steals",p=>p.role==="Hitter"?statValue(p,"stats:stolenBases"):null,n=>n+" SB"],
   era:["Lowest ERA",p=>statValue(p,"stats:era"),n=>n.toFixed(2)+" ERA",true],
   strikeouts:["Most strikeouts",p=>p.role!=="Hitter"?statValue(p,"stats:strikeOuts"):null,n=>n+" K"],
   whip:["Lowest WHIP",p=>statValue(p,"stats:whip"),n=>n.toFixed(2)+" WHIP",true]
@@ -55,7 +55,19 @@ function sortMenu(){
     if(["era","whip","strikeouts"].includes(k))return role!=="Hitter";
     return true;
   });
-  options($("sort"),keys.map(k=>[k,sorts[k][0]]),current);
+  const menu=$("sort");
+  menu.replaceChildren();
+  for(const [label,items] of [
+    ["Overview",["fit","name","age","senior","sample"]],
+    ["Value & pay",["war","projected","contract","aav","affordable","salaryHigh","salaryLow"]],
+    ["Hitting",["ops","homers","steals"]],
+    ["Pitching",["era","strikeouts","whip"]]
+  ]){
+    const group=element("optgroup");group.label=label;
+    for(const k of items)if(keys.includes(k))group.append(new Option(sorts[k][0],k));
+    if(group.children.length)menu.append(group);
+  }
+  if(keys.includes(current))menu.value=current;
 }
 function sortRows(a,b){
   const k=$("sort").value;

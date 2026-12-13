@@ -89,7 +89,14 @@ const PlayerLab=(()=>{
       next.scrollTop=offset;
       next.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
       if(matchMedia("(max-width:800px)").matches){
-        document.querySelector(view==="parks"?".studyGrid .fanCard:first-child":".studyGrid .fanCard:last-child")?.scrollIntoView({block:"start"});
+        const detail=document.querySelector(view==="parks"?".studyGrid .fanCard:first-child":".studyGrid .fanCard:last-child");
+        if(detail){
+          const back=button("Back to rankings",()=>{
+            const current=document.querySelector(".labRank[aria-pressed=true]");
+            current?.focus({preventScroll:true});current?.scrollIntoView({block:"center"});
+          },"backRanking");
+          detail.prepend(back);back.focus({preventScroll:true});detail.scrollIntoView({block:"start"});
+        }
       }
     },"labRank");
     item.setAttribute("aria-pressed",String(c===current));
@@ -194,6 +201,16 @@ const PlayerLab=(()=>{
     const options=keys.map(k=>[k,metricName(k)]);
     bar.append(control("Project a metric",select("Project a metric",options,goal,v=>{goal=+v;targetClub=0;redraw();})),
       control("Order clubs",select("Order clubs",[["high","Highest projection"],["low","Lowest projection"],["sample","Most arrivals"]],ordering,v=>{ordering=v;targetClub=0;redraw();})));
+    const metricPicker=bar.querySelector('[aria-label="Project a metric"]');
+    const grouped=new Map();
+    for(const opt of [...metricPicker.options]){
+      const k=Number(opt.value),label=k===25?"Effectiveness":k>=20?"Pitch mix":families[Math.floor(k/4)];
+      if(!grouped.has(label)){
+        const section=element("optgroup");section.label=label;grouped.set(label,section);metricPicker.append(section);
+      }
+      grouped.get(label).append(opt);
+    }
+    metricPicker.value=String(goal);
     const rows=ids.map((_,i)=>row(goal,i)).sort((a,b)=>
       (ordering==="sample"?b.count-a.count:ordering==="high"?b.point-a.point:a.point-b.point)||b.count-a.count||orgs[a.c].localeCompare(orgs[b.c]));
     const current=rows.find(r=>r.c===targetClub)||rows[0];

@@ -18,8 +18,12 @@ function setupMenus(){
     };
     group.onkeydown=e=>{
       if(e.key==="Escape"){closeMenus();b.focus();}
-      if(e.key==="ArrowDown"&&e.target===b){
-        e.preventDefault();if(panel.hidden)b.click();panel.querySelector("a").focus();
+      if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){
+        e.preventDefault();if(panel.hidden)b.click();
+        const links=[...panel.querySelectorAll("a")],i=links.indexOf(e.target);
+        const index=e.key==="Home"?0:e.key==="End"?links.length-1:
+          e.key==="ArrowDown"?(i+1)%links.length:i<=0?links.length-1:i-1;
+        links[index].focus();
       }
     };
     group.addEventListener("focusout",e=>{if(!group.contains(e.relatedTarget))closeMenus();});

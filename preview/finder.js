@@ -300,7 +300,35 @@ function setupFinder(){
     const scroll=element("div",null,"queryTable"),table=element("table");
     const header=table.createTHead().insertRow(),body=table.createTBody();
     const near=tests.some(t=>t.op==="near");
-    for(const label of ["Player","Team",...(near?["Match"]:[]),...tests.map(metricLabel)])header.append(element("th",label));
+    const firstStat=near?3:2;
+    const titles=["Player","Team",...(near?["Match"]:[]),...tests.map(metricLabel)];
+    titles.forEach((label,i)=>{
+      const th=element("th");th.scope="col";
+      if(i<2)th.textContent=label;
+      else{
+        const stat=i-firstStat;
+        const selected=stat<0?by==="closest":by!=="closest"&&index===stat;
+        const ascending=selected&&by.startsWith("+");
+        const sort=stat<0?"closest":(selected&&!ascending?"+":"-")+stat;
+        const toggle=button(label,()=>{
+          const left=scroll.scrollLeft;
+          run(sort);
+          const current=box.querySelector(".queryTable");
+          if(current)current.scrollLeft=left;
+          box.querySelector('th[aria-sort] button')?.focus({preventScroll:true});
+        });
+        toggle.setAttribute("aria-label","Sort by "+label+(sort.startsWith("+")?" ascending":" descending"));
+        if(selected)th.setAttribute("aria-sort",ascending?"ascending":"descending");
+        toggle.dataset.direction=selected?(ascending?"↑":"↓"):"↕";
+        if(selected&&stat<0)toggle.disabled=true;
+        th.append(toggle);
+      }
+      header.append(th);
+    });
+    const compact=element("label","Sort results","resultOrder"),quick=order.cloneNode(true);
+    quick.removeAttribute("id");quick.value=by;
+    quick.onchange=()=>{run(quick.value);box.querySelector(".resultOrder select")?.focus({preventScroll:true});};
+    compact.append(quick);box.append(compact);
     scroll.append(table);box.append(scroll);
     let shown=0;
     function more(){

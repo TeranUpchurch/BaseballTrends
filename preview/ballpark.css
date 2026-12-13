@@ -571,3 +571,58 @@ main{padding-top:20px;padding-bottom:48px}
  #fanDesk .projectionTable>*{grid-template-columns:minmax(0,1fr) 37px 37px 76px;font-size:.74rem;padding:9px 0;gap:3px;white-space:normal}
  #fanDesk .projectionTable small{font-size:.72rem}
 }
+
+#appliedFilters:not([hidden]),.recoverList{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+#appliedFilters button,.recoverList button,#loading button,#forecastList>button:not(.forecastLine){min-height:36px;border-radius:12px;padding:7px 12px;font-size:.84rem;background:var(--mint);color:var(--green);border:1px solid var(--rule);white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#appliedFilters button:hover,.recoverList button:hover,#loading button:hover{border-color:var(--green)}
+.panelhead>div{min-width:0}
+.recoverList{padding:0 16px 20px;justify-content:center}
+#loading{flex-wrap:wrap}
+#loading.loaderror{color:var(--ink)}
+#forecastList>button:not(.forecastLine){display:block;margin:10px auto 20px}
+#sort optgroup{font-weight:600}
+@media(max-width:850px){
+ #appliedFilters button,.recoverList button,#loading button{min-height:42px}
+}
+
+.mobileMenuCaption,.clubHeader>button,.backRanking{display:none}
+.clubHeader>.clubActions{display:contents}
+@media(max-width:850px){
+ .clubHeader>button{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+ .clubHeader>button:after{content:"+"}
+ .clubHeader>button[aria-expanded=true]:after{content:"−"}
+ .clubHeader>button[aria-expanded=false]+.clubActions{display:none}
+ .clubHeader>.clubActions{display:flex;flex-basis:100%;padding:10px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+ .clubHeader .clubActions button{flex:1 1 128px}
+ #fanDesk .clubHeader>select{min-width:0;flex:1 1 120px}
+ #fanDesk button.labRank{grid-template-columns:17px 35px minmax(0,1fr) auto;gap:8px;padding-inline:4px}
+}
+@media(max-width:800px){
+ #fanDesk button.backRanking{display:block;margin-bottom:14px;min-height:42px}
+ .studyGrid .fanCard{scroll-margin-top:134px}
+ .labList{scroll-margin-top:144px}
+}
+@media(max-width:850px){
+ .ready .mast nav{position:relative}
+ .ready .mast .mobileMenuCaption{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;pointer-events:none;color:var(--tone);background:var(--tint);border:1px solid var(--rule);border-radius:10px;font-size:.93rem;font-weight:650}
+ .ready .mast #mobileView{width:120px;opacity:0;cursor:pointer}
+ .ready .mast nav:focus-within .mobileMenuCaption{outline:3px solid var(--tone);outline-offset:2px}
+}
+@media(max-width:420px){
+ #fanDesk .clubHeader>select{width:calc(100% - 135px)}
+ #fanDesk .clubHeader>button{padding-inline:10px}
+ #fanDesk .labRank small{font-size:.73rem}
+ .fieldDistances{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .fieldDistances span{padding:8px 5px}
+}
+
+#queryOutput th button{padding:6px 2px;background:none;border:0;min-height:36px;text-align:inherit;color:inherit;font:inherit}
+#queryOutput th button:after{content:attr(data-direction);margin-left:6px}
+#queryOutput th[aria-sort],#queryOutput th button:hover{color:var(--tone)}
+#queryOutput th button:disabled{opacity:1}
+#queryOutput .resultOrder{display:none}
+@media(max-width:480px){
+ #queryOutput .queryTable thead{display:none}
+ #queryOutput .resultOrder{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin:8px 0 14px}
+ #queryOutput .resultOrder select{width:100%;min-width:0}
+}
