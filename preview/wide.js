@@ -156,32 +156,32 @@ function drawFitGraph(list,legend,start,size){
   });
   all.disabled=preset==="complete";
   all.setAttribute("aria-pressed",String(preset==="complete"));
-  tools.append(all,element("small",preset==="complete"?"Uses every available percentile with 3+ club peers.":"Currently using "+info(preset,role)[0]));
+  tools.append(all,element("small",combinedMode?"Combined model · shares across all 30 clubs":preset==="complete"?"Uses every available percentile with 3+ club peers.":"Currently using "+info(preset,role)[0]));
   graph.append(tools);
   const board=element("div",null,"graphViewport");graph.append(board);
   function paint(){
     board.replaceChildren();
     const scatter=picker.value==="scatter";
     board.hidden=picker.value==="horizontal";
-    caption.textContent=board.hidden?"Team fits":scatter?"Rank × fit score":"Fit score · 0–100";
+    caption.textContent=combinedMode?"Destination share":board.hidden?"Team fits":scatter?"Rank × fit score":"Fit score · 0–100";
     if(board.hidden)return;
-    const rows=lastRows.slice(start,start+size);
+    const rows=lastRows.slice(start,start+size).map(r=>combinedMode?{...r,score:100*r.destination.share}:r);
     const floor=scatter?Math.max(0,Math.floor(Math.min(...rows.map(r=>r.score))/5)*5-5):0;
-    const high=scatter?Math.min(100,Math.ceil(Math.max(...rows.map(r=>r.score))/5)*5+5):100;
+    const high=combinedMode?Math.ceil(Math.max(...rows.map(r=>r.score)))+1:scatter?Math.min(100,Math.ceil(Math.max(...rows.map(r=>r.score))/5)*5+5):100;
     const plot=element("div",null,"clubPlot"+(scatter?" dots":""));
     plot.style.minWidth=rows.length*46+"px";
     for(const [i,r] of rows.entries()){
       const col=button("",()=>list.querySelector('[data-index="'+(start+i)+'"]').click(),"plotTeam");
-      const value=r.score.toFixed(1);
+      const value=r.score.toFixed(1)+(combinedMode?"%":"");
       col.dataset.point=start+i;
-      col.setAttribute("aria-label","#"+(start+i+1)+" "+orgs[r.org]+" · "+value+" fit");
+      col.setAttribute("aria-label","#"+(start+i+1)+" "+orgs[r.org]+" · "+value+(combinedMode?" model share":" fit"));
       col.setAttribute("aria-pressed",String(chosen===start+i));
       col.style.setProperty("--height",100*(r.score-floor)/(high-floor)+"%");
       col.append(element("span",value),element("i"),element("strong",clubCodes[r.org][0]),element("small","#"+(start+i+1)));
       plot.append(col);
     }
     board.append(plot);
-    if(scatter)board.append(element("small","Y · Fit "+floor+"–"+high+"   /   X · Team rank"));
+    if(scatter)board.append(element("small",(combinedMode?"Y · Share % ":"Y · Fit ")+floor+"–"+high+"   /   X · Team rank"));
   }
   picker.onchange=()=>{try{localStorage.setItem("bt-fit-chart",picker.value);}catch{}paint();};
   paint();

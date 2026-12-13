@@ -105,12 +105,12 @@ def standard(col):
     scale=math.sqrt(sum((v-mu)**2 for v in col)/len(col))
     return [max(-3,min(3,(v-mu)/(scale or 1))) for v in col]
 
-def features(season,state,pid):
+def features(season,state,pid,*,all_clubs=False):
     people,budgets,wins=season
     positions,roles,arrivals,filled,lost=state
     p=people[pid]
     pos=p["pos"]
-    clubs=[c for c in sorted(SLUGS) if c!=p["club"]]
+    clubs=[c for c in sorted(SLUGS) if all_clubs or c!=p["club"]]
     rows=[]
     for c in clubs:
         same=[q for i,q in positions[c,pos] if i!=pid]
@@ -228,9 +228,9 @@ SIGN=[0.,.179990,0.,.023410,.202522,.096672,-.116193,0.,.034119,.026855,0.,0.]
 POOLED=[0.,.205098,0.,.005125,.162858,.078975,-.047022,0.,.035398,.042181,0.,0.]
 
 
-def forecast(season,state,pid,trade):
+def forecast(season,state,pid,trade,*,all_clubs=False):
     p=season[0][pid]
-    clubs,design,raw=features(season,state,pid)
+    clubs,design,raw=features(season,state,pid,all_clubs=all_clubs)
     model=POOLED if trade else SIGN
     rows=[]
     for club,x,row in zip(clubs,design,raw):

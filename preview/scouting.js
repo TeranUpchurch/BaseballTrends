@@ -122,7 +122,7 @@ function weightEditor(){
   }
   if(groups.every(g=>g.count===1))panel.replaceChildren(element("p","Single-stat groups use their full group weight. Adjust group shares in Mix stat groups."));
 }
-function groupMenu(keys){
+function groupMenu(keys,allowModel){
   const select=$("profileChoice");
   select.replaceChildren();
   if(preset==="blend")select.add(new Option("Custom mix · "+selectedGroups.length+" groups","blend"));
@@ -139,7 +139,8 @@ function groupMenu(keys){
       if(choices.length)select.append(group);
     }
   }
-  select.value=preset;
+  if(allowModel)select.add(new Option("All signals · prediction","combined"),0);
+  select.value=combinedMode?"combined":preset;
 }
 function blendToggle(){
   if(!$("blendPanel").hidden){

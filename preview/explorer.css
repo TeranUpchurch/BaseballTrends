@@ -425,7 +425,7 @@ nav a[aria-current=page]:after{background:var(--tone)}
     color:var(--tone);background:var(--surface);border:1px solid var(--rule);
     border-radius:0 0 16px 16px;padding:14px 16px;text-align:left;font-size:.89rem
   }
-  #rankOptions[aria-expanded=false]+#settings{display:none}
+
   #rankOptions:after{content:"+";font-size:1.1rem}
   #rankOptions[aria-expanded=true]:after{content:"−"}
   #rankOptions[aria-expanded=true]:has(+ #settings){border-radius:0}

@@ -359,7 +359,7 @@ const views=new Map(),picked=new Map();
 let carry=null,restoreRow=null,finderReady=false;
 const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
 function saveBoard(){
-  views.set(view,{role,preset,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
+  views.set(view,{role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
     dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});
 }
 function rememberPick(row){
@@ -379,7 +379,7 @@ function restoreBoard(next,keep,explicit){
     if(!["market","international","transactions","shortlist","compare"].includes(next))setDate(old.dateIndex);
     page=old.page;
     if((next!=="player"||old.role===active?.role)&&(next!=="compare"||pairRole()===old.role)){
-      role=old.role;preset=old.preset;custom=old.custom;
+      role=old.role;combinedMode=old.combinedMode;preset=old.preset;custom=old.custom;
       selectedGroups=structuredClone(old.selectedGroups);adjustments={...old.adjustments};
       if(preset==="blend")buildBlend();
       if(preset==="custom")customBuild(custom);

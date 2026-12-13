@@ -10,7 +10,7 @@ SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
 ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","fans.js","experience.js","brand.svg","field.svg","refresh.json")
-TOP_FIELDS=set("lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
+TOP_FIELDS=set("landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
 PLAYER_FIELDS=set("tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
@@ -48,6 +48,9 @@ def reviewed_player(player):
 
 
 def validate_snapshot(s):
+    if "landing" in s:
+        from landing_data import validate as check_landing
+        check_landing(s["landing"])
     if "lab" in s:
         from lab_data import validate as validate_lab
         validate_lab(s["lab"])
@@ -94,9 +97,11 @@ def render(snapshot, *, cloudflare=False):
     if set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"}:
         raise ValueError("Review new snapshot fields")
     output={name:(SOURCE/name).read_bytes() for name in ASSETS if name!="refresh.json"}
-    meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS and k!="lab"}
+    meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS and k not in ("lab","landing")}
     meta.update(players=[],internationalPlayers=[],transactions=[])
     chunks=["window.currentFit="+encoded(meta)+";\n"]
+    if "landing" in snapshot:
+        chunks.append("window.currentFit.landing="+encoded(snapshot["landing"])+";\n")
     if "lab" in snapshot:
         chunks.append("window.currentFit.lab={};\n")
         for name,table in snapshot["lab"].items():
