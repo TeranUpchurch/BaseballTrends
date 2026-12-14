@@ -213,11 +213,7 @@ def diagnostic(samples, baseline):
             [[len(rows), *[round(sum(col)/len(rows), 6) for col in zip(*rows)]] for rows in bins]]
 
 
-def report(db, today):
-    days = db.execute("SELECT day, free, trades FROM days WHERE day<=? ORDER BY day", (today,)).fetchall()
-    if not days:
-        return None
-    results = [[], []]
+def eligible_moves(db, today):
     # A missing player on the most recent prior day invalidates any older pick.
     query = """SELECT o.day,o.player,o.trade,o.club,o.source,p.payload,p.day
                FROM outcomes o LEFT JOIN predictions p ON p.player=o.player AND
@@ -232,6 +228,15 @@ def report(db, today):
         row = json.loads(gzip.decompress(raw))
         if trade != row["trade"] or (trade and (club == row["origin"] or source != row["origin"])):
             continue
+        yield day, saved, pid, trade, club, source, row
+
+
+def report(db, today):
+    days = db.execute("SELECT day, free, trades FROM days WHERE day<=? ORDER BY day", (today,)).fetchall()
+    if not days:
+        return None
+    results = [[], []]
+    for day, _, pid, trade, club, source, row in eligible_moves(db, today):
         deal = (day, min(source, club), max(source, club)) if trade else (day, pid)
         scores = {k: measure(r, club) + [r[0][1]] for k, r in row["models"].items()}
         results[trade].append((date.fromisoformat(day), deal, scores))
