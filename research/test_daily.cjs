@@ -21,3 +21,22 @@ test("Multiple same-day moves stay together without hiding their details",()=>{
   const items=[{playerId:42,date:"2026-12-09"},{playerId:42,date:"2026-12-09"},{playerId:42,date:"2026-12-08"}];
   assert.deepEqual(daily.group(items).map(g=>g.length),[2,1]);
 });
+test("Distinguish new availability from rank changes and handle first visits",()=>{
+  const now={date:"2026-12-13",signals:{free:[4,5,6],trades:["B","C","A"],needs:{SP:{score:77},C:{score:22}}}};
+  const prior={date:"2026-12-09",signals:{free:[4,7],trades:["A","B"],needs:{SP:{score:72},C:{score:45}}}};
+  const pool=[{id:4,marketEvent:["2026-12-09"]},{id:5},{id:6,marketEvent:["2026-12-12"]}];
+  const result=daily.signals(prior,now,pool,"2026-11-14");
+  assert.deepEqual(result.fresh.map(p=>p.id),[5,6]);
+  assert.deepEqual(result.trades.map(t=>t.rising),[true,true,false]);
+  assert.deepEqual(result.needs.map(n=>n.delta),[-23,5]);
+  for(const old of [null,{}, {signals:{}}]){
+    const first=daily.signals(old,now,pool,"2026-11-14");
+    assert.equal(first.since,null);
+    assert.deepEqual(first.fresh.map(p=>p.id),[4,6]);
+    assert(!first.trades.some(t=>t.rising));
+  }
+  const unchanged=daily.signals(now,now,pool,"2026-11-14");
+  assert.equal(unchanged.fresh.length,0);
+  assert(!unchanged.trades.some(t=>t.rising));
+  assert(!unchanged.needs.some(n=>n.delta));
+});

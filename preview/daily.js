@@ -12,11 +12,11 @@ const DailyBoard=(()=>{
     }catch{}
     return {};
   }
-  function update(raw,date,moves,top){
+  function update(raw,date,moves,top,signals){
     const old=read(raw);
     if(old.current?.date>date)return null;
     const prior=old.current?.date===date?old.prior:old.current;
-    return {prior,current:{date,ids:moves.map(t=>t.id),top}};
+    return {prior,current:{date,ids:moves.map(t=>t.id),top,signals}};
   }
   function changes(history){
     const result=new Map();
@@ -49,6 +49,25 @@ const DailyBoard=(()=>{
     }
     return [...groups.values()];
   }
-  return {update,changes,select,group};
+  function signals(prior,current,available,cutoff){
+    const saved=prior?.signals;
+    const old=Array.isArray(saved?.free)&&Array.isArray(saved.trades)&&saved.needs?saved:null;
+    const previous=new Set(old?.free||[]);
+    const fresh=available.filter(p=>{
+      const date=p.marketEvent?.[0];
+      if(previous.has(p.id))return false;
+      return !!old||date&&date>=cutoff&&date<=current.date;
+    });
+    const trades=current.signals.trades.map((key,i)=>{
+      const j=old?.trades.indexOf(key)??-1;
+      return {rank:i+1,previous:j+1,rising:!!old&&(j<0||j>i)};
+    });
+    const needs=Object.entries(current.signals.needs).map(([pos,now])=>{
+      const then=old?.needs[pos];
+      return {pos,now,then,delta:then?now.score-then.score:0};
+    }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||b.now.score-a.now.score);
+    return {fresh,trades,needs,since:old?prior.date:null};
+  }
+  return {update,changes,select,group,signals};
 })();
 if(typeof module!=="undefined")module.exports=DailyBoard;
