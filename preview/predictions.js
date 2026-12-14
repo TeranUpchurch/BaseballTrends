@@ -94,6 +94,95 @@ function forecastRanks(p,include,model=$("forecastModel").value){
   return rows.sort((a,b)=>b.share-a.share||a.org-b.org);
 }
 
+const forecastHistoryRequests=new Map();
+function forecastHistoryPanel(p){
+  const panel=element("section",null,"forecastHistory");
+  panel.setAttribute("aria-live","polite");
+  const paths=snapshot.historyAssets;
+  const empty=()=>panel.replaceChildren(element("p","No archived predictions for this player yet. History starts when the player qualifies for a signing or trade forecast."));
+  if(!paths?.length||p.international){empty();return panel;}
+  const path=paths[p.id%paths.length];
+  async function load(){
+    panel.replaceChildren(element("p","Loading saved predictions…"));
+    try{
+      if(!forecastHistoryRequests.has(path))forecastHistoryRequests.set(path,readAsset(path));
+      const rows=(await forecastHistoryRequests.get(path))[p.id];
+      if(!rows?.length){empty();return;}
+      show(rows);
+    }catch{
+      forecastHistoryRequests.delete(path);
+      panel.replaceChildren(element("p","Prediction history unavailable."),button("Retry",load));
+    }
+  }
+  function show(rows){
+    const day=value=>String(value).replace(/(....)(..)(..)/,"$1-$2-$3");
+    const pct=value=>(value/100).toFixed(2)+"%";
+    const boost=element("input"),toggle=element("label"),body=element("div");
+    boost.type="checkbox";
+    toggle.append(boost,"Return advantage for signings");
+    panel.replaceChildren(element("h3","Prediction history"));
+    if(rows.some(r=>r.length===3))panel.append(toggle);
+    panel.append(body);
+    const line=r=>boost.checked&&r[2]?r[2]:r[1];
+    function draw(){
+      const latest=rows[0],prior=rows[1],top=line(latest);
+      const caption=r=>r.length===3?"Free agent · Combined":"Trade · Control & payroll";
+      body.replaceChildren(element("p",day(latest[0])+" · "+caption(latest)));
+      for(const [club,share] of top){
+        const row=element("div",null,"historyPick"),rail=element("span"),fill=element("i");
+        fill.style.width=100*share/Math.max(1,top[0][1])+"%";
+        rail.append(fill);
+        row.append(teamLink(club),rail,element("strong",pct(share)));
+        body.append(row);
+      }
+      if(!prior){
+        body.append(element("p","First saved forecast. Changes will appear after another eligible day."));
+        return;
+      }
+      const before=line(prior);
+      const delta=top[0][1]-before[0][1];
+      const update=latest.length!==prior.length?"Market changed from "+caption(prior)+".":
+        top[0][0]!==before[0][0]?"First pick changed from "+orgs[before[0][0]]+" to "+orgs[top[0][0]]+".":
+        "Same first pick · "+(delta?((delta>0?"+":"")+(delta/100).toFixed(2)+" percentage points"):"unchanged share");
+      body.append(element("p",update+" Compared with "+day(prior[0])+"."));
+      const changes=element("input"),filter=element("label"),list=element("div");
+      changes.type="checkbox";filter.append(changes,"Only changes to the top three");
+      body.append(filter,list);
+      function timeline(){
+        list.replaceChildren();
+        const visible=rows.filter((r,i)=>{
+          const prev=rows[i+1];
+          return !changes.checked||!prev||r.length!==prev.length||line(r).some(([club],j)=>club!==line(prev)[j][0]);
+        });
+        let offset=0;
+        function more(){
+          const group=visible.slice(offset,offset+14);
+          for(const r of group){
+            const card=element("div",null,"historyDay");
+            card.append(element("small",day(r[0])+" · "+caption(r)));
+            for(const [club,share] of line(r)){
+              const team=element("span",clubCodes[club][0]);
+              team.title=orgs[club];
+              team.append(element("strong",pct(share)));card.append(team);
+            }
+            list.append(card);
+          }
+          offset+=group.length;
+          if(offset<visible.length){
+            const next=button("Earlier forecasts",()=>{next.remove();more();});
+            list.append(next);
+          }
+        }
+        more();
+      }
+      changes.onchange=timeline;timeline();
+    }
+    boost.onchange=draw;draw();
+  }
+  load();
+  return panel;
+}
+
 function replayPanel(free){
   const tables=snapshot.landing.tables[free?0:1];
   const panel=element("details",null,"replay");

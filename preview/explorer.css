@@ -749,6 +749,8 @@ html:has(.statBrowser[open]){overflow:hidden}
 #dailyArchive details{margin:12px 0}
 #dailyArchive details[hidden]{display:none}
 #dailyArchive summary{cursor:pointer;padding:8px 0;font-weight:600}
+#archiveConsensus label{display:flex;align-items:center;gap:10px;min-height:44px}
+#archiveConsensus input{flex:none}
 #archiveConsensus{border-radius:12px;background:var(--tint);padding:6px 14px}
 .consensusLine{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(50px,1fr) 3ch;padding:6px 0;font-size:.87rem}
 .consensusLine span{height:6px;border-radius:4px;background:var(--surface)}
@@ -759,3 +761,17 @@ html:has(.statBrowser[open]){overflow:hidden}
 #calibrationResults :is(th,td){border-bottom:1px solid var(--line);padding:8px 3px;text-align:right;white-space:normal}
 #calibrationResults th:first-child{text-align:left}
 @media(max-width:420px){#accuracy .archiveSelectors{grid-template-columns:1fr}#calibrationResults table{font-size:.78rem}}
+
+.forecastHistory{min-width:0;font-variant-numeric:tabular-nums}
+.forecastHistory label{display:flex;align-items:center;gap:9px;min-height:42px}
+.forecastHistory input[type=checkbox]{width:18px;height:18px}
+.historyPick{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(36px,1fr) 7ch;align-items:center;gap:10px;padding:9px 0;font-size:.9rem}
+.historyPick span{border-radius:6px;background:var(--tint)}
+.historyPick i{display:block;border-radius:6px;background:var(--tone);height:7px}
+.historyPick strong{text-align:right}
+.historyDay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 0;border-top:1px solid var(--rule)}
+.historyDay small{grid-column:1/-1}
+.historyDay span{font-size:.82rem}
+.historyDay strong{display:block;color:var(--ink);font-size:.94rem}
+.historyDay span:first-of-type strong{color:var(--tone)}
+#detailTabs{flex-wrap:wrap}
