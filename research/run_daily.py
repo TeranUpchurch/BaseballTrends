@@ -26,6 +26,14 @@ def main():
         capture(snapshot, ROOT/"data", matching_stage(snapshot, ROOT/"data"))
         attach(snapshot, ROOT/"data")
     pages_export(snapshot)
+    if not args.reuse_current or args.archive_today:
+        # Shadow research must never prevent publication of a valid public snapshot.
+        try:
+            from shadow import run
+            run(ROOT/"data", snapshot)
+        except Exception as exc:
+            import sys
+            print(f"WARNING: private forecast comparison failed ({exc}). Retry research/shadow.py --capture-today.", file=sys.stderr)
     print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
 
 
