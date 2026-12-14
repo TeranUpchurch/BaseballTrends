@@ -233,3 +233,5 @@ const ClubStudy=(()=>{
   function service(days){return days==null?"unknown":Math.floor(days/172)+"y "+days%172+"d";}
   return {draw,signal,effects,open};
 })();
+
+if(typeof module!=="undefined")module.exports=ClubStudy;

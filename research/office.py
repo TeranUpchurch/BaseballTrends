@@ -63,8 +63,7 @@ def packages(stage, clubs):
     return deals
 
 
-def attach(snapshot, root):
-    from refresh_daily import next_data
+def matching_stage(snapshot, root):
     refresh = snapshot["refresh"]
     for marker in (root/"refreshes").glob(refresh["asOf"]+"-*/completed.json"):
         if json.loads(marker.read_bytes())["completedAt"] == refresh["completedAt"]:
@@ -72,6 +71,12 @@ def attach(snapshot, root):
             break
     else:
         raise ValueError("Missing matching refresh for contract summaries")
+    return stage
+
+
+def attach(snapshot, root):
+    from refresh_daily import next_data
+    stage = matching_stage(snapshot, root)
     first = snapshot["season"]+1
     clubs = set(map(int,snapshot["orgs"]))
     members = {p["id"]:p["org"] for p in snapshot["players"] if p.get("activeRoster")}

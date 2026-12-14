@@ -65,12 +65,46 @@ function openScores(show,push=false){
     const names=modelNames.map((n,i)=>[i,n]);
     options($("modelA"),names,15);options($("modelB"),names,11);
     options($("measure"),measureNames.map((n,i)=>[i,n]),1);
-    for(const id of ["modelA","modelB","measure","outcome"])$(id).onchange=drawScores;
+    for(const id of ["modelA","modelB","measure","outcome","archiveWindow","archiveReturn"])$(id).onchange=drawScores;
   }
   drawScores();
 }
 
+function drawArchive(){
+  const box=$("dailyArchive"),data=snapshot.prospective;
+  box.hidden=!data;
+  if(!data)return;
+  const [start,end,days,free,trades,markets]=data;
+  const trade=$("outcome").value==="1";
+  const measure=Number($("measure").value);
+  const boost=$("archiveReturn");
+  boost.parentElement.hidden=trade;
+  const [count,rows]=markets[trade?2:boost.checked?1:0][Number($("archiveWindow").value)];
+  const keys=["combined","control","package","glove","winter","scout","signals","committee","base"]
+    .filter(key=>trade||!["control","package"].includes(key));
+  const fmt=v=>measure===3?v.toFixed(2):(100*v).toFixed(1)+"%";
+  $("archiveSummary").textContent=(days===1?"First snapshot · "+start:days+" daily snapshots · "+start+" – "+end)+" · "+(trade?trades+" trade candidates":free+" free agents");
+  const board=$("archiveBoard");
+  board.replaceChildren();
+  if(!count){
+    board.append(element("p","Waiting for "+(trade?"a trade":"a signing")+" with an eligible forecast from an earlier day in this sample."));
+    return;
+  }
+  board.append(element("p",count+" scored "+(trade?"trade":"signing")+(count===1?"":"s")+" · "+measureNames[measure]+
+    (measure===3?" · lower is better":"")));
+  const table=element("table"),head=table.createTHead().insertRow();
+  head.append(element("th","Model"),element("th",measureNames[measure]));
+  const body=table.createTBody();
+  keys.map((key,i)=>[key,rows[i][measure]]).sort((a,b)=>(a[1]-b[1])*(measure===3?1:-1)).forEach(([key,value])=>{
+    const row=body.insertRow();
+    row.append(element("th",$("forecastModel").querySelector('[value="'+key+'"]').textContent));
+    row.insertCell().textContent=fmt(value);
+  });
+  board.append(table);
+}
+
 function drawScores(){
+  drawArchive();
   const metric=Number($("measure").value),a=Number($("modelA").value),b=Number($("modelB").value);
   const trade=Number($("outcome").value);
   const series=(snapshot.accuracy||[]).filter(r=>r[1]===trade);

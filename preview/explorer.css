@@ -734,3 +734,13 @@ html:has(.statBrowser[open]){overflow:hidden}
 
 .minorLines .facts { grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); }
 .minorLines dt { overflow-wrap:anywhere; }
+
+#dailyArchive{padding:0 0 18px;border-bottom:1px solid var(--line)}
+#dailyArchive .fanBar{align-items:center;flex-wrap:wrap}
+#dailyArchive label:has(input){display:flex;align-items:center;gap:8px}
+#dailyArchive label[hidden]{display:none}
+#dailyArchive input{width:18px;height:18px}
+#archiveBoard table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums}
+#archiveBoard :is(th,td){text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);white-space:normal}
+#archiveBoard tr>:last-child{text-align:right}
+#archiveBoard tbody tr:first-child{background:var(--tint)}

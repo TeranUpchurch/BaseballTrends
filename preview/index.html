@@ -26,6 +26,16 @@
 <label>Model<select id="modelA"></select></label>
 <label>Compare with<select id="modelB"></select></label>
 </div>
+<section id="dailyArchive" hidden>
+<h2>Daily forecast archive</h2>
+<p id="archiveSummary"></p>
+<div class="fanBar">
+<label>Move dates<select id="archiveWindow"><option value="0">Since launch</option><option value="1">Last 30 days</option><option value="2">Last 90 days</option></select></label>
+<label><input type="checkbox" id="archiveReturn"> Return advantage</label>
+</div>
+<div id="archiveBoard" aria-live="polite"></div>
+<details><summary>How scoring works</summary><p>We freeze the first daily forecasts along with payroll, contracts and projected depth charts. Only the latest snapshot before the move counts. Players missing from that snapshot are excluded. Signings include all 30 teams, including returns. Trades exclude the current team. Ties split credit. Rates measure destination accuracy for players who moved.</p></details>
+</section>
 <h2>Winter replays</h2><p>This archive compares 29 destinations for players who changed teams. For the new 30-club replay including returns, open a prediction and expand the results below its breakdown.</p><p id="scoreSummary"></p>
 <div id="scoreChart"></div><p id="liveScores"></p>
 <p>Each replay trains on earlier winters. Overall scores weight each move equally. Ties split credit. Recorded results use only forecasts saved before a move and stay separate from replays.</p>

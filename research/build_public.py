@@ -11,7 +11,7 @@ SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
 ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","daily.js","fans.js","experience.js","data.js","brand.svg","field.svg","refresh.json")
-TOP_FIELDS=set("exchange landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
+TOP_FIELDS=set("prospective exchange landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
 PLAYER_FIELDS=set("minorHistory rookieLeague tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
@@ -51,6 +51,9 @@ def reviewed_player(player):
 
 
 def validate_snapshot(s):
+    if "prospective" in s:
+        from prospective import validate as validate_record
+        validate_record(s["prospective"])
     if "exchange" in s:
         from exchange_data import validate as check_exchange
         check_exchange(s["exchange"])
