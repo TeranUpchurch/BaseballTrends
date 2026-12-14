@@ -794,3 +794,19 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #fanDesk .dailyBrief{padding:15px}
   #fanDesk .dailyBrief select{font-size:.84rem}
 }
+
+.briefTabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;background:var(--paper);border-radius:12px;padding:4px}
+#fanDesk .briefTabs button{flex:1 0 auto;padding:6px 8px;font-size:.84rem;border:none;background:transparent;color:var(--muted);border-radius:9px;min-height:40px}
+#fanDesk .briefTabs button[aria-pressed=true]{background:var(--tone);color:var(--surface)}
+.briefTabs span{display:inline-block;padding:2px 5px;background:#8591a629;border-radius:8px;font-size:.76rem;margin-left:4px;font-variant-numeric:tabular-nums;font-weight:700}
+.briefContent{display:grid;gap:10px}
+#fanDesk .briefContent>small{margin:0;font-size:.82rem}
+.briefLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+.briefLine>div:first-child{flex:1;min-width:0}
+.briefLine>div+div{display:grid;gap:5px;text-align:center}
+#fanDesk .briefLine button{padding:7px 10px;font-size:.82rem}
+.briefLine a{font-weight:620}
+@container (max-width:430px){
+  #fanDesk .briefTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.dailyBrief{container-type:inline-size}

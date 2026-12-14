@@ -18,3 +18,16 @@ The first task is choosing a team, finding an available player and seeing the ev
 4. **Can fewer menus serve the same tasks?** Compare the current grouped navigation against a task-first prototype using player search, trade simulation and team needs. Measure first click, completion and wrong turns. Do not remove an existing route without a working replacement.
 
 Release references are the Git tags `baseline-2026-12-13` and `baseline-dev-2026-12-13`. These capture source code only. Use the [publishing guide](launch.md) for rollback and [development guide](development.md) for checks.
+
+## Published measurements · December 13
+
+Compared three new Chrome contexts per release and one reload each on the same machine and public market URL, at 390 × 844 with the same December 13 snapshot. The medians below are observations from a small sample, with no network throttling. A mobile viewport does not reproduce a phone's processor or connection.
+
+| Measure | PR 26 | PR 27 |
+| --- | ---: | ---: |
+| Encoded startup data files | 8.49 MB | 4.05 MB |
+| Initial resource transfer including scripts and styles, excluding HTML | 8.66 MB | 4.23 MB |
+| First ranked row, new context | 4.26 s | 2.29 s |
+| First ranked row, reload | 2.93 s | 1.46 s |
+
+Sum Resource Timing encodedBodySize for data-prefixed files on the first navigation. Use transferSize separately for downloaded bytes. Observe body.ready and the first list row together before recording elapsed time. Opening specialist tools makes additional requests. Player and team names, profile search and default rankings remain available without forecast tables.

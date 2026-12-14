@@ -20,6 +20,7 @@ const assert=require("node:assert/strict");
  await p.reload();await p.selectOption('[aria-label=Watchlist]',"0");
  assert.match(await p.innerText(".fanRow"),/Ohtani/);
  await go("home");await p.waitForSelector(".fanHero");
+ await p.locator(".teamTools summary").click();
  await p.locator(".fanHero").getByText("Simulate trade").click();
  await p.selectOption('[aria-label="Team 2"]',"111");
  for(const col of [0,1])await p.locator(".fanGrid .fanCard").nth(col).getByText("+ Add").first().click();
