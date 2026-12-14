@@ -1,0 +1,42 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {chromium}=require("../data/qa/node_modules/playwright-core");
+const root=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
+(async()=>{
+  const browser=await chromium.launch({channel:"chrome"});
+  try{
+    const p=await browser.newPage();
+    const errors=[];
+    p.on("pageerror",e=>errors.push(e.message));
+    await p.goto(root+"#predictions/accuracy");
+    await p.waitForSelector("#dailyArchive");
+    console.log(await p.innerText("#archiveSummary"));
+    assert(await p.evaluate(()=>snapshot.prospective[1]===snapshot.refresh.asOf));
+    // Exercise the scored display without touching the source or the archive.
+    await p.evaluate(()=>{
+      for(const market of snapshot.prospective[5])for(const sample of market){
+        sample[0]=4;
+        sample[1]=sample[1].map(()=>[.25,.5,.75,7.25]);
+      }
+    });
+    for(const width of [360,1280]){
+      await p.setViewportSize({width,height:780});
+      for(const trade of ["0","1"]){
+        await p.selectOption("#outcome",trade);
+        assert.equal(await p.isVisible("#archiveReturn"),trade==="0");
+        if(trade==="0")await p.check("#archiveReturn");
+        for(const period of ["0","1","2"]){
+          await p.selectOption("#archiveWindow",period);
+          for(const measure of ["0","1","2","3"]){
+            await p.selectOption("#measure",measure);
+            assert.equal(await p.locator("#archiveBoard tbody tr").count(),trade==="1"?9:7);
+            assert.equal(await p.locator("#archiveBoard td").first().innerText(),["25.0%","50.0%","75.0%","7.25"][+measure]);
+            assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+          }
+        }
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log("Daily signing and trade accuracy passed on desktop and mobile");
+  }finally{await browser.close();}
+})();

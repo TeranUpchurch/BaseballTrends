@@ -12,12 +12,19 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reuse-current",action="store_true",help="Validate/export today's existing snapshot without fetching sources")
+    parser.add_argument("--archive-today", action="store_true",
+                        help="Initialize today's archive when reusing today's published snapshot")
     args=parser.parse_args()
     if not args.reuse_current:
         import sys
         sys.argv=[sys.argv[0]]
         refresh()
     snapshot=checked_snapshot()
+    if not args.reuse_current or args.archive_today:
+        from office import matching_stage
+        from prospective import capture, attach
+        capture(snapshot, ROOT/"data", matching_stage(snapshot, ROOT/"data"))
+        attach(snapshot, ROOT/"data")
     pages_export(snapshot)
     print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
 
@@ -35,6 +42,8 @@ def checked_snapshot():
     from office import attach
     from minor_lines import attach as attach_minors
     attach_minors(snapshot, ROOT/"data")
+    from prospective import attach as attach_record
+    attach_record(snapshot, ROOT/"data")
     return attach(snapshot, ROOT/"data")
 
 

@@ -361,3 +361,5 @@ function forecastDetail(p,ranked,best){
       button("Build trade with "+clubCodes[best.org][0],()=>FanDesk.target(p,best.org),"seeMetrics"));
   }
 }
+
+if(typeof module!=="undefined")module.exports=forecastRanks;
