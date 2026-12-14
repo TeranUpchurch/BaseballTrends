@@ -70,6 +70,50 @@ function openScores(show,push=false){
   drawScores();
 }
 
+function drawConsensus(tally,total,models,day){
+  const box=$("archiveConsensus");
+  const agreed=tally.reduce((sum,[,n])=>sum+n,0);
+  const title=element("summary","First choice matches for "+agreed+" of "+total+" players");
+  box.replaceChildren(title,element("p",day+" · At least "+(Math.floor(models/2)+1)+" of "+models+
+    " models picked the same club. Tied picks abstain. Models share inputs, so agreement alone says little about accuracy."));
+  for(const [id,count] of tally){
+    const line=element("div",null,"consensusLine"),rail=element("span"),fill=element("i");
+    fill.style.width=(100*count/total)+"%";
+    rail.append(fill);
+    line.append(teamLink(id),rail,element("strong",count));
+    box.append(line);
+  }
+}
+
+function drawCalibration(keys,diagnostics,trade){
+  const panel=$("archiveCalibration"),select=$("calibrationModel"),out=$("calibrationResults");
+  const names=keys.map((key,i)=>[key,$("forecastModel").querySelector('[value="'+key+'"]').textContent]);
+  const reference=trade?"control":"combined";
+  options(select,names,keys.includes(select.value)?select.value:reference);
+  function update(){
+    const [groups,gap,radius,bins]=diagnostics[keys.indexOf(select.value)];
+    const table=element("table"),head=table.createTHead().insertRow(),body=table.createTBody();
+    for(const name of ["Top share","Moves","Mean share","Hit rate"])head.append(element("th",name));
+    bins.forEach(([n,expected,observed],i)=>{
+      if(!n)return;
+      const row=body.insertRow();
+      row.append(element("th",["<5%","5–<10%","10–<20%","20%+"][i]));
+      for(const value of [n,shareLabel(expected),shareLabel(observed)])row.insertCell().textContent=value;
+    });
+    out.replaceChildren(table,element("p","Mean share is the weight given to the first choice. Hit rate shows how often that club got the player."));
+    if(select.value===reference&&(trade||!$("archiveReturn").checked))return;
+    const points=v=>(v>0?"+":"")+(100*v).toFixed(1);
+    const baseline=trade?"Control & payroll":"Combined without return advantage";
+    const interval=radius==null?"Too few independent differences to estimate a range.":
+      "Approximate 95% interval from "+points(Math.max(-1,gap-radius))+" to "+points(Math.min(1,gap+radius))+" points.";
+    out.append(element("p","First-place accuracy vs "+baseline+" · "+points(gap)+" percentage points across "+
+      groups+(trade?" estimated deals. ":" signings. ")+interval));
+  }
+  select.onchange=update;
+  panel.hidden=false;
+  update();
+}
+
 function drawArchive(){
   const box=$("dailyArchive"),data=snapshot.prospective;
   box.hidden=!data;
@@ -79,11 +123,14 @@ function drawArchive(){
   const measure=Number($("measure").value);
   const boost=$("archiveReturn");
   boost.parentElement.hidden=trade;
-  const [count,rows]=markets[trade?2:boost.checked?1:0][Number($("archiveWindow").value)];
+  const market=trade?2:boost.checked?1:0;
+  const [count,rows,diagnostics]=markets[market][Number($("archiveWindow").value)];
   const keys=["combined","control","package","glove","winter","scout","signals","committee","base"]
     .filter(key=>trade||!["control","package"].includes(key));
   const fmt=v=>measure===3?v.toFixed(2):(100*v).toFixed(1)+"%";
   $("archiveSummary").textContent=(days===1?"First snapshot · "+start:days+" daily snapshots · "+start+" – "+end)+" · "+(trade?trades+" trade candidates":free+" free agents");
+  drawConsensus(data[6][market],trade?trades:free,keys.length,end);
+  $("archiveCalibration").hidden=true;
   const board=$("archiveBoard");
   board.replaceChildren();
   if(!count){
@@ -101,6 +148,7 @@ function drawArchive(){
     row.insertCell().textContent=fmt(value);
   });
   board.append(table);
+  drawCalibration(keys,diagnostics,trade);
 }
 
 function drawScores(){

@@ -744,3 +744,18 @@ html:has(.statBrowser[open]){overflow:hidden}
 #archiveBoard :is(th,td){text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);white-space:normal}
 #archiveBoard tr>:last-child{text-align:right}
 #archiveBoard tbody tr:first-child{background:var(--tint)}
+
+#accuracy .archiveSelectors{grid-template-columns:repeat(2,minmax(0,1fr))}
+#dailyArchive details{margin:12px 0}
+#dailyArchive details[hidden]{display:none}
+#dailyArchive summary{cursor:pointer;padding:8px 0;font-weight:600}
+#archiveConsensus{border-radius:12px;background:var(--tint);padding:6px 14px}
+.consensusLine{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(50px,1fr) 3ch;padding:6px 0;font-size:.87rem}
+.consensusLine span{height:6px;border-radius:4px;background:var(--surface)}
+.consensusLine i{display:block;height:100%;border-radius:4px;background:var(--tone)}
+.consensusLine strong{text-align:right;font-variant-numeric:tabular-nums}
+#calibrationModel{width:100%;max-width:380px}
+#calibrationResults table{margin-top:14px;width:100%;font-size:.86rem;border-collapse:collapse}
+#calibrationResults :is(th,td){border-bottom:1px solid var(--line);padding:8px 3px;text-align:right;white-space:normal}
+#calibrationResults th:first-child{text-align:left}
+@media(max-width:420px){#accuracy .archiveSelectors{grid-template-columns:1fr}#calibrationResults table{font-size:.78rem}}
