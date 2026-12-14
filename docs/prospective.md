@@ -16,6 +16,16 @@ The question is **where did an eligible player go, given that he moved?** The ar
 
 Select signings or trades and a measure. Change the window to the last 30 or 90 calendar days, inclusive of the refresh day, or use the full archive. Filter dates refer to moves. Ties divide credit across available places and share their average rank. For example, a two-way tie for first earns 0.5 first-place credit and a rank of 1.5. Every model in a market sees the same moves. Small samples can be misleading. Aggregate scores span model revisions, which can be audited using the Git revision on each day.
 
+## Agreement and calibration
+
+**First choice matches** uses only the most recent archived day. For each player a model votes for its unique first choice. A tie abstains. A club needs at least four of seven signing votes or five of nine trade votes. The count includes each qualifying player once. Return advantage changes the signing votes. The move window affects scored outcomes only. The models share data and design choices, so agreement is descriptive.
+
+**How well do model shares match results?** groups eligible completed moves by the share assigned to the leading destination. The bands start at 0%, 5%, 10% and 20%, inclusive. Each row compares the average top share to actual first-place credit, including fractional credit for ties. For example, an average share of 8% and an observed hit rate of 4% suggests overconfidence in that sample. These are destination weights conditional on a move. The table cannot estimate how likely someone is to move.
+
+The paired difference compares each player's first-place credit to Combined without return advantage for signings or Control & payroll for trades. Positive values favor the selected model. The baseline stays fixed even when return advantage changes. Group same-day trades between the same two clubs in both directions and treat each signing separately. This approximates deal boundaries and can split three-team trades or combine unrelated swaps.
+
+For N players in G groups, let d be the mean credit difference. Within each group sum individual differences minus d to get a residual. The estimated variance is the sum of squared group residuals times G / ((G − 1) × N²). Show d ± 1.96 standard errors, bounded by the possible range, only with at least 30 groups and 10 groups containing a differing credit. These are approximate pointwise intervals. Repeated comparisons across models, correlated decisions across clubs and changes in model versions can all weaken their interpretation. No model is promoted automatically.
+
 ## Operations
 
 - `data/prospective.sqlite3` stays on the publisher outside Git, outside the rotating source folders and outside the static export. Only validated dates, counts and model summaries go to the browser. Back up the database with SQLite's backup API. A lost day cannot be recreated prospectively.

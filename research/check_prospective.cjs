@@ -12,10 +12,13 @@ const root=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"
     await p.waitForSelector("#dailyArchive");
     console.log(await p.innerText("#archiveSummary"));
     assert(await p.evaluate(()=>snapshot.prospective[1]===snapshot.refresh.asOf));
+    await p.click("#archiveConsensus summary");
+    assert(await p.locator(".consensusLine").count()>0);
     // Exercise the scored display without touching the source or the archive.
     await p.evaluate(()=>{
       for(const market of snapshot.prospective[5])for(const sample of market){
         sample[0]=4;
+        sample[2]=sample[2].map(()=>[4,.25,null,[[0],[4,.075,.25],[0],[0]]]);
         sample[1]=sample[1].map(()=>[.25,.5,.75,7.25]);
       }
     });
@@ -25,6 +28,10 @@ const root=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"
         await p.selectOption("#outcome",trade);
         assert.equal(await p.isVisible("#archiveReturn"),trade==="0");
         if(trade==="0")await p.check("#archiveReturn");
+        await p.locator("#archiveCalibration").evaluate(panel=>panel.open=true);
+        await p.selectOption("#calibrationModel","base");
+        assert.match(await p.innerText("#calibrationResults"),/7\.5%/);
+        assert.match(await p.innerText("#calibrationResults"),/25\.0 percentage points/);
         for(const period of ["0","1","2"]){
           await p.selectOption("#archiveWindow",period);
           for(const measure of ["0","1","2","3"]){

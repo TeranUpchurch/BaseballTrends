@@ -165,6 +165,49 @@ def measure(ranking, club):
     return [min(1, max(0, k - ahead) / ties) for k in (1, 5, 10)] + [ahead + (ties+1)/2]
 
 
+def latest_consensus(db, day):
+    """A tied first place abstains. A majority must beat half of all models."""
+    from collections import Counter
+
+    votes = [Counter(), Counter(), Counter()]
+    for (payload,) in db.execute("SELECT payload FROM predictions WHERE day=?", (day,)):
+        row = json.loads(gzip.decompress(payload))
+        for index in ([2] if row["trade"] else [0, 1]):
+            picks = Counter()
+            keys = MARKETS[row["trade"]]
+            for key in keys:
+                ranking = row["models"][key + ("+" if index == 1 else "")]
+                if ranking[0][1] > ranking[1][1]:
+                    picks[ranking[0][0]] += 1
+            for club, count in picks.items():
+                if count * 2 > len(keys):
+                    votes[index][club] += 1
+    return [[[club, n] for club, n in sorted(tally.items(), key=lambda item: (-item[1], item[0]))]
+            for tally in votes]
+
+
+def diagnostic(samples, baseline):
+    """Paired top-one credit by deal and reliability of the leading choice."""
+    from collections import defaultdict
+
+    groups = defaultdict(list)
+    bins = [[], [], [], []]
+    for (deal, scores), (_, reference) in zip(samples, baseline):
+        groups[deal].append(scores[0] - reference[0])
+        top = scores[4]
+        bins[sum(top >= edge for edge in (.05, .1, .2))].append((top, scores[0]))
+    n = len(samples)
+    gap = sum(map(sum, groups.values())) / n if n else 0
+    # Cluster-robust SE of the paired mean. Avoid intervals on sparse results.
+    radius = None
+    g = len(groups)
+    if g >= 30 and sum(any(x != 0 for x in rows) for rows in groups.values()) >= 10:
+        residual = sum((sum(rows) - len(rows)*gap)**2 for rows in groups.values())
+        radius = round(1.96 * math.sqrt(residual*g/(g-1)) / n, 6)
+    return [g, round(gap, 6), radius,
+            [[len(rows), *[round(sum(col)/len(rows), 6) for col in zip(*rows)]] for rows in bins]]
+
+
 def report(db, today):
     days = db.execute("SELECT day, free, trades FROM days WHERE day<=? ORDER BY day", (today,)).fetchall()
     if not days:
@@ -184,17 +227,24 @@ def report(db, today):
         row = json.loads(gzip.decompress(raw))
         if trade != row["trade"] or (trade and (club == row["origin"] or source != row["origin"])):
             continue
-        results[trade].append((date.fromisoformat(day), {k: measure(r, club) for k, r in row["models"].items()}))
+        deal = (day, min(source, club), max(source, club)) if trade else (day, pid)
+        scores = {k: measure(r, club) + [r[0][1]] for k, r in row["models"].items()}
+        results[trade].append((date.fromisoformat(day), deal, scores))
+    today_date = date.fromisoformat(today)
     def summary(trade, boost, window):
-        subset = [scores for day, scores in results[trade]
-                  if not window or (date.fromisoformat(today)-day).days < window]
-        values = []
+        subset = [(deal, scores) for day, deal, scores in results[trade]
+                  if not window or (today_date-day).days < window]
+        values, diagnostics = [], []
+        baseline = [(deal, s["control" if trade else "combined"]) for deal, s in subset]
         for key in MARKETS[trade]:
-            samples = [s[key + ("+" if boost else "")] for s in subset]
-            values.append([round(sum(col)/len(samples), 6) for col in zip(*samples)] if samples else [])
-        return [len(subset), values]
+            rows = [(deal, s[key + ("+" if boost else "")]) for deal, s in subset]
+            samples = [scores[:4] for _, scores in rows]
+            values.append([round(sum(col)/len(samples), 6) for col in zip(*samples)])
+            diagnostics.append(diagnostic(rows, baseline))
+        return [len(subset), values, diagnostics]
     return [days[0][0], days[-1][0], len(days), *days[-1][1:],
-            [[summary(t, b, w) for w in WINDOWS] for t, b in ((0,0),(0,1),(1,0))]]
+            [[summary(t, b, w) for w in WINDOWS] for t, b in ((0,0),(0,1),(1,0))],
+            latest_consensus(db, days[-1][0])]
 
 
 def attach(snapshot, root):
@@ -210,16 +260,37 @@ def attach(snapshot, root):
 
 
 def validate(data):
-    start, end, count, free, trades, markets = data
+    start, end, count, free, trades, markets, consensus = data
     if (date.fromisoformat(start) > date.fromisoformat(end) or len(markets) != 3
             or any(type(n) is not int or n < 0 for n in (count, free, trades))):
         raise ValueError("Invalid archive coverage")
+    def number(v, lower, upper):
+        return type(v) in (int, float) and lower <= v <= upper
+
+    if len(consensus) != 3:
+        raise ValueError("Invalid consensus markets")
+    for tally, limit in zip(consensus, (free, free, trades)):
+        if (any(type(c) is not int or c not in SLUGS or type(n) is not int or n < 1 for c, n in tally)
+                or sum(n for _, n in tally) > limit):
+            raise ValueError("Invalid consensus counts")
     for i, periods in enumerate(markets):
         if len(periods) != len(WINDOWS):
             raise ValueError("Invalid archive periods")
-        for n, table in periods:
+        for n, table, diagnostics in periods:
             if type(n) is not int or n < 0 or len(table) != len(MARKETS[i == 2]):
                 raise ValueError("Unexpected archive models")
+            if len(diagnostics) != len(table):
+                raise ValueError("Missing calibration results")
+            for groups, gap, radius, bins in diagnostics:
+                if (type(groups) is not int or not 0 <= groups <= n or not number(gap, -1, 1)
+                        or (radius is not None and not number(radius, 0, 3)) or len(bins) != 4):
+                    raise ValueError("Invalid paired results")
+                for size, *rates in bins:
+                    if (type(size) is not int or size < 0 or len(rates) != (2 if size else 0)
+                            or any(not number(v, 0, 1) for v in rates)):
+                        raise ValueError("Invalid calibration band")
+                if sum(b[0] for b in bins) != n:
+                    raise ValueError("Calibration sample mismatch")
             for row in table:
                 if len(row) != (4 if n else 0) or any(type(v) not in (float, int) or
                         not 0 <= v <= (1 if j < 3 else 30) for j, v in enumerate(row)):
