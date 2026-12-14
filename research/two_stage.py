@@ -17,6 +17,10 @@ def predict(params, clubs, origin, features, player):
     stay = 1/(1+math.exp(-max(-30, min(30, logit))))
     logits = {c: dot(row, params["moveCols"], params["moveWeights"])
               for c, row in zip(clubs, features, strict=True) if c != origin}
+    return allocate(origin, stay, logits)
+
+
+def allocate(origin, stay, logits):
     peak = max(logits.values())
     away = {c: math.exp(v-peak) for c, v in logits.items()}
     total = sum(away.values())
@@ -43,8 +47,8 @@ def conditional(ranking, origin):
     return [(c, v/total) for c, v in others]
 
 
-def compare(public, private, today):
-    """Use the identical pre-move eligibility and snapshot for all four models."""
+def compare(public, private, today, version=None):
+    """Use the identical pre-move eligibility and snapshot for each experiment's controls and challengers."""
     from collections import defaultdict
     from prospective import eligible_moves
     from shadow import load_day, metrics, STAGES
@@ -56,7 +60,7 @@ def compare(public, private, today):
         if trade:
             continue
         if saved != last:
-            batch = load_day(public, private, saved, STAGES)
+            batch = load_day(public, private, saved, version or STAGES)
             last = saved
         if batch is None:
             missed += 1
@@ -75,23 +79,31 @@ def compare(public, private, today):
     return totals, missed
 
 
-def report(public, private, day, snapshot):
+def report(public, private, day, snapshot, version=None):
     from destinations import CODES
-    from shadow import load_day, STAGES
+    from shadow import load_day, STAGES, VACANCY
     import gzip
     import json
     import re
 
     codes = {v: k for k, v in CODES.items()}
-    batch = load_day(public, private, day, STAGES)
+    vacancy = version == VACANCY
+    focus = "rolling" if vacancy else "two-stage"
+    batch = load_day(public, private, day, version or STAGES)
     if batch is None:
-        raise ValueError("Missing two-stage run")
-    totals, missed = compare(public, private, day)
+        raise ValueError("Missing private run")
+    totals, missed = compare(public, private, day, version)
     lines = [f"# Private signing forecasts · {day}", "",
              f"{len(batch)} eligible free agents. All estimates assume an MLB signing.",
              "Return is the estimated chance of re-signing. The three alternatives are conditional on leaving.",
              "Combined+ is the existing return boost. Hybrid uses the learned return rate with Combined's away ranking.",
-             f"Excluded {missed} signings without a matching two-stage day."]
+             f"Excluded {missed} signings without a matching private day."]
+    if vacancy:
+        lines[0] = f"# Private destination experiments · {day}"
+        lines.extend(["Opening freezes November needs. Vacancy and payroll update one component each.",
+                      "Rolling updates both. Changes also measures movement since November.",
+                      "Chart substitutes today's projected playing time and forward payroll.",
+                      "All six use the same return estimate as two-stage."])
     for group, title in [("stay", "Re-signing"), ("leave", "Destination if leaving"), ("all", "All destinations")]:
         n = len(totals[group].get("two-stage", []))
         lines.extend(["", f"## {title} · {n} observations", ""])
@@ -107,7 +119,7 @@ def report(public, private, day, snapshot):
             detail = f"{c:.4f}" if group == "stay" else f"{c:.2%} | {tail[0]:.2f}"
             lines.append(f"| {name} | {a:.2%} | {b:.2%} | {detail} | {tail[-1]:.4f} |")
     names = {str(p["id"]): re.sub(r"[^\w .’'-]", "", p["name"]) for p in snapshot["players"]}
-    lines.extend(["", "## Latest forecasts · two-stage", "",
+    lines.extend(["", f"## Latest forecasts · {focus}", "",
                   "| Player | Prior club | Return | Leave | First away | Second | Third |",
                   "|---|---|---:|---:|---|---|---|"])
     rows = []
@@ -115,7 +127,7 @@ def report(public, private, day, snapshot):
         if str(pid) not in batch:
             continue
         origin = json.loads(gzip.decompress(raw))["origin"]
-        ranking = batch[str(pid)]["two-stage"]
+        ranking = batch[str(pid)][focus]
         stay = dict(ranking)[origin]
         away = " | ".join(f"{codes[c]} {v:.2%}" for c, v in conditional(ranking, origin)[:3])
         rows.append((-stay, f"| {names.get(str(pid), pid)} | {codes[origin]} | {stay:.2%} | {1-stay:.2%} | {away} |"))
