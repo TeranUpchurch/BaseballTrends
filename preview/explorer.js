@@ -127,7 +127,7 @@ function metadata(p) {
 
   const membership=p.international?(p.free?"International free agent":p.internationalTeam):p.org?orgs[p.org]:(p.free && dateIndex===latestDate?"Free agent":"Historical record");
 
-  return [membership,p.bio.position||p.role,p.level,(p.performanceYear||snapshot.season)+" stats"].join(" · ");
+  return [membership,p.bio.position||p.role,p.rookieLeague||p.level,(p.performanceYear||snapshot.season)+" stats"].join(" · ");
 
 }
 
@@ -721,7 +721,7 @@ function renderLevelTabs() {
   box.hidden=["player","international","transactions"].includes(view);
   if(box.hidden)return;
   const marketRegion=view==="shortlist"?"all":$("marketRegionBox").hidden?"domestic":$("marketRegion").value;
-  const domestic=["MLB","MiLB","AAA","AA","High-A","Single-A","Rookie","Unrated"];
+  const domestic=["MLB","MiLB","AAA","AA","High-A","Single-A","Rookie","DSL","ACL","FCL","Unrated"];
   const levels=marketRegion==="mlb"?[]:marketRegion==="milb"?domestic.slice(2,-1):marketRegion==="international"?["NPB","KBO"]:marketRegion==="all"?[...domestic,"NPB","KBO"]:domestic;
   box.hidden=!levels.length;
   for(const option of $("level").options)option.hidden=!!option.value&&!levels.includes(option.value);
@@ -729,6 +729,45 @@ function renderLevelTabs() {
     const b=button(level||"All levels",()=>{$("level").value=level;page=0;chosen=null;render();});
     b.setAttribute("aria-pressed",String($("level").value===level));box.append(b);
   }
+}
+
+const minorRequests=new Map();
+function minorHistory(p,box){
+  if(!p.minorHistory||!snapshot.minorAssets)return;
+  const body=element("div",null,"minorLines");
+  const details=expandable("Minor league seasons · "+(snapshot.season-1)+"–"+snapshot.season,body);
+  box.append(details);
+  const levels={11:"AAA",12:"AA",13:"High-A",14:"Single-A",16:"Rookie"};
+  const labels={gamesPlayed:"G",plateAppearances:"PA",avg:"AVG",obp:"OBP",slg:"SLG",ops:"OPS",homeRuns:"HR",
+    inningsPitched:"IP",battersFaced:"BF",strikeOuts:"SO",baseOnBalls:"BB",era:"ERA",whip:"WHIP",babip:"BABIP",rbi:"RBI"};
+  const label=k=>labels[k]||k.replace(/([A-Z])/g," $1").replace(/^./,v=>v.toUpperCase());
+  async function show(){
+    body.replaceChildren(element("p","Loading season lines…"));
+    const path=snapshot.minorAssets[p.id%snapshot.minorAssets.length];
+    try{
+      if(!minorRequests.has(path))minorRequests.set(path,readAsset(path));
+      const lines=(await minorRequests.get(path))[p.id];
+      body.replaceChildren(element("p","Regular season by level · Expand a position for fielding. MLB lists one league per line. Fit uses the primary profile."));
+      for(const [year,sport,league,side,stats] of lines){
+        const fields=Object.keys(stats).filter(key=>stats[key]!=null&&!String(stats[key]).includes("-"));
+        const pairs=list=>list.map(key=>[label(key),stats[key]]);
+        if(!["hitting","pitching"].includes(side)){
+          const title=[year,levels[sport],league,side,stats.gamesPlayed+" G"].join(" · ");
+          body.append(expandable(title,facts(pairs(fields.sort()))));
+          continue;
+        }
+        const keys=side==="hitting"?["gamesPlayed","plateAppearances","avg","obp","slg","ops","homeRuns"]:
+          ["gamesPlayed","inningsPitched","battersFaced","era","whip","strikeOuts","baseOnBalls"];
+        body.append(element("h3",[year,levels[sport],league,side].join(" · ")),
+          facts(pairs(keys.filter(k=>fields.includes(k)))),
+          expandable("All recorded stats",facts(pairs(fields.sort()))));
+      }
+    }catch{
+      minorRequests.delete(path);
+      body.replaceChildren(element("p","Season lines unavailable."),button("Retry",show));
+    }
+  }
+  details.addEventListener("toggle",()=>{if(details.open&&!body.childElementCount)show();});
 }
 
 function renderSalary(p,box) {
@@ -1079,11 +1118,11 @@ function render(){
     line.setAttribute("aria-pressed","false");
     line.dataset.index=start+i;
     const title=element("span",view==="player"?orgs[row.org]:p.name);
-    title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":p.level+" · "+(p.bio.position||p.role))));
+    title.append(element("small",row.transaction?row.transaction.date+" · "+(tradesOnly?"To":row.transaction.type)+" · "+(orgs[row.transaction.toOrg]||orgs[row.transaction.fromOrg]||""):bestPerPlayer()?(row.org?orgs[row.org]:"Insufficient sample"):(view==="player"?p.role+" profile":(p.rookieLeague||p.level)+" · "+(p.bio.position||p.role))));
     const club=element("span",null,"teamColumn");
     if(matchColumn){
       const best=title.lastChild;
-      title.append(element("small",[displayRole(p),p.level].join(" · "),"roleLine"));
+      title.append(element("small",[displayRole(p),p.rookieLeague||p.level].join(" · "),"roleLine"));
       best.classList.add("mobileTeam");
       club.append(clubMark(row.org),element("span",best.textContent));
     }
@@ -1372,7 +1411,7 @@ function showDetail(){
     const statsLink=element("a","Source league statistics");statsLink.href=p.statSource;bio.append(statsLink);
   }
   if(p.sourceLeague){const source=element("a",p.sourceLeague+" source-league statistics and percentiles");source.href=p.statSource;bio.append(source,element("p","Percentile cohort · "+p.sourceLeague+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players"));}
-  bio.append(element("p","Performance season · "+(p.performanceYear||snapshot.season)+(p.fallbackReason?" · 2025 fallback":"")));
+  bio.append(element("p",(p.rookieLeague?p.rookieLeague+" · ":"")+"Performance season · "+(p.performanceYear||snapshot.season)+(p.fallbackReason?" · 2025 fallback":"")));
   if(p.fallbackReason)bio.append(element("p",p.fallbackReason));
   if(p.injuryHistory)bio.append(element("p","Last IL or rehab transaction · "+p.injuryHistory));
   if(signing(p))bio.append(linkedText("p","Signed with "+orgs[p.org]+" · "+signing(p).date,p.org));
@@ -1471,6 +1510,7 @@ function showDetail(){
 
   if(Object.keys(p.positions||{}).length)bio.append(expandable("Fielding positions",facts(Object.entries(p.positions).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,v+" games"]))));
 
+  minorHistory(p,statistics);
   if(Object.keys(p.stats||{}).length)statistics.append(element("h3","Season statistics"),facts(Object.entries(p.stats).map(([k,v])=>[pretty(k),k==="strikePercentage"?rawFmt(Number(v),"%"):v])));
 
   if(Object.keys(p.fg||{}).length){

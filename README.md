@@ -8,6 +8,12 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 - Save players to a shortlist, compare two profiles, or export the filtered rankings as CSV.
 - Follow clubs, track players, and try multi-player deals in the trade simulator.
 
+## Inside the project
+
+- [Can roster constraints predict a trade destination?](docs/market-study.md) Compare 19 models on 205 offseason moves and see why the latest experiment stayed out of production.
+- [From contact to park fit](docs/positioning.md) follows the path from field alignment charts to estimates of extra bases and tests on visiting hitters.
+- [Release engineering](docs/refinement.md) covers smaller downloads, verified on-demand data and browser regression checks.
+
 ## Development
 
 Use Python 3.13 and Node 24 or newer. Work in a separate checkout on `dev` and run this from the repository root before pushing.

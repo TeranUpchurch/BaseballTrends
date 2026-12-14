@@ -12,6 +12,7 @@ from destinations import CODES,SLUGS,standard
 from winter_lab import ranks,logistic
 from intel_seasons import read
 from intel_study import targets
+from winter_market import signals, VARIANTS
 
 CLUBS=sorted(SLUGS)
 def moves(y):
@@ -106,7 +107,8 @@ def winter(y):
         p=s["people"].get(pid)
         if not trade or not p or src not in CLUBS or src==dst:continue
         stamp=next(t for t,_,i,k,c,_ in s["events"] if i==pid and t>=f"{y}-11-01" and k=="Trade" and c==dst)
-        yield case(y,stamp,pid,src,dst,rates,workload,p["pos"],min(2,p["n"]/500),0,Counter(),False)
+        year,x,target,meta,clubs=case(y,stamp,pid,src,dst,rates,workload,p["pos"],min(2,p["n"]/500),0,Counter(),False)
+        yield year,signals(s,pid,src,clubs,x),target,meta,clubs
 
 def case(y,stamp,pid,src,dst,rates,workload,pos,volume,quality,recent,summer):
     clubs=[c for c in CLUBS if c!=src]
@@ -129,6 +131,25 @@ def case(y,stamp,pid,src,dst,rates,workload,pos,volume,quality,recent,summer):
     x[:,13]=x[:,1]*volume
     return y,x,clubs.index(dst),[stamp,pid,src,dst],clubs
 
+def paired_check(data, report, labels, end):
+    """Approximate deal clusters using the same day and unordered club pair."""
+    test = [row for row in data if row[0] == end]
+    n = len(test)
+    clusters = defaultdict(list)
+    for i, (_, _, _, (day, _, src, dst), _) in enumerate(test):
+        clusters[day, min(src, dst), max(src, dst)].append(i)
+    actual = np.array([row[2] for row in test])
+    count = len(clusters)
+    draws = np.random.default_rng(29).multinomial(count, [1 / count] * count, size=10000)
+    weights = draws @ np.array([[i in ids for i in range(n)] for ids in clusters.values()])
+    weights = weights / weights.sum(axis=1, keepdims=True)
+    print("Latest winter, paired first-place difference vs need in percentage points,", count, "clusters")
+    hits = [ranks(np.array(z[-n:]), actual)[:, 0] for _, z in report]
+    for label, scores in zip(labels, hits):
+        delta = 100 * (scores - hits[0])
+        print(label, round(delta.mean(), 2), np.percentile(weights @ delta, [2.5, 97.5]).round(2))
+
+
 def study(data,is_summer):
     years,x,y=map(np.array,zip(*(r[:3] for r in data)))
     variants={"Need":[0],"Record":[1],"Need + record":[0,1],"Record interactions":[0,1,11,12,13]}
@@ -136,6 +157,8 @@ def study(data,is_summer):
         variants.update({"Odds":[2],"Bubble":[3],"Need + odds":[0,2],"Playoff race":[0,2,3,5],
                          "Buyers":[0,1,2,3,4,5,6,7],"Momentum":[0,1,2,3,5,8,9],"Active buyers":[0,2,8],
                          "Market":[0,2,3,8,10],"Team strength":[0,1,9],"Full":list(range(14))})
+    else:
+        variants.update(VARIANTS)
     end=max(years)
     report=[]
     for k,(label,cols) in enumerate(variants.items()):
@@ -162,6 +185,8 @@ def study(data,is_summer):
         report.append((stats,z))
     winner=max(range(len(report)),key=lambda j:(report[j][0][0][1],-report[j][0][0][5]))
     print("earlier top-one winner",list(variants)[winner])
+    if not is_summer:
+        paired_check(data,report,variants,end)
     detail=[]
     for (_,_,target,meta,clubs),z in zip([r for r in data if r[0]>2021],report[winner][1]):
         stamp,pid,src,dst=meta

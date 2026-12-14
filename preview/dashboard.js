@@ -125,7 +125,7 @@ function openTradeReplay(push=false){
   root.hidden=false;
   if(root.childElementCount)return;
   const data=snapshot.lab.destinations,clubs=Object.keys(orgs).map(Number).sort((a,b)=>a-b);
-  const names=["Position need","Record","Need + record","Record interactions","Playoff odds","Bubble","Need + odds","Playoff race","Buyer & seller","Momentum","Active buyers","Market","Team strength","Full model"];
+  const summerNames=["Position need","Record","Need + record","Record interactions","Playoff odds","Bubble","Need + odds","Playoff race","Buyer & seller","Momentum","Active buyers","Market","Team strength","Full model"];
   const heading=element("h2","Where did traded players land?");
   const bar=element("div",null,"tradeReplayTools");
   function picker(title,items,value){
@@ -146,6 +146,7 @@ function openTradeReplay(push=false){
   root.append(heading,bar,intro,table,context,element("h3","Actual trades"),filters,history);
   function renderReplay(){
     const isSummer=period.value==="summer",which=isSummer?source.value:"winter",series=data[which];
+    const names=isSummer?summerNames:summerNames.slice(0,4).concat(["Control", "Room", "Depth", "Return", "Control + Room", "Control + Depth", "Control + Return", "Room + Depth", "Room + Return", "Depth + Return", "Control + Room + Depth", "Control + Room + Return", "Control + Depth + Return", "Room + Depth + Return", "Control + Room + Depth + Return"]);
     const index=Number(year.value),winner=series.winner;
     const scores=series.scores.map((s,i)=>[i,...s[index]]);
     scores.sort((a,b)=>b[2]-a[2]||b[3]-a[3]);
@@ -164,7 +165,7 @@ function openTradeReplay(push=false){
     }
     context.replaceChildren(element("span","★ Selected by earlier first-place results. Each season trains on prior years. Ties split credit across 29 destinations. "+(isSummer?
       "July 1 roster, stats through June 30 and previous-day MLB standings. "+(which==="archive"?"Archived FanGraphs odds.":"5,000 simulated finishes per date.")+" Odds reflect playoff contention, not stated intent.":
-      "November–February · Final standings and season workload. No in-season playoff odds are carried into winter. Different eligibility rules apply.")));
+      "November–February · Control, payroll room, projected retained workload (Depth) and potential returns each add to position need. Estimates use prior-season records, not actual trade packages.")));
     if(which==="archive"){
       const link=element("a"," FanGraphs playoff odds");link.href="https://www.fangraphs.com/standings/playoff-odds";context.append(link);
     }
