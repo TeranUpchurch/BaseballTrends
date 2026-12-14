@@ -10,6 +10,7 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 
 ## Inside the project
 
+- [Re-sign or move?](docs/two-stage.md) separates return probability from the choice of a new team and evaluates each stage on the relevant signings.
 - [Private model evaluation](docs/shadow.md) compares ten experimental signing models with frozen public forecasts on the same future moves.
 - [Why did the Angels lead so many forecasts?](docs/concentration.md) A model audit tests whether correcting concentrated rankings improves accuracy on 552 actual signings.
 - [Prospective forecast archive](docs/prospective.md) freezes the live rankings and roster inputs daily, then scores destinations as real transactions arrive.
