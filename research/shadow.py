@@ -13,6 +13,7 @@ import subprocess
 from prospective import ROOT, SLUGS, audit, compress, database, measure, pacific_today
 
 VERSION = "signings-v1"
+STAGES = "two-stage-v1"
 
 
 def normalize(weights):
@@ -22,15 +23,20 @@ def normalize(weights):
     return sorted([[c, v/total] for c, v in weights.items()], key=lambda r: (-r[1], r[0]))
 
 
+def priced(features, price):
+    tier = min(3, (price-10)/10) if price else 0
+    for inputs in features:
+        x = inputs[:25]
+        x[4], x[5], x[7] = x[3]*tier, x[3]*int(bool(price)), x[6]*tier
+        yield x
+
+
 def challengers(row, params, features, price):
     clubs = params["clubs"]
     if row["origin"] not in clubs or len(features) != len(clubs):
         raise ValueError("Missing shadow input")
-    tier = min(3, (price-10)/10) if price else 0
     scores = {}
-    for club, inputs in zip(clubs, features):
-        x = inputs[:25]
-        x[4], x[5], x[7] = x[3]*tier, x[3]*int(bool(price)), x[6]*tier
+    for club, x in zip(clubs, priced(features, price)):
         z = sum(v*w for v, w in zip(x, params["joint"], strict=True))
         scores[club] = math.exp(z + params["intercept"] * (club == row["origin"]))
     volume = dict(zip(clubs, params["residual"], strict=True))
@@ -53,12 +59,12 @@ def challengers(row, params, features, price):
     return output
 
 
-def store_day(db, day, revision, digest, params_hash, records):
+def store_day(db, day, revision, digest, params_hash, records, version=VERSION):
     blob = compress(records)
     checksum = hashlib.sha256(blob).hexdigest()
     with db:
         return db.execute("""INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?,?)""",
-                          (day, VERSION, datetime.now(timezone.utc).isoformat(), revision,
+                          (day, version, datetime.now(timezone.utc).isoformat(), revision,
                            digest, params_hash, checksum, blob)).rowcount
 
 
@@ -68,20 +74,21 @@ def initialize(private):
         params TEXT, checksum TEXT, payload BLOB, PRIMARY KEY(day,version))""")
 
 
-def capture(public, private, root, snapshot):
+def capture(public, private, root, snapshot, version=VERSION):
     day = snapshot["refresh"]["asOf"]
     season = snapshot["season"]
     if day != pacific_today().isoformat():
         raise ValueError("Cannot backfill a shadow forecast")
     initialize(private)
-    if private.execute("SELECT 1 FROM runs WHERE day=? AND version=?", (day, VERSION)).fetchone():
+    if private.execute("SELECT 1 FROM runs WHERE day=? AND version=?", (day, version)).fetchone():
         return
     info = audit(public, day)
     context = public.execute("SELECT context FROM days WHERE day=?", (day,)).fetchone()[0]
     if json.loads(gzip.decompress(context))["refresh"]["completedAt"] != snapshot["refresh"]["completedAt"]:
         raise ValueError("Current feed is not the frozen refresh")
     folder = root / "backtest/history"
-    raw = (folder / f"shadow-{season}.json").read_bytes()
+    prefix = {VERSION: "shadow", STAGES: "two-stage"}[version]
+    raw = (folder / f"{prefix}-{season}.json").read_bytes()
     params = json.loads(raw)
     landing = (folder / f"landing-{season}.json").read_bytes()
     if (params["source"] != hashlib.sha256(landing).hexdigest() or params["season"] != season
@@ -97,16 +104,21 @@ def capture(public, private, root, snapshot):
         origin, inputs = profiles[str(pid)]
         if origin != row["origin"]:
             raise ValueError("Inconsistent player origin")
-        records[str(pid)] = challengers(row, params, inputs, prices[pid])
+        if version == STAGES:
+            from two_stage import variants
+            records[str(pid)] = variants(params, params["clubs"], origin, list(priced(inputs, prices[pid])),
+                                         params["players"][str(pid)], row["models"]["combined"])
+        else:
+            records[str(pid)] = challengers(row, params, inputs, prices[pid])
     if len(records) != info["free"] or day != pacific_today().isoformat():
         raise ValueError("Incomplete shadow day")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    store_day(private, day, revision, info["sha256"], hashlib.sha256(raw).hexdigest(), records)
+    store_day(private, day, revision, info["sha256"], hashlib.sha256(raw).hexdigest(), records, version)
 
 
-def load_day(public, private, day):
+def load_day(public, private, day, version=VERSION):
     record = private.execute("SELECT baseline,checksum,payload FROM runs WHERE day=? AND version=?",
-                             (day, VERSION)).fetchone()
+                             (day, version)).fetchone()
     if not record:
         return None
     baseline, checksum, blob = record
@@ -201,22 +213,26 @@ def report(public, private, today):
     return "\n\n".join(lines).replace("|\n\n|", "|\n|") + "\n"
 
 
+def write_report(path, text):
+    temp = path.with_suffix(".md.part")
+    temp.write_text(text, encoding="utf8")
+    temp.replace(path)
+
+
 def run(root, snapshot=None):
     path = root / "shadow.sqlite3"
     today = pacific_today().isoformat()
     with closing(sqlite3.connect(database(root).as_uri()+"?mode=ro", uri=True)) as public:
         with closing(sqlite3.connect(path if snapshot else path.as_uri()+"?mode=ro", uri=True)) as private:
-            if snapshot:
-                capture(public, private, root, snapshot)
-            text = report(public, private, today)
-    if snapshot:
-        temp = root / "shadow-report.md.part"
-        temp.write_text(text, encoding="utf8")
-        temp.replace(root / "shadow-report.md")
-    if snapshot:
-        print("Private signing comparison saved to data/shadow-report.md")
-    else:
-        print(text)
+            if not snapshot:
+                print(report(public, private, today))
+                return
+            capture(public, private, root, snapshot)
+            write_report(root/"shadow-report.md", report(public, private, today))
+            from two_stage import report as stage_report
+            capture(public, private, root, snapshot, STAGES)
+            write_report(root/"two-stage-report.md", stage_report(public, private, today, snapshot))
+    print("Private signing comparisons saved to data/shadow-report.md and data/two-stage-report.md")
 
 
 if __name__ == "__main__":
