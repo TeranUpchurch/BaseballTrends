@@ -12,7 +12,7 @@ SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
 ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","daily.js","fans.js","experience.js","data.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("exchange landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
-PLAYER_FIELDS=set("tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
+PLAYER_FIELDS=set("minorHistory rookieLeague tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
 CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests"
@@ -23,6 +23,8 @@ def encoded(value):
 
 
 def reviewed_player(player):
+    if player.get("rookieLeague") not in (None, "ACL", "FCL", "DSL") or type(player.get("minorHistory", False)) is not bool:
+        raise ValueError("Unexpected minor league metadata")
     unknown=set(player)-PLAYER_FIELDS
     if unknown:
         raise ValueError(f"Review new player fields before publishing: {sorted(unknown)}")
@@ -132,10 +134,25 @@ def row_chunks(kind,rows):
 
 def render(snapshot, *, cloudflare=False):
     validate_snapshot(snapshot)
-    if set(snapshot)-TOP_FIELDS-{"players","internationalPlayers","transactions"}:
+    if set(snapshot)-TOP_FIELDS-{"minorLines","players","internationalPlayers","transactions"}:
         raise ValueError("Review new snapshot fields")
     output={name:(SOURCE/name).read_bytes() for name in ASSETS if name!="refresh.json"}
     meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS and k not in ("lab","landing","exchange")}
+    if "minorLines" in snapshot:
+        from minor_lines import validate
+        lines = snapshot["minorLines"]
+        validate(lines, snapshot["season"])
+        if set(lines) != {str(p["id"]) for p in snapshot["players"] if p.get("minorHistory")}:
+            raise ValueError("Inconsistent minor league index")
+        shards = [{} for _ in range(32)]
+        for key, rows in lines.items():
+            shards[int(key) % len(shards)][key] = rows
+        meta["minorAssets"] = []
+        for shard in shards:
+            raw = encoded(shard).encode()
+            path = f"data-minors-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+            output[path] = raw
+            meta["minorAssets"].append(path)
     # Keep the default board and the dashboard independent from forecast tables.
     models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
     if models:

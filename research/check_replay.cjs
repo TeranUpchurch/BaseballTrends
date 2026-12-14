@@ -53,6 +53,7 @@ const assert=require("node:assert/strict");
     await page.setViewportSize({width,height:830});
     for(const mode of ["winter","summer"]){
       await controls.nth(0).selectOption(mode);
+      if(mode==="winter")assert.match(await page.innerText("body"),/Control \+ Room \+ Depth \+ Return/);
       if(mode==="summer")for(const v of ["summer","archive"])await controls.nth(2).selectOption(v);
       for(const v of await controls.nth(1).locator("option").evaluateAll(ops=>ops.map(o=>o.value))){
         await controls.nth(1).selectOption(v);

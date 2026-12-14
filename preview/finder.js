@@ -134,7 +134,7 @@ function setupFinder(){
   let keys=[],peers=[],distributions=new Map();
   function available(key){
     const level=$("queryLevel").value;
-    return [...(coverage.get(key)||[])].some(l=>FitModel.inLevel({level:l},level)&&
+    return [...(coverage.get(key)||[])].some(l=>FitModel.inLevel({level:l,rookieLeague:l},level)&&
       !(level==="domestic"&&["KBO","NPB"].includes(l)));
   }
   for(const [id,name] of entries)$("queryClub").add(new Option(name,id));
@@ -154,6 +154,7 @@ function setupFinder(){
       for(const key of metricKeys(p)){
         if(!coverage.has(key))coverage.set(key,new Set());
         coverage.get(key).add(p.level);
+        if(p.rookieLeague)coverage.get(key).add(p.rookieLeague);
       }
       for(const [k,v] of Object.entries(p.tracking||{}))if(v.n)tracked.add(k);
     }

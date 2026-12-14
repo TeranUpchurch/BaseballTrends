@@ -40,7 +40,7 @@ def validate(data):
             if name not in replay:continue
             market=replay[name]
             fields(market,["winner","rows","scores"])
-            n=4 if name=="winter" else 14
+            n=(4 if len(market["scores"])==4 else 19) if name=="winter" else 14
             require(type(market["winner"]) is int and 0<=market["winner"]<n and len(market["scores"])==n)
             for method in market["scores"]:
                 require(len(method)==(7 if name=="winter" else 8))

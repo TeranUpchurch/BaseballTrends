@@ -55,6 +55,7 @@ const FitModel = (() => {
   function inLevel(p,level){
     if(!level||level==="*"||level==="domestic"||level==="all")return true;
     if(level==="milb"||level==="MiLB")return ["AAA","AA","High-A","Single-A","Rookie"].includes(p.level);
+    if(["DSL","ACL","FCL"].includes(level))return p.rookieLeague===level;
     return p.level===(level==="mlb"?"MLB":level);
   }
   return {profile, buildGroups, compare,inLevel};

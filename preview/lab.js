@@ -294,26 +294,35 @@ const PlayerLab=(()=>{
     bar.append(control("Focus",select("Focus",families.map((s,i)=>[i,s]),family,v=>{
       family=+v;metric=family<5?family*4:family===5?20:27;reset();
     })),control("Metric",select("Metric",Array.from({length:family<5?4:family===5?7:6},(_,i)=>[first+i,name(first+i)]),metric,v=>{metric=+v;reset();})),
-    control("Rank by",select("Rank by",[["up","Largest increase"],["down","Largest decrease"],["repeat","Years above peers"],["count","Most acquisitions"]],sortMode,v=>{sortMode=v;reset();})));
+    control("Rank by",select("Rank by",[["up","Largest increase"],["down","Largest decrease"],["repeat","Years above peers"],["stable","Repeatable increase"],["count","Most acquisitions"]],sortMode,v=>{sortMode=v;reset();})));
     const rows=[];
     for(const c of clubs()){
       const r=data.groups[metric+"-"+c];if(!r)continue;
       const years=Array.from({length:5},(_,i)=>[2022+i,r[6+i*2],r[7+i*2]]).filter(x=>x[1]);
       const above=years.filter(x=>x[2]>0).length;
-      const score={up:r[3],down:-r[3],repeat:above,count:r[0]}[sortMode];
-      rows.push({c,r,years,above,score});
+      // Remove one arrival season at a time. Require at least three seasons
+      // so a single remaining year can never qualify as a repeatable increase.
+      const leaveOut=years.length<3?[]:years.map(([omit])=>{
+        const kept=years.filter(([y])=>y!==omit);
+        return kept.reduce((s,[,n,gap])=>s+n*gap,0)/(12+kept.reduce((s,[,n])=>s+n,0));
+      });
+      const floor=leaveOut.length?Math.min(...leaveOut):null;
+      if(sortMode==="stable"&&!(floor>0))continue;
+      const score={up:r[3],down:-r[3],repeat:above,count:r[0],stable:floor}[sortMode];
+      rows.push({c,r,years,above,score,leaveOut});
     }
     rows.sort((a,b)=>b.score-a.score||b.r[3]-a.r[3]);
     const grid=group(),board=card(families[family]+" · "+title),right=card(),list=element("div",null,"labList");
     box.append(bar);
-    if(!rows.length){box.append(card("No club has three qualifying arrivals here. Try another metric."));return;}
+    if(!rows.length){box.append(card(sortMode==="stable"?"No increase survived every season check across at least three years. Try Largest increase.":"No club has three qualifying arrivals here. Try another metric."));return;}
     const current=rows.find(x=>x.c===mechClub)||rows[0];
-    if(mechClub&&current.c!==mechClub)box.append(note(orgs[mechClub]+" has fewer than three qualifying arrivals for this metric. Showing the leading club."));
-    board.append(note("Adjusted change after joining · "+rows.length+" clubs with 3+ arrivals"+(u==="pp"?" · pp = percentage points":"")),list);
-    rows.forEach(({c,r,above,years},i)=>ranking(list,c,i,current.c,sig(r[3])+" "+u,r[0]+" arrivals · "+above+"/"+years.length+" years above peers",()=>{mechClub=c;redraw();}));
-    const {c,r,years}=current;
+    if(mechClub&&current.c!==mechClub)box.append(note(orgs[mechClub]+" does not qualify for this view. Showing the leading club."));
+    board.append(note(sortMode==="stable"?"Smallest adjusted increase after dropping any one year · 3+ seasons. Larger changes aren’t always better.":"Adjusted change after joining · "+rows.length+" clubs with 3+ arrivals"+(u==="pp"?" · pp = percentage points":"")),list);
+    rows.forEach(({c,r,above,years,score},i)=>ranking(list,c,i,current.c,sig(sortMode==="stable"?score:r[3])+" "+u,r[0]+" arrivals · "+above+"/"+years.length+" years above peers",()=>{mechClub=c;redraw();}));
+    const {c,r,years,leaveOut}=current;
     right.append(teamLink(c),element("h2",sig(r[3])+" "+u+" vs expected"),
       note(r[5]+" of "+r[0]+" arrivals exceeded their expected change. The average observed change was "+sig(r[1])+" "+u+". After comparing with similar returning players it was "+sig(r[2])+" "+u+" (standard error "+r[4].toFixed(2)+")."),
+      note(leaveOut.length?"Dropping one season at a time gives "+sig(Math.min(...leaveOut))+" to "+sig(Math.max(...leaveOut))+" "+u+". This checks sensitivity to a single year.":"Need three arrival seasons to check whether one year drives the result."),
       element("h3","Year by year · before shrinkage"));
     for(const [year,n,gap] of years){
       const row=element("div",null,"skillSeason"),rail=element("span",null,"studyRail"),fill=element("i");
@@ -348,6 +357,7 @@ const PlayerLab=(()=>{
   let positioned=true,markers="home";
   function fieldEffects(data,balls,id){
     const mix=data.sides[id],parts=Array.from({length:30},()=>Array(30).fill(0)),doubles=Array(30).fill(0);
+    const directions=Array.from({length:30},()=>[0,0,0]);
     let left=0,total=0;
     balls.forEach(([d,,v,a],i)=>{
       const side=mix[i]??mix[0],s=Math.min(4,Math.floor((d+45)/18)),l=Math.max(0,Math.min(5,Math.floor(a/10)+1));
@@ -358,12 +368,14 @@ const PlayerLab=(()=>{
       const r=data.signals[((side*9+spray)*7+launch)*7+speed];if(!r)return;
       for(let j=0;j<30;j++){
         parts[j][6*s+l]+=r[j]/10;
-        doubles[j]+=r[j+30]/(100*balls.length);
+        const change=r[j+30]/(100*balls.length);
+        doubles[j]+=change;
+        directions[j][Math.floor(spray/3)]+=change;
       }
     });
     const weight=total?left/total:mix[0];
     const points=j=>data.starts[0][j].map((pair,k)=>pair.map((v,i)=>v*(1-weight)+data.starts[1][j][k][i]*weight));
-    return {parts,doubles,points,weight};
+    return {parts,doubles,points,weight,directions};
   }
   function parks({box,card,select,redraw},p,bar){
     const {layout,batters}=snapshot.lab.parks;
@@ -447,7 +459,8 @@ const PlayerLab=(()=>{
         const item=element("span",labels[i]);
         item.append(element("strong",Math.round(Math.hypot(...home[i]))+" ft"),element("small",describe(i)));distances.append(item);
       }
-      info.append(distances,note("Estimated home starts · bases empty, unshaded · "+Math.round(100*field.weight)+"% left-handed contact. Purple rings show league reference in Compare league. Positions are derived from Savant density charts, not exact play locations."),
+      info.append(distances,note("Doubles per 100 season balls by spray direction · "+["Left","Center","Right"].map((label,i)=>label+" "+sig(field.directions[parkIndex][i])).join(" · ")),
+        note("Estimated home starts · bases empty, unshaded · "+Math.round(100*field.weight)+"% left-handed contact. Purple rings show league reference in Compare league. Positions are derived from Savant density charts, not exact play locations."),
         note("More distance to cover can open a gap, while shallow starts can take away short hits. Estimated positioning contribution vs average · "+sig(effect)+" TB per 100 season balls"+(positioned?" included.":" excluded.")+" Doubles show the separate positioning contrast. Both reflect park and defense together. HR stay fixed."));
       info.open=mode==="doubles";panel.append(info);
     }

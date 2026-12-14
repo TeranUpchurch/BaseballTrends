@@ -731,3 +731,6 @@ html:has(.statBrowser[open]){overflow:hidden}
   .pickerFilters select{min-height:44px}
   .pickerStatus{padding:6px}
 }
+
+.minorLines .facts { grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); }
+.minorLines dt { overflow-wrap:anywhere; }

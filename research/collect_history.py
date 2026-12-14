@@ -14,7 +14,8 @@ def jobs():
             yield f"{kind}-{year}.html",f"https://baseballsavant.mlb.com/leaderboard/percentile-rankings?type={kind}&year={year}"
         yield f"arm-{year}.csv",f"https://baseballsavant.mlb.com/leaderboard/custom?year={year}&type=pitcher&min=10&selections=arm_angle,fastball_avg_speed&csv=true"
         for level in (11,12,13,14,16):
-            for group in ("hitting","pitching"):
+            groups = ("hitting", "pitching", "fielding") if year >= 2025 else ("hitting", "pitching")
+            for group in groups:
                 yield f"{year}-{level}-{group}.json",API+f"stats?stats=season&group={group}&sportIds={level}&season={year}&playerPool=ALL&gameType=R&limit=30000"
         if year==2026:
             for org,slug in SLUGS.items():

@@ -18,6 +18,9 @@ if(actual.models){
 for(const [key,table] of Object.entries(actual.lab||{})){
   if(table.asset)actual.lab[key]=JSON.parse(read(root+table.asset));
 }
+if(actual.minorAssets){
+  actual.minorLines=Object.assign({},...actual.minorAssets.map(path=>JSON.parse(read(root+path))));
+}
 for(const key of Object.keys(original)){
   const expected=original[key];
   const result=structuredClone(actual[key]);

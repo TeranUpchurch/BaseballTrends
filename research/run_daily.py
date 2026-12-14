@@ -33,6 +33,8 @@ def checked_snapshot():
         for table,key in (("profiles","players"),("international_profiles","internationalPlayers"),("transactions","transactions")):
             assert db.execute("select count(*) from "+table).fetchone()[0]==len(snapshot[key]),"Database row count mismatch"
     from office import attach
+    from minor_lines import attach as attach_minors
+    attach_minors(snapshot, ROOT/"data")
     return attach(snapshot, ROOT/"data")
 
 
