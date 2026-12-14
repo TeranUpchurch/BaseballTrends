@@ -10,6 +10,7 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 
 ## Inside the project
 
+- [Why did the Angels lead so many forecasts?](docs/concentration.md) A model audit tests whether correcting concentrated rankings improves accuracy on 552 actual signings.
 - [Prospective forecast archive](docs/prospective.md) freezes the live rankings and roster inputs daily, then scores destinations as real transactions arrive.
 - [Can roster constraints predict a trade destination?](docs/market-study.md) Compare 19 models on 205 offseason moves and see why the latest experiment stayed out of production.
 - [From contact to park fit](docs/positioning.md) follows the path from field alignment charts to estimates of extra bases and tests on visiting hitters.

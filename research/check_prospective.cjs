@@ -14,6 +14,10 @@ const root=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"
     assert(await p.evaluate(()=>snapshot.prospective[1]===snapshot.refresh.asOf));
     await p.click("#archiveConsensus summary");
     assert(await p.locator(".consensusLine").count()>0);
+    const total=await p.locator(".consensusLine").count();
+    await p.check("#archiveConsensus input");
+    assert(await p.locator(".consensusLine").count()<=total);
+    await p.uncheck("#archiveConsensus input");
     // Exercise the scored display without touching the source or the archive.
     await p.evaluate(()=>{
       for(const market of snapshot.prospective[5])for(const sample of market){

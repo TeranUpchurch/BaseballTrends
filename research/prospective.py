@@ -170,20 +170,25 @@ def latest_consensus(db, day):
     from collections import Counter
 
     votes = [Counter(), Counter(), Counter()]
+    clear = [Counter(), Counter(), Counter()]
     for (payload,) in db.execute("SELECT payload FROM predictions WHERE day=?", (day,)):
         row = json.loads(gzip.decompress(payload))
         for index in ([2] if row["trade"] else [0, 1]):
-            picks = Counter()
+            picks, leads = Counter(), Counter()
             keys = MARKETS[row["trade"]]
             for key in keys:
                 ranking = row["models"][key + ("+" if index == 1 else "")]
                 if ranking[0][1] > ranking[1][1]:
                     picks[ranking[0][0]] += 1
+                    if ranking[0][1] - ranking[1][1] >= .005 - 1e-12:
+                        leads[ranking[0][0]] += 1
             for club, count in picks.items():
                 if count * 2 > len(keys):
                     votes[index][club] += 1
-    return [[[club, n] for club, n in sorted(tally.items(), key=lambda item: (-item[1], item[0]))]
-            for tally in votes]
+                    if leads[club] * 2 > len(keys):
+                        clear[index][club] += 1
+    return [[[club, n, clear[i][club]] for club, n in sorted(tally.items(), key=lambda item: (-item[1], item[0]))]
+            for i, tally in enumerate(votes)]
 
 
 def diagnostic(samples, baseline):
@@ -257,6 +262,10 @@ def attach(snapshot, root):
         data = report(db, snapshot["refresh"]["asOf"])
         if data:
             snapshot["prospective"] = data
+            if "players" in snapshot:
+                from player_history import history
+                ids = {str(p["id"]) for p in snapshot["players"] if p.get("discoverable")}
+                snapshot["forecastHistory"] = history(db, snapshot["refresh"]["asOf"], root/"forecast-history", ids)
 
 
 def validate(data):
@@ -270,8 +279,9 @@ def validate(data):
     if len(consensus) != 3:
         raise ValueError("Invalid consensus markets")
     for tally, limit in zip(consensus, (free, free, trades)):
-        if (any(type(c) is not int or c not in SLUGS or type(n) is not int or n < 1 for c, n in tally)
-                or sum(n for _, n in tally) > limit):
+        if (any(type(c) is not int or c not in SLUGS or type(n) is not int or n < 1
+                or type(k) is not int or not 0 <= k <= n for c, n, k in tally)
+                or sum(n for _, n, _ in tally) > limit):
             raise ValueError("Invalid consensus counts")
     for i, periods in enumerate(markets):
         if len(periods) != len(WINDOWS):

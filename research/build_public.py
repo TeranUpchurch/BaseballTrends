@@ -135,9 +135,22 @@ def row_chunks(kind,rows):
         yield f"window.currentFit.{kind}.push(...unpackRows({raw}));\n"
 
 
+def shard_assets(output, name, records, count):
+    shards = [{} for _ in range(count)]
+    for key, rows in records.items():
+        shards[int(key) % count][key] = rows
+    paths = []
+    for shard in shards:
+        raw = encoded(shard).encode()
+        path = f"data-{name}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+        output[path] = raw
+        paths.append(path)
+    return paths
+
+
 def render(snapshot, *, cloudflare=False):
     validate_snapshot(snapshot)
-    if set(snapshot)-TOP_FIELDS-{"minorLines","players","internationalPlayers","transactions"}:
+    if set(snapshot)-TOP_FIELDS-{"forecastHistory","minorLines","players","internationalPlayers","transactions"}:
         raise ValueError("Review new snapshot fields")
     output={name:(SOURCE/name).read_bytes() for name in ASSETS if name!="refresh.json"}
     meta={k:v for k,v in snapshot.items() if k in TOP_FIELDS and k not in ("lab","landing","exchange")}
@@ -147,15 +160,12 @@ def render(snapshot, *, cloudflare=False):
         validate(lines, snapshot["season"])
         if set(lines) != {str(p["id"]) for p in snapshot["players"] if p.get("minorHistory")}:
             raise ValueError("Inconsistent minor league index")
-        shards = [{} for _ in range(32)]
-        for key, rows in lines.items():
-            shards[int(key) % len(shards)][key] = rows
-        meta["minorAssets"] = []
-        for shard in shards:
-            raw = encoded(shard).encode()
-            path = f"data-minors-{hashlib.sha256(raw).hexdigest()[:12]}.json"
-            output[path] = raw
-            meta["minorAssets"].append(path)
+        meta["minorAssets"] = shard_assets(output, "minors", lines, 32)
+    if "forecastHistory" in snapshot:
+        from player_history import validate as validate_history
+        history = snapshot["forecastHistory"]
+        validate_history(history, {str(p["id"]) for p in snapshot["players"] if p.get("discoverable")})
+        meta["historyAssets"] = shard_assets(output, "history", history, 64)
     # Keep the default board and the dashboard independent from forecast tables.
     models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
     if models:

@@ -73,12 +73,12 @@ class ProspectiveTests(unittest.TestCase):
         for key in MARKETS[0][:4]:
             row["models"][key] = [[110, .5], [111, .5]]
         self.write("2026-12-13", {"1": row})
-        self.assertEqual(report(self.db, "2026-12-13")[6], [[], [[110, 1]], []])
+        self.assertEqual(report(self.db, "2026-12-13")[6], [[], [[110, 1, 1]], []])
         day = "2026-12-14"
         self.write(day, {"2": player(True)}, [(day, 1, 0, 110, 0)])
         data = report(self.db, day)
         validate(data)
-        self.assertEqual(data[6], [[], [], [[111, 1]]])
+        self.assertEqual(data[6], [[], [], [[111, 1, 1]]])
         self.assertEqual(data[5][0][0][2][0], [1, 0, None, [[0], [0], [0], [1, .5, .5]]])
         self.assertEqual(data[5][1][0][2][0][1], .5)
         data[6][2][0][1] = 100

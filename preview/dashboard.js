@@ -70,12 +70,25 @@ function openScores(show,push=false){
   drawScores();
 }
 
-function drawConsensus(tally,total,models,day){
+let requireLead=false;
+function drawConsensus(all,total,models,day){
+  const tally=requireLead?all.filter(r=>r[2]).map(([id,,n])=>[id,n]).sort((a,b)=>b[1]-a[1]):all;
   const box=$("archiveConsensus");
   const agreed=tally.reduce((sum,[,n])=>sum+n,0);
   const title=element("summary","First choice matches for "+agreed+" of "+total+" players");
   box.replaceChildren(title,element("p",day+" · At least "+(Math.floor(models/2)+1)+" of "+models+
     " models picked the same club. Tied picks abstain. Models share inputs, so agreement alone says little about accuracy."));
+  const filter=element("label"),check=element("input");
+  check.type="checkbox";check.checked=requireLead;
+  filter.append(check,"Require a lead of at least 0.5 percentage points");
+  box.append(filter);
+  check.onchange=()=>{
+    requireLead=check.checked;
+    drawConsensus(all,total,models,day);
+    box.querySelector("input").focus({preventScroll:true});
+  };
+  if(requireLead)box.append(element("p","Each vote needs that margin over second place. The same majority is still required."));
+  if(!tally.length)box.append(element("p","No players meet this threshold."));
   for(const [id,count] of tally){
     const line=element("div",null,"consensusLine"),rail=element("span"),fill=element("i");
     fill.style.width=(100*count/total)+"%";

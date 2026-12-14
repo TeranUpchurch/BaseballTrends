@@ -1609,13 +1609,15 @@ function showDetail(){
   }
   if(view==="player"){
     if(canForecast(p)&&!combinedMode)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
-    panes.push(["Similar",null]);
+    panes.push(["Prediction history",null],["Similar",null]);
     if(p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster",false,true);},"jump"));
   }
   if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",null]);
   panes.push(["Bio & pay",bio]);
   const choose=(index)=>{
-    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
+    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):
+      panes[index][0]==="Prediction history"?forecastHistoryPanel(p):
+      panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
     content.replaceChildren(panes[index][1]);
     content.querySelector(".measureSwitch")?.refresh();
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
