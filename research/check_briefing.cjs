@@ -18,11 +18,12 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
     const key="bt.daily.v1.136",data=JSON.parse(localStorage.getItem(key)),current=data.current;
     current.date=new Date(Date.parse(current.date)-86400000).toISOString().slice(0,10);
     const p=players.find(p=>p.free&&!p.international&&p.level==="MLB"&&p.ranks);
-    current.signals.free=current.signals.free.filter(id=>id!==p.id);
+    const minor=players.find(q=>q.free&&!q.international&&FitModel.inLevel(q,"milb")&&q.ranks);
+    current.signals.free=current.signals.free.filter(id=>id!==p.id&&id!==minor.id);
     current.signals.trades.reverse();
     current.signals.needs.SP.score-=5;
     localStorage.setItem(key,JSON.stringify(data));
-    return p.name;
+    return {mlb:p.name,milb:minor.name};
   });
   await page.reload();await page.waitForSelector(".briefTabs");
   for(const width of [320,390,768,1280]){
@@ -33,9 +34,19 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
     }
   }
   await tab("free");
-  assert((await content.innerText()).includes(expected));
-  await page.getByLabel("New free agent level").selectOption("milb");
-  assert.match(await content.innerText(),/No new free agents/);
+  assert((await content.innerText()).includes(expected.mlb));
+  await page.setViewportSize({width:390,height:844});
+  for(const level of ["milb","mlb"]){
+    const selector=page.getByLabel("New free agent level");
+    await selector.selectOption(level);
+    const score=content.locator(".briefLine").filter({hasText:expected[level]}).locator(".fanScore");
+    await score.evaluate(b=>{b.click();b.click()});
+    assert.deepEqual(await page.evaluate(()=>[lastRows[chosen].player.name,$("marketRegion").value,
+      $("target").value,role===lastRows[chosen].player.role]),[expected[level],level,"136",true]);
+    await page.locator(".briefBack").click();
+    await page.waitForSelector(".fanScore:focus");
+    assert.equal(await selector.inputValue(),level);
+  }
   await page.getByLabel("New free agent level").selectOption("mlb");
   await content.getByText("Browse this market").click();
   assert.equal(await page.inputValue("#target"),"136");
@@ -47,7 +58,12 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
   await home();await tab("trades");
   assert.match(await content.innerText(),/Up from/);
   const name=await content.locator(".briefLine a").first().innerText();
-  await content.getByText("Try deal").first().click();
+  await page.route(/data-strategy-.*\.json$/,r=>r.abort(),{times:1});
+  await content.getByText("Trade watch").first().click();
+  await page.locator(".studyLoader").getByText("Retry").click();
+  await page.waitForSelector(".briefBack");
+  assert.equal(await page.getByLabel("Filter trade watch").inputValue(),name);
+  await page.getByText("Try deal",{exact:true}).first().click();
   await page.waitForSelector(".fanStats");
   assert((await page.innerText("#fanDesk")).includes(name));
   assert.equal(await page.locator(".fanStats").count(),2);

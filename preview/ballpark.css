@@ -830,3 +830,9 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #fanDesk .briefDate{line-height:1.4}
 }
 .dailyBrief{container-type:inline-size}
+.briefBack,.needDetail,.board,.fanCard:has(>.briefBack){scroll-margin-top:96px}
+.briefBack{margin:8px 12px;min-height:40px;color:var(--tone)}
+#fanDesk .briefBack{margin:0 0 12px}
+.needObservation{display:block;margin:6px 0;font-variant-numeric:tabular-nums}
+.forecastChanges:not(:empty){display:grid;gap:8px;margin-block:10px}
+#fanDesk button.fanScore{white-space:nowrap;font-variant-numeric:tabular-nums}

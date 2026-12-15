@@ -22,7 +22,10 @@ const assert=require("node:assert/strict");
     await p.selectOption('[aria-label="Target role"]',role);
     const top=await p.locator(".fanCard").filter({hasText:"Available MLB fits"}).locator(".fanScore").allTextContents();
     assert(top.length>0);
-    await p.getByText("See full ranking →").click();
+    const ranking=p.getByText("See full ranking →");
+    await ranking.scrollIntoViewIfNeeded();
+    const y=await p.evaluate(()=>scrollY);
+    await ranking.click();
     const board=await p.evaluate(()=>[role,preset,$("target").value,lastRows.slice(0,5).filter(r=>r.score!=null).map(r=>r.score.toFixed(1))]);
     assert.deepEqual(board,[role||"All roles","complete",id,top]);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -46,6 +49,11 @@ const assert=require("node:assert/strict");
       assert.equal(await p.locator(".measureSwitch button").first().getAttribute("aria-pressed"),"true");
       assert(await p.evaluate(()=>$("inspect").scrollWidth<=$("inspect").clientWidth));
     }
+    await p.locator(".briefBack").click();
+    await p.waitForSelector('[data-brief-key="ranking"]:focus');
+    assert.equal(await p.getByLabel("Dashboard team").inputValue(),id);
+    assert.equal(await p.getByLabel("Target role").inputValue(),role);
+    assert(Math.abs(await p.evaluate(()=>scrollY)-y)<3);
   }
   assert.equal(requests.length,0);
   let blocked=true;
