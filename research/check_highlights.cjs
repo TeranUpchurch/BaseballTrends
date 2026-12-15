@@ -5,7 +5,7 @@ const assert=require("node:assert/strict");
 (async()=>{
  const browser=await chromium.launch({channel:"chrome"});
  try{
-  const base="http://127.0.0.1:53325/";
+  const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
   p.setDefaultTimeout(90000);
   const errors=[];
@@ -57,7 +57,7 @@ const assert=require("node:assert/strict");
    visit.current.signals.needs.SP.score-=5;
    visit.current.signals.trades.reverse();
    localStorage.setItem(k,JSON.stringify(visit));
-   return {name,id:saved.id,date,old,move:move.id};
+   return {name,id:saved.id,date,old};
   });
   await p.waitForLoadState("networkidle");
   await p.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
@@ -82,9 +82,11 @@ const assert=require("node:assert/strict");
   await p.goBack();
   await p.waitForSelector('.briefStory:focus');
   await p.waitForSelector(".briefTabs");
+  // A subsequent assignment can supersede the signing in the saved feed.
+  const moveId=Number((await stories.first().getAttribute("data-brief-key")).split("/")[1]);
   await stories.first().click();
   await p.waitForSelector('body[data-section="transactions"]');
-  assert.equal(await p.evaluate(()=>lastRows[chosen].transaction.id),expected.move);
+  assert.deepEqual(await p.evaluate(()=>{const t=lastRows[chosen].transaction;return [t.id,t.playerId]}),[moveId,expected.id]);
   await p.locator(".briefBack").click();
   await p.waitForSelector(".briefStory:focus");
   // Replay two nonconsecutive visits, including an unrelated signing and a model switch.
