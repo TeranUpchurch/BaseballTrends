@@ -3,6 +3,7 @@
 | Guide | Contents |
 | --- | --- |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [Research baseline](research-baseline.md) | Acquisition cohorts, signing benchmarks and prospective evaluation rules |
 | [Using Baseball Trends](using-baseball-trends.md) | Player fits, watchlists, search, and the trade simulator |
 | [Daily observations](observations.md) | Two-visit comparison rules, data boundaries and replay evidence |
 | [Development](development.md) | Local preview, browser checks, and the optional activity fixture |

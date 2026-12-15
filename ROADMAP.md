@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next tasks · B1 and C1.** Define acquisition cohorts and lock the prediction evaluation on the same dated inputs. [A3 evidence](docs/observations.md#briefing-handoffs) · [Release sequence](#a3--connect-the-next-action)
+**Next tasks · C1 trade evaluation and B2 evidence thresholds.** Freeze the trade risk sets separately for winter and deadline, then test whether matched trait differences survive small samples. [B1 and C1 results](docs/research-baseline.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -27,8 +27,8 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | Priority | Workstream | Starting point | Next deliverable | Prerequisite |
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
-| 2 · B | Organizational fingerprints | Team tendencies and acquisition windows exist | Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
-| 3 · C | Predictions | Daily public archive and private models run | A matched evaluation and one new challenger | Frozen inputs and prior-only training |
+| 2 · B | Organizational fingerprints | B1 private matched cohorts built | B2 · Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
+| 3 · C | Predictions | C1 signing replay verified, trade contracts defined | Frozen trade risk sets and a matched evaluation | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
@@ -88,8 +88,8 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 **Decision to support.** Does a club acquire players with a particular trait more often than comparable organizations, and has that changed?
 
-- [ ] **B1 · Define the cohort.** Build on [Team tendencies](docs/tendencies.md) and [leadership dates](docs/leadership.md). Keep rosters, signings, trades and drafts separate. Use pre-move stats and club assignment at the event. Deduplicate player events and record missing coverage by role, level and season.
-- [ ] Compare against eligible contemporaries of similar position, level and opportunity. When only completed movers are available, label the comparison accordingly. Keep draft comparisons within draft class and selection range. Avoid pooling incomparable tracking systems.
+- [x] **B1 · Define the cohort.** Build on [Team tendencies](docs/tendencies.md) and [leadership dates](docs/leadership.md). Keep rosters, signings, trades and drafts separate. Use pre-move stats and club assignment at the event. Deduplicate player events and record missing coverage by role, level and season.
+- [x] Compare against eligible contemporaries of similar position, level and opportunity. When only completed movers are available, label the comparison accordingly. Keep draft comparisons within draft class and selection range. Avoid pooling incomparable tracking systems.
 - [ ] **B2 · Estimate differences.** Start with extension, release angle, fastball shape and pitch mix for pitchers, and chase, contact, airborne pull, speed and defense for hitters. Show club and reference values, percentile difference, sample, seasons and uncertainty. Shrink sparse estimates toward league norms. Choose minimum evidence rules using stability tests before ranking clubs.
 - [ ] **B3 · Explain the pattern.** Show three strongest supported traits and allow expansion into all traits, players, position groups, recent windows and the last leadership change. Link each trait to a prefilled stat search. Keep overall and nearest-player fit available separately.
 - [ ] **B4 · Validate.** Compare adjacent periods, omit one acquisition at a time, test shuffled club labels and check multiple comparisons. Distinguish an unstable effect from no evidence. Test any proposed club narrative as a hypothesis, including pitcher extension and arm slot.
@@ -102,10 +102,12 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 The four-winter replay covers **460 free agents who changed teams**. The rolling model picked 25 first, Changes picked 26, and competition plus Changes picked 28. The last comparison gained two hits in the first two winters and none in the last two. The combined player-preference experiment picked 24. These are retrospective comparisons on the same moves. See [vacancies](docs/vacancies.md), [competition](docs/competition.md) and [preferences](docs/preferences.md).
 
-- [ ] Maintain separate targets for re-signing, destination conditional on leaving, full destination including return, probability of being traded and trade destination given a trade. Split deadline and winter deals. Never compare hit rates across different candidate sets as though they were equivalent.
+- [x] Maintain separate targets for re-signing, destination conditional on leaving, full destination including return, probability of being traded and trade destination given a trade. Split deadline and winter deals. Never compare hit rates across different candidate sets as though they were equivalent.
 - [ ] Keep a register of model version, input cutoff, eligible pool, training winters, missing-data policy, weights, primary metric and fallback. Freeze daily predictions before outcomes. Preserve the original snapshot when a source revises history.
 - [ ] Evaluate the same moves and dates for every comparator. Report eligible and excluded counts, top 1/5/10, mean rank, log loss, calibration and concentration by club. Use Brier score and reliability plots for binary outcomes. Include paired gains and losses and uncertainty accounting for repeat players and winter effects.
 - [ ] Use earlier winters for tuning and rolling tests. Treat already inspected winters as exploratory. Reserve new prospective outcomes for confirmation. Compare with uniform choice, prior frequencies, the best simple baseline and the public incumbent.
+
+**C1 progress.** [Signing benchmark and model register](docs/research-baseline.md) cover three signing decisions. The four trade contracts are defined. The remaining checks above stay open until the trade risk sets, comparable baselines and prospective model identifiers are verified. No public model changed.
 
 ### C2 · Experiment queue
 
@@ -221,6 +223,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | B1 research cohort complete · C1 signing replay run | [Methods, coverage and evaluation](docs/research-baseline.md) | C1 trade replay and B2 stability tests |
 | 2026-12-15 | A3 complete · exact destinations and return navigation | [Handoff checks](docs/observations.md#briefing-handoffs) · 30 clubs, both markets, retry and forecast replay | B1 and C1 · cohort and evaluation rules |
 | 2026-12-15 | A2 complete · league and team highlights | [Browser checks](research/check_highlights.cjs), [priority tests](research/test_highlights.cjs) | A3 · exact destinations and return state |
 | 2026-12-15 | A1 complete · comparison and late-report checks | [Two-date replay](docs/observations.md), [synthetic tests](research/test_observations.cjs) | A2 · first-screen summary |
