@@ -293,5 +293,5 @@ function atPosition(p,position){
   return positions.some(pos=>p.bio.position===pos||p.positions?.[pos]);
 }
 function budgetCap(){
-  return $("aavBox").hidden||!$("maxAav").value?null:Math.max(0,Number($("maxAav").value))*1000000;
+  return $("aavBox").hidden||!$("maxAav").value||$("maxAav").validity?.valid===false?null:Math.max(0,Number($("maxAav").value))*1000000;
 }

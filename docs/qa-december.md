@@ -1,0 +1,25 @@
+# Browser QA · December 14, 2026
+
+## Reproduction and fixes
+
+| Location and steps | Cause | Fix and verification |
+|---|---|---|
+| From the top of My team, Watchlists, Trade simulator, Team needs, projections, Player fits or Head-to-head, Tab to Skip to results and press Enter. Focus stayed in the header. | The handler targeted a hidden board, or only scrolled the comparison panel. | Select the visible destination and focus it programmatically. Check the active element on all 23 sections at 320 and 1440 px. |
+| At 1440 × 360, open Players and press Arrow Up to reach the last link. The menu extended below the viewport. | The absolute menu had no available-height limit. | Cap the menu by dynamic viewport height and allow internal scrolling. Hit-test the last item in each menu, then Escape back to the trigger. |
+| In global or local player search, enter an unmatched name and press Escape. Suggestions could reopen. | Chrome cleared the native search field after the key handler. Its input event rebuilt the panel. | Cancel the native Escape action and dismiss the panel. Verify Escape from both input and focused suggestions. |
+| In More filters, enter −1 for maximum age, minimum sample, base salary or projected pay and Tab away. Invalid values could appear as active filters, remove all players or become a zero cap. | The ranking code read raw values without checking number constraints. | Ignore invalid filters consistently in scoring, active counts and chips. Display a field-specific explanation. Confirm the list stays populated and clearing the input removes the warning. The first retest caught a projected-pay style overriding the warning's visibility. Scope that rule to its hint. |
+| Serve a newer snapshot with an older refresh marker and recheck freshness. Load latest appeared and could repeatedly reload unchanged data. | Any unequal timestamp counted as newer. | Compare parsed times. Verify a stale marker produces no button, two simultaneous newer checks produce one button and a reload clears it. |
+| Open the optional local 2025 explorer with an empty browser cache. Chrome requested /favicon.ico and logged a 404. | The historical page omitted the icon link. | Reference the existing brand icon. Repeat the three historical views at four widths and check the console. |
+
+## Coverage
+
+- Chrome on Windows, clean Playwright sessions, preview and a loopback Pages export. The full inventory sampled 23 sections at 320 × 568, 390 × 844, 768 × 1024, 844 × 390, 1024 × 768 and 1440 × 900. Separate short-window checks use 1440 × 360.
+- The initial inventory inspected 138 route/viewport combinations and exercised 397 form and disclosure examples. A separate scripted activation pass exercised 904 mobile and 932 desktop button, link and disclosure examples. Repeated rows were grouped by action. These counts include repeated actions across contexts. Synthetic activations alone do not verify pointer delivery or intent.
+- Real browser checks used 24 navigation links, 25 mobile choices, all 30 team handoffs, 75 sort combinations, market and comparison controls, saved teams, shortlists, trade packages, historical forecasts, dashboards, development and park studies, stat search and empty results. Check picker bounds and hit-test close, input and first option at five resolutions. Test Tab, Enter, Escape, arrow keys and rapid repeated actions.
+- The initial strategy and history runs exceeded short timeouts under load. Both passed on rerun. One local journey rerun encountered a refused loopback script request. A clean rerun passed. Injected startup and park-data failures tested retry and prevented partial results. These are separate from unexpected application errors.
+- The 14 distinct external references in the main HTML resolved via direct requests, Chrome or independent page checks. FanGraphs challenged automated Chrome navigation to four URLs. Their titles and targets were independently verified. Third-party site interactions are outside the test scope.
+- The sweep used representative data and controls. It does not certify all combinations of players, filter values, viewport dimensions, browsers, touch hardware or assistive technology.
+
+## Repeat
+
+Follow [local development](development.md). Run `node research/check_keyboard.cjs` for the added regression checks, `node research/check_flows.cjs` for filtering and section coverage and `node research/check_journey.cjs` for the split-data release. Browser runs remain optional and local to avoid increasing CI usage.

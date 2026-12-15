@@ -654,16 +654,21 @@ function baseSalary(p) {
   return (p.salary||[]).find(s=>s.year===snapshot.season)?.base??null;
 }
 
+function filterValue(id){
+  const field=$(id);
+  return field.validity?.valid===false?"":field.value;
+}
+
 function passesFilters(p,cap) {
   const position=$("position").value;
   if(!atPosition(p,position))return false;
   if(cap!=null&&(!Number.isFinite(p.projection?.aav)||p.projection.aav>cap))return false;
   if($("throws").value && p.bio.throws!==$("throws").value)return false;
   if($("bats").value && p.bio.bats!==$("bats").value)return false;
-  if($("maxAge").value && (p.bio.age==null||p.bio.age>Number($("maxAge").value)))return false;
-  if($("minSample").value && p.sample<Number($("minSample").value))return false;
+  if(filterValue("maxAge") && (p.bio.age==null||p.bio.age>Number($("maxAge").value)))return false;
+  if(filterValue("minSample") && p.sample<Number($("minSample").value))return false;
   const salary=baseSalary(p);
-  if($("maxSalary").value && (salary==null||salary>Number($("maxSalary").value)*1000000))return false;
+  if(filterValue("maxSalary") && (salary==null||salary>Number($("maxSalary").value)*1000000))return false;
   return true;
 }
 
@@ -693,7 +698,7 @@ function filterSummary(){
   const strip=$("appliedFilters");strip.replaceChildren();strip.hidden=true;
   if(view==="player"||view==="transactions")return;
   const fields={filter:"Search",position:"Position",throws:"Throws",bats:"Bats",maxAge:"Age ≤",minSample:"PA/BF ≥",maxSalary:"Salary ≤",maxAav:"AAV ≤",prospects:"Group"};
-  const ids=Object.keys(fields).filter(id=>$(id).value&&!(id==="maxAav"&&budgetCap()==null)&&!(id==="prospects"&&$("prospectBox").hidden));
+  const ids=Object.keys(fields).filter(id=>filterValue(id)&&!(id==="maxAav"&&budgetCap()==null)&&!(id==="prospects"&&$("prospectBox").hidden));
   if(!ids.length)return;
   strip.hidden=false;
   for(const id of ids){
@@ -1024,7 +1029,7 @@ function render(){
   $("findPlayer").hidden=view!=="shortlist";
   $("selection").hidden=!prompt||(view==="player"&&!active);
   $("settings").hidden=!!prompt&&!["system","target","player"].includes(view);
-  const filtersUsed=["position","throws","bats","minSample","maxAge","maxSalary"].filter(id=>$(id).value).length+Number(budgetCap()!=null);
+  const filtersUsed=["position","throws","bats","minSample","maxAge","maxSalary"].filter(id=>filterValue(id)).length+Number(budgetCap()!=null);
   document.querySelector(".filters summary").textContent=budgetCap()!=null?"Filters ("+filtersUsed+") · ≤"+moneyShort(budgetCap())+"/yr":filtersUsed?"More filters · "+filtersUsed+" active":"More filters";
   $("swapClubs").hidden=view!=="system"||!!prompt;
   document.querySelector(".work").hidden=!!prompt;
@@ -1776,7 +1781,7 @@ async function checkForRefresh() {
     const response=await fetch("refresh.json",{cache:"no-store"});
     if(!response.ok)return;
     const latest=await response.json();
-    if(latest.completedAt && latest.completedAt!==snapshot.refresh?.completedAt && !$("loadLatest")) {
+    if(Date.parse(latest.completedAt)>Date.parse(snapshot.refresh?.completedAt) && !$("loadLatest")) {
       const reload=button("Load latest roster & market",()=>location.reload());reload.id="loadLatest";
       $("freshness").append(" · Updated data is ready. ",reload);
     }

@@ -344,7 +344,7 @@ main{padding-top:20px;padding-bottom:48px}
 #marketNeeds button span+span{display:none}
 #marketNeeds button:hover{color:var(--tone);background:var(--tint)}
 #marketNeeds [aria-pressed=true],#marketNeeds [aria-pressed=true]:hover{color:var(--surface);background:var(--tone)}
-#aavBox small{font-size:.79rem;display:block;line-height:1.4;margin-top:6px;color:var(--muted)}
+#aavHint{font-size:.79rem;display:block;line-height:1.4;margin-top:6px;color:var(--muted)}
 .toolsBar:has(#marketNeeds:not([hidden])) .filters[open]{flex-basis:100%;order:4}
 .toolsBar:has(#marketNeeds:not([hidden])) .resultsTools:has(#levelTabs:not([hidden])){flex-basis:100%}
 @media(max-width:1130px){
