@@ -82,10 +82,7 @@ Transaction scoring reconstructs the roster before the effective date, excludes 
 
 ## Next research milestones
 
-- Freeze pre-move snapshots and test future destinations out of sample against simple baselines. Report cohort size, missing coverage and uncertainty alongside rankings.
-- Audit seasonal rollover and international identity matching. Expand advanced metrics only when source quality, coverage and reuse terms support them.
-- Profile the cost of initial download and all-club comparisons on phones. Use aggregate section counts to prioritize usability work without collecting player queries.
-- Keep the daily refresh deterministic, local and inexpensive. Add synthetic tests for new data rules so CI can run without private caches or live downloads.
+See the [working roadmap](ROADMAP.md) for the next task, milestones, evaluation criteria and release checks. Update the roadmap when priorities change.
 
 ## Statcast maintenance
 

@@ -1,6 +1,6 @@
 # Baseball Trends
 
-[Open Baseball Trends](https://baseballtrends.pages.dev/) · [Feature guide](docs/using-baseball-trends.md) · [Research and maintenance](docs/README.md)
+[Open Baseball Trends](https://baseballtrends.pages.dev/) · [Roadmap](ROADMAP.md) · [Feature guide](docs/using-baseball-trends.md) · [Research and maintenance](docs/README.md)
 
 Baseball Trends compares player tendencies across all 30 MLB organizations. Search for a player, rank free agents against a club, compare farm systems, or replay how a recent acquisition fit its destination. Fit scores measure statistical similarity. A score of 90 means a ten-point average percentile gap.
 
