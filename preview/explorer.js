@@ -1687,7 +1687,7 @@ function routeFromHash(){
     if(views.get("market")?.values.target===key){navigate("market");return;}
     openClubView(Number(key),"market");return;
   }
-  const part=["growth","parks","transform"].includes(section)&&/^\d+$/.test(key)?key:["home","control","needs","partners","strategy","deadline"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&["accuracy","replay"].includes(key)||section==="transactions"&&["signings","trades"].includes(key)?key:"";
+  const part=section==="home"&&key==="league"?key:["growth","parks","transform"].includes(section)&&/^\d+$/.test(key)?key:["home","control","needs","partners","strategy","deadline"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&["accuracy","replay"].includes(key)||section==="transactions"&&["signings","trades"].includes(key)?key:"";
   if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
   navigate(section||"market",false,!!key&&!part,part);
 }

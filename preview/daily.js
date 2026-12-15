@@ -98,6 +98,52 @@ const DailyBoard=(()=>{
     }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||b.now.score-a.now.score);
     return {fresh,trades,needs,since:old?prior.date:null};
   }
-  return {update,changes,select,group,signals,capture};
+  // Compare dates on the unfiltered pool. One story per person, even for multi-step moves.
+  const actions=new Map([
+    ["Signed as Free Agent","signed"],["Trade","was traded"],["Claimed Off Waivers","was claimed"],
+    ["Declared Free Agency","declared free agency"],["Released","was released"],["Retired","retired"],
+    ["Designated for Assignment","was designated for assignment"],["Rule 5 Draft Minors","was selected in Rule 5"],
+    ["Contract Purchased","had his contract selected"],["Outrighted","was outrighted"],
+    ["Optioned","was optioned"],["Recalled","was recalled"],["Returned","returned"]
+  ]);
+  function highlights({events,watched=new Set(),club,date,prior,needs=[],fits=[],trades=[]}){
+    const candidates=[];
+    for(const move of select(events,date,prior?"new":"7",prior)){
+      const saved=watched.has(move.playerId);
+      const verb=actions.get(move.type)||(saved&&move.type==="Assigned"?"was assigned":null);
+      if(!verb||!move.playerId)continue;
+      const local=club===move.toOrg||club===move.fromOrg;
+      candidates.push({kind:"move",priority:saved?0:local?1:2,id:move.playerId,
+        date:move.date,move,verb,saved,assignment:move.type==="Assigned",late:!!prior&&move.date<prior.date});
+    }
+    for(const change of needs){
+      if(change.delta)candidates.push({kind:"need",priority:1,id:change.pos,date,change});
+    }
+    for(const {player,score} of fits){
+      if(!Number.isFinite(score))continue;
+      const [stamp,type]=player.marketEvent||[];
+      if(stamp>date)continue;
+      const verified=stamp&&(!prior||stamp>=prior.date)&&["Declared Free Agency","Released"].includes(type);
+      candidates.push({kind:"fit",priority:3,id:player.id,date:verified?stamp:date,
+        player,score,verb:verified?actions.get(type):"appeared on the available list",verified:!!verified});
+    }
+    for(const {deal,rank,previous,rising} of trades){
+      if(rising)candidates.push({kind:"trade",priority:4,id:deal.a.p.id,date,deal,rank,previous});
+    }
+    const seen=new Set();
+    return candidates.sort((a,b)=>a.priority-b.priority||b.date.localeCompare(a.date)||
+      Number(!!a.assignment)-Number(!!b.assignment)||(b.score??0)-(a.score??0)||(a.rank??0)-(b.rank??0)||
+      Math.abs(b.change?.delta??0)-Math.abs(a.change?.delta??0)||
+      String(a.id).localeCompare(String(b.id))||(b.move?.id??0)-(a.move?.id??0))
+      .filter(row=>{
+        if(seen.has(row.id))return false;
+        seen.add(row.id);
+        return true;
+      });
+  }
+  function stale(completedAt,now=Date.now()){
+    return now-Date.parse(completedAt)>36*3600000;
+  }
+  return {update,changes,select,group,signals,capture,highlights,stale,daysBefore};
 })();
 if(typeof module!=="undefined")module.exports=DailyBoard;
