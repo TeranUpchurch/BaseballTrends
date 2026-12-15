@@ -136,7 +136,7 @@ function bindLookup(input,panel,teams){
   input.oninput=input.onfocus=update;
   input.onclick=()=>{if(panel.hidden)update();};
   input.onkeydown=e=>{
-    if(e.key==="Escape"){hideSearch();return;}
+    if(e.key==="Escape"){e.preventDefault();hideSearch();return;}
     if(panel.hidden)return;
     if(e.key==="Enter")panel.querySelector("button")?.click();
     if(e.key==="ArrowDown"){e.preventDefault();panel.querySelector("button")?.focus();}

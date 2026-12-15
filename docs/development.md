@@ -14,11 +14,14 @@ python -B -m http.server 53324 --bind 127.0.0.1 --directory preview
 
 ## Browser checks
 
+See the [December audit and reproduction notes](qa-december.md) for recent coverage and limitations.
+
 Open [the local explorer](http://127.0.0.1:53324/). The `/` key focuses player search. In another terminal, optionally install the local test driver and run the browser checks using installed Chrome.
 
 ```powershell
 npm install --prefix data/qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core
 node research/check_ui.cjs
+node research/check_keyboard.cjs
 node research/check_fans.cjs
 node research/check_winter.cjs
 node research/check_strategy.cjs

@@ -81,14 +81,14 @@ def compare(public, private, today, version=None):
 
 def report(public, private, day, snapshot, version=None):
     from destinations import CODES
-    from shadow import load_day, STAGES, VACANCY, COMPETITION
+    from shadow import load_day, STAGES, VACANCY, COMPETITION, PREFERENCES
     import gzip
     import json
     import re
 
     codes = {v: k for k, v in CODES.items()}
     vacancy = version == VACANCY
-    focus = {VACANCY: "rolling", COMPETITION: "competition"}.get(version, "two-stage")
+    focus = {VACANCY: "rolling", COMPETITION: "competition", PREFERENCES: "preferences"}.get(version, "two-stage")
     batch = load_day(public, private, day, version or STAGES)
     if batch is None:
         raise ValueError("Missing private run")
@@ -104,6 +104,12 @@ def report(public, private, day, snapshot, version=None):
                       "Rolling updates both. Changes also measures movement since November.",
                       "Chart substitutes today's projected playing time and forward payroll.",
                       "All six use the same return estimate as two-stage."])
+    if version == PREFERENCES:
+        lines[0] = f"# Private spending and player ties · {day}"
+        lines.extend(["Compare each adjustment with rolling on the same players who changed teams.",
+                      "Birthplace uses US state. Connections uses former clubs, shared coaches and selected executives.",
+                      "Contracts measures spending and duration. Window measures wins and momentum.",
+                      "Preferences combines these proxies. No reported player intentions are used."])
     if version == COMPETITION:
         lines[0] = f"# Private free-agent competition · {day}"
         lines.extend(["Available measures similar unsigned players. Signed tracks clubs that signed or lost a substitute.",
