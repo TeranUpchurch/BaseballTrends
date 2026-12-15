@@ -96,6 +96,11 @@ function forecastRanks(p,include,model=$("forecastModel").value){
 
 const forecastHistoryRequests=new Map();
 const forecastDate=value=>String(value).replace(/(....)(..)(..)/,"$1-$2-$3");
+function forecastVersion(row,boost=false){
+  const day=forecastDate(row[0]),market=row.length===3?(boost?1:0):2;
+  const epoch=snapshot.prospective?.[7]?.[0].findLast(([start])=>start<=day);
+  return epoch?.[1][market][market===2?1:0]||0;
+}
 async function readForecastHistory(p){
   const paths=snapshot.historyAssets,path=paths[p.id%paths.length];
   if(!forecastHistoryRequests.has(path)){
@@ -150,6 +155,7 @@ function forecastHistoryPanel(p,since){
       const before=line(prior);
       const delta=top[0][1]-before[0][1];
       const update=latest.length!==prior.length?"Market changed from "+caption(prior)+".":
+        forecastVersion(latest,boost.checked)!==forecastVersion(prior,boost.checked)?"Forecast version changed.":
         top[0][0]!==before[0][0]?"First pick changed from "+orgs[before[0][0]]+" to "+orgs[top[0][0]]+".":
         "Same first pick · "+(delta?((delta>0?"+":"")+(delta/100).toFixed(2)+" percentage points"):"unchanged share");
       body.append(element("p",update+" Compared with "+day(prior[0])+"."));

@@ -474,7 +474,8 @@ const FanDesk=(()=>{
         if(result.status==="rejected"){failed++;return;}
         const rows=result.value;
         const current=rows?.[0],before=rows?.find(r=>forecastDate(r[0])===prior.date);
-        if(!before||forecastDate(current[0])!==date||before.length!==current.length)return;
+        if(!before||forecastDate(current[0])!==date||before.length!==current.length||
+           forecastVersion(before)!==forecastVersion(current))return;
         const from=before[1][0]?.[0],to=current[1][0]?.[0];
         if(!clubs(from)||!clubs(to))return;
         compared++;

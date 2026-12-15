@@ -239,6 +239,43 @@ def report(public, private, today):
     return "\n\n".join(lines).replace("|\n\n|", "|\n|") + "\n"
 
 
+def version_report(public, private, today):
+    """Keep model families and parameter revisions separate across months."""
+    from prospective import eligible_moves
+
+    runs = defaultdict(list)
+    for stamp, version, params in private.execute(
+            "SELECT day, version, params FROM runs WHERE day<=? ORDER BY day,version", (today,)):
+        runs[stamp].append((version, params))
+    groups = defaultdict(list)
+    previous, batches = None, []
+    for day, saved, pid, trade, club, _, _ in eligible_moves(public, today):
+        if trade:
+            continue
+        if previous != saved:
+            batches = [(v, h, load_day(public, private, saved, v)) for v, h in runs[saved]]
+            previous = saved
+        for version, params, batch in batches:
+            for name, ranking in batch.get(str(pid), {}).items():
+                groups[day[:7], version, params, name].append(metrics(ranking, club))
+    lines = ["# Private model performance by move month", "",
+             "Only the latest eligible forecast before the signing counts. Different runs may cover different moves.",
+             "", "| Month | Release | Parameters | Model | N | Top 1 | Top 5 | Top 10 | Rank | Log loss |",
+             "|---|---|---|---|---:|---:|---:|---:|---:|---:|"]
+    for (month, version, params, name), rows in sorted(groups.items()):
+        first, five, ten, rank, loss = [sum(col)/len(rows) for col in zip(*rows)]
+        lines.append(f"| {month} | {version} | {params[:12]} | {name} | {len(rows)} | "
+                     f"{first:.2%} | {five:.2%} | {ten:.2%} | {rank:.2f} | {loss:.4f} |")
+    if not groups:
+        lines.append("\nWaiting for the first eligible signing.")
+    lines.append("\n## Frozen runs\n")
+    for version, params, start, end, count in private.execute(
+            "SELECT version,params,min(day),max(day),count(*) FROM runs WHERE day<=? "
+            "GROUP BY version,params ORDER BY version,min(day)", (today,)):
+        lines.append(f"- {version} · {params[:12]} · {start} through {end} · {count} days")
+    return "\n".join(lines)+"\n"
+
+
 def write_report(path, text):
     temp = path.with_suffix(".md.part")
     temp.write_text(text, encoding="utf8")
@@ -267,6 +304,7 @@ def run(root, snapshot=None):
             write_report(root/"competition-report.md", summary + impacts(root, snapshot, batch))
             capture(public, private, root, snapshot, PREFERENCES)
             write_report(root/"preferences-report.md", stage_report(public, private, today, snapshot, PREFERENCES))
+            write_report(root/"model-versions.md", version_report(public, private, today))
     print("Saved private signing research reports in data/")
 
 

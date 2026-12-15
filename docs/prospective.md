@@ -4,6 +4,14 @@
 
 The question is **where did an eligible player go, given that he moved?** The archive begins on the first successful capture. A historical replay cannot be inserted as a prediction for an earlier day. No simulated moves enter the public results.
 
+## Model versions over time
+
+In Predictions → Accuracy, open **Model versions over time** and choose a model. The timeline uses the selected market, return setting and measure. It always covers all months so changing the short-term summary window leaves the historical comparison intact. Rows use move month and the version of the last eligible forecast strictly before that move. A model change mid-month can produce two rows. Compare sample sizes before interpreting differences. Different months do not contain identical decisions.
+
+The first capture stores per-market model identifiers in the checksummed context. The number encodes season, model revision and bonus revision. In [prospective.py](../research/prospective.py), increment the affected RELEASES entry whenever its inputs, scoring or coefficients change. Also increment dependent ensemble versions and increment BONUS_RELEASE for a changed return adjustment. Annual refits use a new season. A routine site commit alone does not change the model. Unversioned snapshots remain unversioned, even after a rerun. Saved-player first-pick alerts skip transitions across recorded versions. Only aggregate version metadata and scores go to the site.
+
+Private experiments remain separate. The daily research job writes `data/model-versions.md` by signing month, research family, parameter fingerprint and method. Matching uses the public baseline checksum. On December 15 the three public snapshot digests and eleven private runs verified successfully. No eligible outcome had arrived, so tests used synthetic late reports and simultaneous model versions in temporary databases. Historical replays stay separate from this ledger.
+
 ## Daily lifecycle
 
 1. The existing 7 AM Pacific publication runs `python -B research/run_daily.py`. The publisher checks today's roster and database, enriches the player profiles and finds the matching source bundle by completion time.

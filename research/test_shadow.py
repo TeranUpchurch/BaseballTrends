@@ -35,6 +35,8 @@ class ShadowTests(unittest.TestCase):
         self.assertAlmostEqual(totals["returned"]["joint"][0][-1], -math.log(.75))
         self.assertFalse(totals["changed"])
         text = shadow.report(self.archive, self.db, "2026-12-15")
+        versions = shadow.version_report(self.archive, self.db, "2026-12-15")
+        self.assertIn("2026-12 | signings-v1 | hash | joint | 1 | 100.00%", versions)
         self.assertIn("Angels first picks", text)
         self.assertIn("Returned · 1 signing", text)
         self.assertFalse(shadow.evaluate(self.archive, self.db, day)[0])
