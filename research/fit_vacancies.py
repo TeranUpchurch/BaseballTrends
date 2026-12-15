@@ -11,7 +11,7 @@ from vacancies import features, project, seed
 from winter_lab import logistic, ranks
 
 
-def sample():
+def sample(with_date=False):
     seasons = {y: read(y) for y in range(2021, 2026)}
     params = {y: dict(seed(s), clubs=CLUBS) for y, s in seasons.items()}
     dates = {}
@@ -26,8 +26,9 @@ def sample():
         opening = project(p, s["events"], f"{year}-11-01", pid)
         rolling = project(p, s["events"], day, pid)
         price = s["people"][pid]["price"]
-        yield (year, y, home, pid, x, features(p, pid, price, opening, opening),
+        row = (year, y, home, pid, x, features(p, pid, price, opening, opening),
                features(p, pid, price, opening, rolling))
+        yield (*row, day) if with_date else row
 
 
 def build():

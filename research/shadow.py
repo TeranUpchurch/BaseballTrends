@@ -15,6 +15,7 @@ from prospective import ROOT, SLUGS, audit, compress, database, measure, pacific
 VERSION = "signings-v1"
 STAGES = "two-stage-v1"
 VACANCY = "vacancy-v1"
+COMPETITION = "competition-v1"
 
 
 def normalize(weights):
@@ -89,18 +90,22 @@ def capture(public, private, root, snapshot, version=VERSION):
     if context["refresh"]["completedAt"] != snapshot["refresh"]["completedAt"]:
         raise ValueError("Current feed is not the frozen refresh")
     folder = root / "backtest/history"
-    prefix = {VERSION: "shadow", STAGES: "two-stage", VACANCY: "vacancy"}[version]
+    prefix = {VERSION: "shadow", STAGES: "two-stage", VACANCY: "vacancy", COMPETITION: "competition"}[version]
     raw = (folder / f"{prefix}-{season}.json").read_bytes()
     params = json.loads(raw)
     landing = (folder / f"landing-{season}.json").read_bytes()
     if (params["source"] != hashlib.sha256(landing).hexdigest() or params["season"] != season
             or params["clubs"] != sorted(SLUGS)):
         raise ValueError("Rebuild shadow parameters for this exact landing model")
-    if version == VACANCY:
+    if version in (VACANCY, COMPETITION):
         from office import matching_stage
-        from vacancies import forecast, transactions
+        from vacancies import transactions
+        if version == COMPETITION:
+            from competition import forecast
+        else:
+            from vacancies import forecast
         events = transactions(matching_stage(snapshot, root), season)
-        controls = load_day(public, private, day, STAGES)
+        controls = load_day(public, private, day, VACANCY if version == COMPETITION else STAGES)
         if controls is None:
             raise ValueError("Missing same-day return probabilities")
     profiles = json.loads(landing)[2]
@@ -113,7 +118,7 @@ def capture(public, private, root, snapshot, version=VERSION):
         origin, inputs = profiles[str(pid)]
         if origin != row["origin"]:
             raise ValueError("Inconsistent player origin")
-        if version == VACANCY:
+        if version in (VACANCY, COMPETITION):
             records[str(pid)] = forecast(params, events, context, day, pid, prices[pid],
                                          list(priced(inputs, prices[pid])), origin, controls[str(pid)])
         elif version == STAGES:
@@ -246,7 +251,12 @@ def run(root, snapshot=None):
             write_report(root/"two-stage-report.md", stage_report(public, private, today, snapshot))
             capture(public, private, root, snapshot, VACANCY)
             write_report(root/"vacancy-report.md", stage_report(public, private, today, snapshot, VACANCY))
-    print("Saved private shadow, two-stage and vacancy reports in data/")
+            capture(public, private, root, snapshot, COMPETITION)
+            from competition import impacts
+            summary = stage_report(public, private, today, snapshot, COMPETITION)
+            batch = load_day(public, private, today, COMPETITION)
+            write_report(root/"competition-report.md", summary + impacts(root, snapshot, batch))
+    print("Saved private shadow, two-stage, vacancy and competition reports in data/")
 
 
 if __name__ == "__main__":

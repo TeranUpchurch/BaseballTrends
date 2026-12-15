@@ -81,14 +81,14 @@ def compare(public, private, today, version=None):
 
 def report(public, private, day, snapshot, version=None):
     from destinations import CODES
-    from shadow import load_day, STAGES, VACANCY
+    from shadow import load_day, STAGES, VACANCY, COMPETITION
     import gzip
     import json
     import re
 
     codes = {v: k for k, v in CODES.items()}
     vacancy = version == VACANCY
-    focus = "rolling" if vacancy else "two-stage"
+    focus = {VACANCY: "rolling", COMPETITION: "competition"}.get(version, "two-stage")
     batch = load_day(public, private, day, version or STAGES)
     if batch is None:
         raise ValueError("Missing private run")
@@ -104,6 +104,17 @@ def report(public, private, day, snapshot, version=None):
                       "Rolling updates both. Changes also measures movement since November.",
                       "Chart substitutes today's projected playing time and forward payroll.",
                       "All six use the same return estimate as two-stage."])
+    if version == COMPETITION:
+        lines[0] = f"# Private free-agent competition · {day}"
+        lines.extend(["Available measures similar unsigned players. Signed tracks clubs that signed or lost a substitute.",
+                      "Competition adds both to rolling. Competition+changes adds both to changes.",
+                      "Compare first-choice rates in Destination if leaving. All challengers keep the same return probability."])
+        scores = totals["leave"]
+        if scores:
+            for model, base in (("competition", "rolling"), ("competition+changes", "changes")):
+                pairs = list(zip(scores[model], scores[base], strict=True))
+                delta = sum(a[0]-b[0] for a, b in pairs)/len(pairs)
+                lines.append(f"{model} vs {base} · {100*delta:+.2f} percentage points on {len(pairs)} moves.")
     for group, title in [("stay", "Re-signing"), ("leave", "Destination if leaving"), ("all", "All destinations")]:
         n = len(totals[group].get("two-stage", []))
         lines.extend(["", f"## {title} · {n} observations", ""])
