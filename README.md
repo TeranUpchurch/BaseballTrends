@@ -10,6 +10,7 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 
 ## Inside the project
 
+- [Spending patterns and player ties](docs/preferences.md) evaluates contract terms, staff histories and competitive windows.
 - [Free-agent competition](docs/competition.md) tests whether similar players signing elsewhere change the most likely destination.
 - [Destination experiments](docs/vacancies.md) compare projected vacancies and payroll as teams make moves.
 - [Re-sign or move?](docs/two-stage.md) separates return probability from the choice of a new team and evaluates each stage on the relevant signings.

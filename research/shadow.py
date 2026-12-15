@@ -16,6 +16,7 @@ VERSION = "signings-v1"
 STAGES = "two-stage-v1"
 VACANCY = "vacancy-v1"
 COMPETITION = "competition-v1"
+PREFERENCES = "preferences-v1"
 
 
 def normalize(weights):
@@ -90,7 +91,8 @@ def capture(public, private, root, snapshot, version=VERSION):
     if context["refresh"]["completedAt"] != snapshot["refresh"]["completedAt"]:
         raise ValueError("Current feed is not the frozen refresh")
     folder = root / "backtest/history"
-    prefix = {VERSION: "shadow", STAGES: "two-stage", VACANCY: "vacancy", COMPETITION: "competition"}[version]
+    prefix = {VERSION: "shadow", STAGES: "two-stage", VACANCY: "vacancy", COMPETITION: "competition",
+              PREFERENCES: "preferences"}[version]
     raw = (folder / f"{prefix}-{season}.json").read_bytes()
     params = json.loads(raw)
     landing = (folder / f"landing-{season}.json").read_bytes()
@@ -108,6 +110,11 @@ def capture(public, private, root, snapshot, version=VERSION):
         controls = load_day(public, private, day, VACANCY if version == COMPETITION else STAGES)
         if controls is None:
             raise ValueError("Missing same-day return probabilities")
+    if version == PREFERENCES:
+        from preferences import forecast as adjust
+        controls = load_day(public, private, day, COMPETITION)
+        if controls is None:
+            raise ValueError("Missing same-day market controls")
     profiles = json.loads(landing)[2]
     prices = {p["id"]: p["forecast"]["price"] for p in snapshot["players"] if p.get("forecast") and p["free"]}
     records = {}
@@ -118,7 +125,9 @@ def capture(public, private, root, snapshot, version=VERSION):
         origin, inputs = profiles[str(pid)]
         if origin != row["origin"]:
             raise ValueError("Inconsistent player origin")
-        if version in (VACANCY, COMPETITION):
+        if version == PREFERENCES:
+            records[str(pid)] = adjust(params, pid, prices[pid], origin, controls[str(pid)])
+        elif version in (VACANCY, COMPETITION):
             records[str(pid)] = forecast(params, events, context, day, pid, prices[pid],
                                          list(priced(inputs, prices[pid])), origin, controls[str(pid)])
         elif version == STAGES:
@@ -256,7 +265,9 @@ def run(root, snapshot=None):
             summary = stage_report(public, private, today, snapshot, COMPETITION)
             batch = load_day(public, private, today, COMPETITION)
             write_report(root/"competition-report.md", summary + impacts(root, snapshot, batch))
-    print("Saved private shadow, two-stage, vacancy and competition reports in data/")
+            capture(public, private, root, snapshot, PREFERENCES)
+            write_report(root/"preferences-report.md", stage_report(public, private, today, snapshot, PREFERENCES))
+    print("Saved private signing research reports in data/")
 
 
 if __name__ == "__main__":
