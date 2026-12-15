@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next task · A2.** Build the first-screen summary in My team. Show up to three deduplicated changes, put confirmed watched moves first and label late reports with their actual dates. Keep the full briefing accessible. [A1 evidence and limitations](docs/observations.md) · [Start here](#a2--make-the-first-screen-useful)
+**Next task · A3.** Connect highlights to the exact filtered list, deal or transaction and restore the originating team, story and scroll position on Back. [Handoff requirements](#a3--connect-the-next-action) · [A2 notes](docs/observations.md#daily-highlights)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -26,7 +26,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 | Priority | Workstream | Starting point | Next deliverable | Prerequisite |
 |---|---|---|---|---|
-| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1 complete. Summarize three changes, then connect each to its next action | Comparable observations verified |
+| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A2 complete. Preserve context across each story handoff | Comparable observations verified |
 | 2 · B | Organizational fingerprints | Team tendencies and acquisition windows exist | Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
 | 3 · C | Predictions | Daily public archive and private models run | A matched evaluation and one new challenger | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
@@ -36,7 +36,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
 
-**First release sequence.** Finish A2–A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
+**First release sequence.** Finish A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
 
 ## First delivery: the daily briefing
 
@@ -55,11 +55,13 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 ### A2 · Make the first screen useful
 
-- [ ] Extend the existing My team briefing. Start with up to three concise updates, then offer Show more. Each update needs a team or player, a verb, a date, one meaningful number if available and one relevant action.
-- [ ] Label newly observed records separately from verified status changes. Never call an older transaction a move made today.
-- [ ] Prioritize confirmed moves involving watched players, then changes to the followed club, newly eligible fits and emerging targets. Deduplicate overlapping stories by stable event and player IDs. Use date and stable ID for deterministic ties.
-- [ ] Give new visitors a neutral league summary and a team picker. For returning fans, offer an opt-in start on My team. Keep existing bookmarks, the market landing route and local watchlists intact.
-- [ ] Give each empty state a distinct message. Differentiate no changes, unavailable data, insufficient history, stale refresh and filters hiding all rows. Show the actual publication date and last comparison date.
+- [x] Extend the existing My team briefing. Start with up to three concise updates, then offer Show more. Each update needs a team or player, a verb, a date, one meaningful number if available and one relevant action.
+- [x] Label newly observed records separately from verified status changes. Never call an older transaction a move made today.
+- [x] Prioritize confirmed moves involving watched players, then changes to the followed club, newly eligible fits and emerging targets. Deduplicate overlapping stories by stable event and player IDs. Use date and stable ID for deterministic ties.
+- [x] Give new visitors a neutral league summary and a team picker. For returning fans, offer an opt-in start on My team. Keep existing bookmarks, the market landing route and local watchlists intact.
+- [x] Give each empty state a distinct message. Differentiate no changes, unavailable data, insufficient history, stale refresh and filters hiding all rows. Show the actual publication date and last comparison date.
+
+**Verified December 15, 2026.** [Daily highlights](docs/observations.md#daily-highlights) uses the existing briefing and startup preference. A bare My team visit without a selected or followed club starts with league stories. The explicit league route survives reloads even after following a club. New listings with older source dates cannot establish a new release. Test the empty comparison as well as the busy one.
 
 ### A3 · Connect the next action
 
@@ -219,5 +221,6 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | A2 complete · league and team highlights | [Browser checks](research/check_highlights.cjs), [priority tests](research/test_highlights.cjs) | A3 · exact destinations and return state |
 | 2026-12-15 | A1 complete · comparison and late-report checks | [Two-date replay](docs/observations.md), [synthetic tests](research/test_observations.cjs) | A2 · first-screen summary |
 | 2026-12-15 | Planning baseline | [QA](docs/qa-december.md), [daily forecast archive](docs/prospective.md), [latest private study](docs/preferences.md) | A1 · two-date fixture and comparison audit |

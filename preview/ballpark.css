@@ -806,7 +806,27 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
 .briefLine>div+div{display:grid;gap:5px;text-align:center}
 #fanDesk .briefLine button{padding:7px 10px;font-size:.82rem}
 .briefLine a{font-weight:620}
-@container (max-width:430px){
-  #fanDesk .briefTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Daily briefing and the league view share the same single-action story rows. */
+#fanDesk .briefDate{display:block;margin:-4px 0 12px;font-size:.8rem;font-variant-numeric:tabular-nums}
+#fanDesk .briefWarning{display:block;margin-bottom:10px;font-weight:600}
+#fanDesk button.briefStory{display:flex;width:100%;min-width:0;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:transparent;color:inherit;border:1px solid var(--rule);padding:12px 14px;border-radius:14px;line-height:1.35}
+#fanDesk button.briefStory:hover,#fanDesk button.briefStory:focus-visible{background:var(--paper);border-color:var(--tone)}
+.briefStory>span:first-child{display:grid;gap:3px;overflow-wrap:anywhere}
+.briefStory>span:last-child{color:var(--tone);font-size:1.1rem}
+#fanDesk .briefStory small,.briefStory span span{margin:0;font-size:.78rem;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+#fanDesk .briefStory strong{font-size:.96rem;letter-spacing:-.015em}
+.leagueStories{display:grid;gap:10px;margin-bottom:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.leagueStories .briefMore{grid-column:1/-1;justify-self:center}
+@media(max-width:840px){.leagueStories{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:545px){
+  #fanDesk .briefTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  #fanDesk .briefTabs button{grid-column:span 3;min-width:0;padding:5px 2px;font-size:.79rem}
+  #fanDesk .briefTabs button:nth-child(-n+3){grid-column:span 2}
+}
+@container (max-width:330px){
+  #fanDesk .briefTabs button{font-size:.75rem}
+  #fanDesk .briefTabs button:first-child{grid-column:span 2}
+  #fanDesk .briefStory{padding:9px 10px}
+  #fanDesk .briefDate{line-height:1.4}
 }
 .dailyBrief{container-type:inline-size}

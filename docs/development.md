@@ -27,6 +27,8 @@ node research/check_winter.cjs
 node research/check_strategy.cjs
 ```
 
+Run `node research/check_highlights.cjs` on the split export at port 53325 for the My team briefing.
+
 ## Market journey
 
 Run `node research/check_journey.cjs --live` against the deployed site. The test runs in a fresh browser context, switches among 30 clubs, rotates roles and widths, and checks scores and display modes. It blocks one study request inside the browser to verify retry. Without the flag, serve a generated Pages export on loopback port 53325. The single-file preview on 53324 does not exercise lazy loading. See the [product review](refinement.md).

@@ -14,6 +14,7 @@ const assert=require("node:assert/strict");
     const pick=(name,v)=>p.getByLabel(name,{exact:true}).selectOption(v);
     await p.getByText("+ Follow team",{exact:true}).click();
     await p.locator(".dailyGrid .fanRow button").first().click();
+    await p.click('.briefTabs [data-tab="moves"]');
     await pick("Briefing feed","tracked");
     await pick("Briefing window","30");
     await pick("Briefing feed","all");
