@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next task · A1.** Trace one transaction through two dated snapshots and the current My team briefing. Write the failing or missing comparison test before changing the interface. [Start here](#first-delivery-the-daily-briefing).
+**Next task · A2.** Build the first-screen summary in My team. Show up to three deduplicated changes, put confirmed watched moves first and label late reports with their actual dates. Keep the full briefing accessible. [A1 evidence and limitations](docs/observations.md) · [Start here](#a2--make-the-first-screen-useful)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -26,7 +26,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 | Priority | Workstream | Starting point | Next deliverable | Prerequisite |
 |---|---|---|---|---|
-| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | One evidence-backed change with a working next action | Two comparable observations |
+| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1 complete. Summarize three changes, then connect each to its next action | Comparable observations verified |
 | 2 · B | Organizational fingerprints | Team tendencies and acquisition windows exist | Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
 | 3 · C | Predictions | Daily public archive and private models run | A matched evaluation and one new challenger | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
@@ -36,7 +36,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
 
-**First release sequence.** Finish A1–A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
+**First release sequence.** Finish A2–A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
 
 ## First delivery: the daily briefing
 
@@ -44,16 +44,19 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 ### A1 · Establish the comparison
 
-- [ ] Read [daily.js](preview/daily.js), [fans.js](preview/fans.js), [the briefing checks](research/check_briefing.cjs) and [the archive rules](docs/prospective.md). Trace which fields are frozen, calculated on demand or stored only on this device. Record a baseline screenshot and initial transfer size.
-- [ ] Build a small synthetic fixture with two clubs, two dates, a signing, a trade, a newly available player and a watched player. Include a repeated transaction, missing salary, an unscored prospect and a player with a prior-season performance line.
-- [ ] Keep one comparison per club and published date. Compare canonical unfiltered values before applying display filters. Record observation dates, metric definition and roster level. Never compare unlike versions or silently interpret missing data as zero.
-- [ ] Prove that a same-day reload, tab switch, sorting change or older cached snapshot cannot consume the previous visit. Verify first visit, skipped days, disabled storage, two followed teams, corrected roster data and a season boundary.
+- [x] Read [daily.js](preview/daily.js), [fans.js](preview/fans.js), [the briefing checks](research/check_briefing.cjs) and [the archive rules](docs/prospective.md). Trace which fields are frozen, calculated on demand or stored only on this device. Record a baseline screenshot and initial transfer size.
+- [x] Build a small synthetic fixture with two clubs, two dates, a signing, a trade, a newly available player and a watched player. Include a repeated transaction, missing salary, an unscored prospect and a player with a prior-season performance line.
+- [x] Keep one comparison per club and published date. Compare canonical unfiltered values before applying display filters. Record observation dates, metric definition and roster level. Never compare unlike versions or silently interpret missing data as zero.
+- [x] Prove that a same-day reload, tab switch, sorting change or older cached snapshot cannot consume the previous visit. Verify first visit, skipped days, disabled storage, two followed teams, corrected roster data and a season boundary.
+
+**Verified December 15, 2026.** The [two-date trace](docs/observations.md) exposed late transaction reports. A December 10 signing first appeared on December 14. A1 now checks 30 days of previously observed IDs within the prior scope. A new club, season or formula starts a new comparison. Old unversioned history resets once. The first-screen design must distinguish reported date, actual transaction date and a change in data coverage.
 
 **Exit check.** The fixture yields the expected direction and magnitude for each supported change, exactly once. A missing baseline shows a dated current summary without a fabricated change. A transaction and a simultaneous ranking move can be linked by time without claiming causation.
 
 ### A2 · Make the first screen useful
 
 - [ ] Extend the existing My team briefing. Start with up to three concise updates, then offer Show more. Each update needs a team or player, a verb, a date, one meaningful number if available and one relevant action.
+- [ ] Label newly observed records separately from verified status changes. Never call an older transaction a move made today.
 - [ ] Prioritize confirmed moves involving watched players, then changes to the followed club, newly eligible fits and emerging targets. Deduplicate overlapping stories by stable event and player IDs. Use date and stable ID for deterministic ties.
 - [ ] Give new visitors a neutral league summary and a team picker. For returning fans, offer an opt-in start on My team. Keep existing bookmarks, the market landing route and local watchlists intact.
 - [ ] Give each empty state a distinct message. Differentiate no changes, unavailable data, insufficient history, stale refresh and filters hiding all rows. Show the actual publication date and last comparison date.
@@ -216,4 +219,5 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | A1 complete · comparison and late-report checks | [Two-date replay](docs/observations.md), [synthetic tests](research/test_observations.cjs) | A2 · first-screen summary |
 | 2026-12-15 | Planning baseline | [QA](docs/qa-december.md), [daily forecast archive](docs/prospective.md), [latest private study](docs/preferences.md) | A1 · two-date fixture and comparison audit |
