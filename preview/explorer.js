@@ -379,11 +379,12 @@ function pickPlayer(p) {
 }
 
 let pendingSearch="";
-function navigate(next,keep=false,explicit=false,part=""){
+function navigate(next,keep=false,explicit=false,part="",setup){
+  document.querySelector(".briefBack")?.remove();
   pendingNavigation?.remove();
   pendingNavigation=null;
   if(snapshot.models&&["predictions","strategy"].includes(next)){
-    return withModels(()=>navigate(next,keep,explicit,part));
+    return withModels(()=>navigate(next,keep,explicit,part,setup));
   }
   pendingSearch=next==="finder"?part:"";
   closeMenus();
@@ -421,6 +422,7 @@ function navigate(next,keep=false,explicit=false,part=""){
     $("moveType").value="";$("moveDays").value="90";$("moveOrg").value="";$("filter").value="";
     page=0;restoreRow=null;
   }
+  setup?.();
   const route=part?next+"/"+part:next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
     next==="roster"&&$("source").value?"roster/"+$("source").value:
     next==="market"&&$("target").value?"market/"+$("target").value:next;
@@ -1046,7 +1048,7 @@ function render(){
   $("list").classList.toggle("continuous",all);
 
   if(restoreRow){
-    const i=lastRows.findIndex(r=>profileKey(r.player)===restoreRow.key&&
+    const i=lastRows.findIndex(r=>(!restoreRow.key||profileKey(r.player)===restoreRow.key)&&
       (!restoreRow.move||restoreRow.move===r.transaction?.id)&&(view!=="player"||!restoreRow.club||r.org===restoreRow.club));
     if(i>=0){chosen=i;page=Math.floor(i/size);}
     restoreRow=null;
@@ -1621,13 +1623,17 @@ function showDetail(){
   panes.push(["Bio & pay",bio]);
   const choose=(index)=>{
     if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):
-      panes[index][0]==="Prediction history"?forecastHistoryPanel(p):
+      panes[index][0]==="Prediction history"?forecastHistoryPanel(p,tabs.children[index].dataset.since):
       panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
     content.replaceChildren(panes[index][1]);
     content.querySelector(".measureSwitch")?.refresh();
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
-  panes.forEach(([label],i)=>tabs.append(button(label,()=>choose(i))));
+  panes.forEach(([label],i)=>{
+    const tab=button(label,()=>choose(i));
+    if(label==="Prediction history")tab.dataset.history="true";
+    tabs.append(tab);
+  });
   if(p.discoverable!==false&&p.role!=="Unknown"){
     const launch=button("Compare",()=>startPair(p,row?.org),"compareAction");
     launch.title="Compare "+p.name+" head-to-head";

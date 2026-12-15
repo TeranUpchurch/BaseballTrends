@@ -158,7 +158,7 @@ function setupDirectory(){
   });
 }
 
-function openClubView(id,next,requestedRole=""){
+function openClubView(id,next,requestedRole="",selection=null){
   $("target").value=String(id);
   $("scope").value="all";$("basis").value="system";
   $("pool").value="external";
@@ -166,14 +166,19 @@ function openClubView(id,next,requestedRole=""){
   if(next==="transactions"){
     tradesOnly=signingsOnly=false;
     $("moveType").value="";$("moveDays").value="90";
-    $("moveScope").value="all";$("moveOrg").value=id;
   }
   if(next==="market")$("returnFirst").checked=false;
-  navigate(next,false,true);
-  if(next==="market"&&requestedRole){
-    $("rolePick").value=requestedRole;
-    $("rolePick").dispatchEvent(new Event("change"));
-  }
+  navigate(next,false,true,"",()=>{
+    if(next==="market"){
+      role=requestedRole||"All roles";
+      $("marketRegion").value=selection?.market||"mlb";
+    }
+    if(next==="transactions"){
+      $("moveScope").value="all";
+      $("moveOrg").value=id;
+    }
+    restoreRow=selection?.key||selection?.move?selection:null;
+  });
 }
 
 function clubOverview(){

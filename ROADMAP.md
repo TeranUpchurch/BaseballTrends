@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next task · A3.** Connect highlights to the exact filtered list, deal or transaction and restore the originating team, story and scroll position on Back. [Handoff requirements](#a3--connect-the-next-action) · [A2 notes](docs/observations.md#daily-highlights)
+**Next tasks · B1 and C1.** Define acquisition cohorts and lock the prediction evaluation on the same dated inputs. [A3 evidence](docs/observations.md#briefing-handoffs) · [Release sequence](#a3--connect-the-next-action)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -26,7 +26,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 | Priority | Workstream | Starting point | Next deliverable | Prerequisite |
 |---|---|---|---|---|
-| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A2 complete. Preserve context across each story handoff | Comparable observations verified |
+| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | Team tendencies and acquisition windows exist | Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
 | 3 · C | Predictions | Daily public archive and private models run | A matched evaluation and one new challenger | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
@@ -73,8 +73,8 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | Market mover | A tracked player's public destination changed under the same model and return setting | Prediction history with correct player, date and model |
 | Confirmed transaction | Dated signing, waiver or trade with valid parties | Matching transaction detail and club context |
 
-- [ ] Preserve back navigation, scroll, focus and filters. On a phone, show the selected detail and an obvious path back. If a player leaves the pool between visits, show the dated move instead of selecting an unrelated player.
-- [ ] Test all 30 team handoffs, both roster markets and combined pitchers. Check a cold load, rapid repeated activation and a failed optional study request. Extend [the journey test](research/check_journey.cjs).
+- [x] Preserve back navigation, scroll, focus and filters. On a phone, show the selected detail and an obvious path back. If a player leaves the pool between visits, show the dated move instead of selecting an unrelated player.
+- [x] Test all 30 team handoffs, both roster markets and combined pitchers. Check a cold load, rapid repeated activation and a failed optional study request. Extend [the journey test](research/check_journey.cjs).
 
 **Release gate.** A first-time visitor and a returning fan can identify a change and reach evidence without reselecting a team. The page remains useful without saved state, and no new heavy data file is required to load Free agents.
 
@@ -221,6 +221,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | A3 complete · exact destinations and return navigation | [Handoff checks](docs/observations.md#briefing-handoffs) · 30 clubs, both markets, retry and forecast replay | B1 and C1 · cohort and evaluation rules |
 | 2026-12-15 | A2 complete · league and team highlights | [Browser checks](research/check_highlights.cjs), [priority tests](research/test_highlights.cjs) | A3 · exact destinations and return state |
 | 2026-12-15 | A1 complete · comparison and late-report checks | [Two-date replay](docs/observations.md), [synthetic tests](research/test_observations.cjs) | A2 · first-screen summary |
 | 2026-12-15 | Planning baseline | [QA](docs/qa-december.md), [daily forecast archive](docs/prospective.md), [latest private study](docs/preferences.md) | A1 · two-date fixture and comparison audit |

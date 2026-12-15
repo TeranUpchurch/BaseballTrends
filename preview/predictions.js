@@ -95,27 +95,35 @@ function forecastRanks(p,include,model=$("forecastModel").value){
 }
 
 const forecastHistoryRequests=new Map();
-function forecastHistoryPanel(p){
+const forecastDate=value=>String(value).replace(/(....)(..)(..)/,"$1-$2-$3");
+async function readForecastHistory(p){
+  const paths=snapshot.historyAssets,path=paths[p.id%paths.length];
+  if(!forecastHistoryRequests.has(path)){
+    forecastHistoryRequests.set(path,readAsset(path).catch(error=>{
+      forecastHistoryRequests.delete(path);
+      throw error;
+    }));
+  }
+  return (await forecastHistoryRequests.get(path))[p.id];
+}
+function forecastHistoryPanel(p,since){
   const panel=element("section",null,"forecastHistory");
   panel.setAttribute("aria-live","polite");
   const paths=snapshot.historyAssets;
   const empty=()=>panel.replaceChildren(element("p","No archived predictions for this player yet. History starts when the player qualifies for a signing or trade forecast."));
   if(!paths?.length||p.international){empty();return panel;}
-  const path=paths[p.id%paths.length];
   async function load(){
     panel.replaceChildren(element("p","Loading saved predictions…"));
     try{
-      if(!forecastHistoryRequests.has(path))forecastHistoryRequests.set(path,readAsset(path));
-      const rows=(await forecastHistoryRequests.get(path))[p.id];
+      const rows=await readForecastHistory(p);
       if(!rows?.length){empty();return;}
       show(rows);
     }catch{
-      forecastHistoryRequests.delete(path);
       panel.replaceChildren(element("p","Prediction history unavailable."),button("Retry",load));
     }
   }
   function show(rows){
-    const day=value=>String(value).replace(/(....)(..)(..)/,"$1-$2-$3");
+    const day=forecastDate;
     const pct=value=>(value/100).toFixed(2)+"%";
     const boost=element("input"),toggle=element("label"),body=element("div");
     boost.type="checkbox";
@@ -125,7 +133,7 @@ function forecastHistoryPanel(p){
     panel.append(body);
     const line=r=>boost.checked&&r[2]?r[2]:r[1];
     function draw(){
-      const latest=rows[0],prior=rows[1],top=line(latest);
+      const latest=rows[0],prior=since?rows.find(r=>day(r[0])===since):rows[1],top=line(latest);
       const caption=r=>r.length===3?"Free agent · Combined":"Trade · Control & payroll";
       body.replaceChildren(element("p",day(latest[0])+" · "+caption(latest)));
       for(const [club,share] of top){

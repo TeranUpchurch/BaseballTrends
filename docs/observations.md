@@ -40,3 +40,16 @@ My team starts with a seven-day league overview when no club is selected or foll
 - Initial actions open a player profile, position need or trade proposal. If a transaction has no reachable player, the action falls back to club or league transactions. A3 will add exact filtered destinations and restoration of expanded stories and focus.
 
 Run `node --test research/test_highlights.cjs` for deterministic ordering and date boundaries. Run `node research/check_highlights.cjs` against the local split export for a neutral start, followed-team reset, unchanged observation, saved player priority, expansion, player links and need actions at five widths. The latter uses a disposable browser profile. No production history is written.
+
+## Briefing handoffs
+
+The dashboard keeps the return position, expanded count and filters in the browser history entry. The dated local observations remain unchanged. Market and transaction links set the filters before rendering and select by player and role or by transaction ID. A former top-five MLB fit can surface as a confirmed signing elsewhere, even outside followed clubs. Without a dated transaction we do not infer where a player went.
+
+Prediction changes are opt-in. The dashboard shares the player page's history requests. It compares the exact visit dates within the same archived forecast family, with no return advantage. The archive distinguishes signing and trade forecasts by row shape. It cannot identify revisions within a family. Add explicit version IDs before comparing across future public model changes.
+
+### Browser evidence · December 15, 2026
+
+- [Journey](../research/check_journey.cjs) checks all 30 clubs, rotating five roles including combined pitchers across six widths from 320 to 1440 px. It compares the top scores and checks Back, focus, scroll and the original role.
+- [Briefing](../research/check_briefing.cjs) simulates new MLB and MiLB listings, repeated activation, a failed strategy request, retry and a prefilled deal.
+- [Highlights](../research/check_highlights.cjs) replays returning visits, expanded stories, a changed need and exact transactions. Synthetic archive rows exercise a skipped day and a switch between forecast families. [History](../research/check_history.cjs) separately checks real archived forecasts.
+- [Daily](../research/check_daily.cjs) checks cold loading and retry. Browser replays use disposable profiles. They do not measure whether people understand the results. That review belongs to A4.

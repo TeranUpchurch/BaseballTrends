@@ -28,7 +28,13 @@ const ClubStudy=(()=>{
     const coefficient=intel()?.weights[p.free?"FA":"trades"].at(-1)||0;
     return vals.map(v=>Math.round(Math.max(-3,Math.min(3,(v-avg)/sd))*coefficient*10000));
   }
-  function open(name){tab=name;query="";focus="";}
+  function open(name,candidate){
+    tab=name;query="";focus="";
+    if(name==="watch"&&candidate){
+      type=intel()?.prospects[candidate.id]&&!intel().players[candidate.id]?"prospects":"players";
+      region="league";level="all";query=candidate.name;
+    }
+  }
   function draw(ui){
     const {box,team,card,row,select,identity,redraw,trade,save,money}=ui;
     const data=intel(),org=Number(team);
