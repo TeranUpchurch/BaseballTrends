@@ -85,7 +85,7 @@ const FanDesk=(()=>{
     const cutoff=new Date(Date.parse(memo.current.date)-29*86400000).toISOString().slice(0,10);
     const {fresh,trades,needs,since}=DailyBoard.signals(memo.prior,memo.current,available,cutoff);
     const rising=trades.filter(t=>t.rising);
-    const changed=needs.filter(n=>n.delta!==0);
+    const changed=needs.filter(n=>n.delta!=null&&n.delta!==0);
     const tabs=node("div",null,"briefTabs");
     tabs.setAttribute("role","group");
     tabs.setAttribute("aria-label","Daily briefing sections");
@@ -166,7 +166,7 @@ const FanDesk=(()=>{
         content.append(button("All trade partners",()=>{partnerPosition="";goClub("partners",team);}));
       }else{
         note(since?"Need changes since "+since+" · Higher means thinner":"Current needs · Changes appear after your next daily update");
-        if(since&&!changed.length)note("No change in rounded need scores.");
+        if(since&&!changed.length)note(needs.some(n=>n.then)?"Comparable need scores are unchanged.":"No comparable need scores yet.");
         more(needs,4,({pos,now,then,delta})=>{
           const info=node("div");
           info.append(node("strong",pos+" · #"+now.rank+" of 30"));
@@ -193,18 +193,15 @@ const FanDesk=(()=>{
     const relevant=moves().filter(t=>trackedIds.has(t.playerId)||followed.has(t.fromOrg)||followed.has(t.toOrg));
     const available=snapshot.players.filter(p=>p.free&&!p.org&&p.discoverable!==false);
     const swaps=swapIdeas(team).sort((a,b)=>b.index-a.index).slice(0,10);
-    const signals={
-      free:[...new Set(available.map(p=>p.id))],
-      trades:swaps.map(d=>profileKey(d.a.p)),
-      needs:Object.fromEntries(Object.values(depths()[team]).map(g=>[g.pos,{
-        score:Math.round(g.score),rank:g.rank,count:g.players.length,sample:g.sample,
-        war:g.known?Number(g.war.toFixed(1)):null,thin:g.thin
-      }]))
-    };
-    const memo=DailyBoard.update(preference(dailyKey(team)),date,relevant.filter(t=>t.date===date),board.slice(0,5).map(([p,n])=>[profileKey(p),Number(n.toFixed(1))]),signals);
+    const signals=DailyBoard.capture(available,swaps.map(d=>profileKey(d.a.p)),depths()[team]);
+    const top=board.slice(0,5).map(([p,n])=>[profileKey(p),Number(n.toFixed(1))]);
+    const memo=DailyBoard.update(preference(dailyKey(team)),date,relevant,top,signals,{
+      season,club:Number(team),completedAt:snapshot.refresh?.completedAt,teams:[...followed],players:[...trackedIds]
+    });
     if(memo)remember(dailyKey(team),JSON.stringify(memo));
     const prior=memo?.prior;
     const panel=card("Daily briefing","dailyBrief");
+    if(!memo)panel.append(node("small","An older snapshot is open. Your newer visit is preserved."));
     if(memo&&preference(dailyKey(team))!==JSON.stringify(memo))panel.append(node("small","History could not be saved in this browser."));
     const controls=node("div",null,"fanBar");
     const body=node("div");
@@ -226,6 +223,9 @@ const FanDesk=(()=>{
       const arrivals=items.filter(t=>t.arrival).length;
       caption.textContent=items.length+" move"+(items.length===1?"":"s")+" · "+arrivals+" arrival"+(arrivals===1?"":"s")+" · through "+date;
       body.replaceChildren();
+      if(period.value==="new"&&items.some(t=>t.date<prior.date)){
+        body.append(node("small","Includes newly reported moves with earlier transaction dates."));
+      }
       if(!items.length){
         const empty=dailyScope==="tracked"&&!trackedIds.size;
         body.append(node("p",empty?"Save a player to follow his moves here.":"No moves in this window."));
@@ -336,7 +336,7 @@ const FanDesk=(()=>{
     hero.append(jumps);
     const prefs=node("details",null,"dailyPrefs");
     const pinned=preference("bt.startClub")===team;
-    prefs.append(node("summary","Dashboard settings"),node("small","This browser keeps your last two dashboard dates per club, move IDs, available player IDs, trade rankings, position depth and top five fits. New comparisons appear after a daily refresh."));
+    prefs.append(node("summary","Dashboard settings"),node("small","This browser keeps your last two dashboard dates per club, 30 days of relevant move IDs per visit, followed and saved IDs, available player IDs, trade rankings, position depth and top five fits. New comparisons appear after a daily refresh."));
     const notice=node("small");
     notice.setAttribute("role","status");
     const pin=button(pinned?"Start on the market":"Open "+clubCodes[team][0]+" on startup",()=>{
