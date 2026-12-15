@@ -17,6 +17,77 @@ MARKETS = ([m for m in METHODS if m not in ("control", "package")], list(METHODS
 WINDOWS = (0, 30, 90)
 
 
+# Increment the affected model when features, fitting or calibration change.
+# Seasons distinguish scheduled refits. A return-bonus revision affects only '+'.
+RELEASES = {
+    "combined": 1, "control": 1, "package": 1, "glove": 1, "winter": 1,
+    "scout": 1, "signals": 1, "committee": 1, "base": 1,
+}
+BONUS_RELEASE = 1
+
+
+def model_versions(season):
+    return [[int(season)*10000 + RELEASES[k]*100 + (BONUS_RELEASE if market == 1 else 0)
+             for k in MARKETS[market == 2]] for market in range(3)]
+
+
+def version_history(db, today, samples):
+    # Zero means the original archive did not record an explicit version.
+    legacy = [[0]*len(MARKETS[i == 2]) for i in range(3)]
+    epochs, index = [], {}
+    for day, blob in db.execute("SELECT day,context FROM days WHERE day<=? ORDER BY day", (today,)):
+        versions = json.loads(gzip.decompress(blob)).get("modelVersions", legacy)
+        if not epochs or epochs[-1][1] != versions:
+            epochs.append([day, versions])
+        index[day] = len(epochs)-1
+    groups = {}
+    for day, saved, trade, scores in samples:
+        for market in ([2] if trade else [0, 1]):
+            key = (market, index[saved], day[:7])
+            groups.setdefault(key, []).append(scores)
+    records = []
+    for (market, epoch, month), rows in sorted(groups.items()):
+        means = []
+        for model in MARKETS[market == 2]:
+            key = model + ("+" if market == 1 else "")
+            cols = zip(*(r[key][:4] for r in rows))
+            means.append([round(sum(col)/len(rows), 6) for col in cols])
+        records.append([market, epoch, month, len(rows), means])
+    return [epochs, records]
+
+
+def validate_versions(history, start, end, markets):
+    epochs, records = history
+    if not epochs or epochs[0][0] != start:
+        raise ValueError("Missing version coverage")
+    prev = ""
+    for stamp, versions in epochs:
+        if not prev < stamp <= end or date.fromisoformat(stamp).isoformat() != stamp or len(versions) != 3:
+            raise ValueError("Invalid version dates")
+        prev = stamp
+        for i, items in enumerate(versions):
+            if len(items) != len(MARKETS[i == 2]) or any(type(v) is not int or
+                    (v != 0 and not 20000000 <= v < 22000000) for v in items):
+                raise ValueError("Invalid model version")
+    totals = [0]*3
+    seen = set()
+    for market, epoch, month, n, means in records:
+        if (type(market) is not int or market not in range(3) or type(epoch) is not int or
+                not 0 <= epoch < len(epochs) or type(n) is not int or n <= 0 or
+                not epochs[epoch][0][:7] <= month <= end[:7] or
+                date.fromisoformat(month+"-01").isoformat()[:7] != month or
+                (market, epoch, month) in seen or len(means) != len(MARKETS[market == 2])):
+            raise ValueError("Invalid version cohort")
+        seen.add((market, epoch, month))
+        totals[market] += n
+        for row in means:
+            if len(row) != 4 or any(type(v) not in (int, float) or
+                    not (0 <= v <= 1 if j < 3 else 1 <= v <= 30) for j, v in enumerate(row)):
+                raise ValueError("Invalid version scores")
+    if totals != [m[0][0] for m in markets]:
+        raise ValueError("Version samples disagree with scored archive")
+
+
 def encode(obj):
     return json.dumps(obj, separators=(",", ":"), allow_nan=False).encode()
 
@@ -148,6 +219,7 @@ def capture(snapshot, root, stage):
                 return
         context = inputs(snapshot, stage, stage)
         context["refresh"] = snapshot["refresh"]
+        context["modelVersions"] = model_versions(snapshot["season"])
         rows = forecasts(snapshot)
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         events = moves(stage, day)
@@ -236,10 +308,12 @@ def report(db, today):
     if not days:
         return None
     results = [[], []]
-    for day, _, pid, trade, club, source, row in eligible_moves(db, today):
+    samples_by_day = []
+    for day, saved, pid, trade, club, source, row in eligible_moves(db, today):
         deal = (day, min(source, club), max(source, club)) if trade else (day, pid)
         scores = {k: measure(r, club) + [r[0][1]] for k, r in row["models"].items()}
         results[trade].append((date.fromisoformat(day), deal, scores))
+        samples_by_day.append((day, saved, trade, scores))
     today_date = date.fromisoformat(today)
     def summary(trade, boost, window):
         subset = [(deal, scores) for day, deal, scores in results[trade]
@@ -254,7 +328,7 @@ def report(db, today):
         return [len(subset), values, diagnostics]
     return [days[0][0], days[-1][0], len(days), *days[-1][1:],
             [[summary(t, b, w) for w in WINDOWS] for t, b in ((0,0),(0,1),(1,0))],
-            latest_consensus(db, days[-1][0])]
+            latest_consensus(db, days[-1][0]), version_history(db, today, samples_by_day)]
 
 
 def attach(snapshot, root):
@@ -274,7 +348,10 @@ def attach(snapshot, root):
 
 
 def validate(data):
-    start, end, count, free, trades, markets, consensus = data
+    start, end, count, free, trades, markets, consensus, *extra = data
+    if extra:
+        history, = extra
+        validate_versions(history, start, end, markets)
     if (date.fromisoformat(start) > date.fromisoformat(end) or len(markets) != 3
             or any(type(n) is not int or n < 0 for n in (count, free, trades))):
         raise ValueError("Invalid archive coverage")

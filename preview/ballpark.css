@@ -830,6 +830,12 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #fanDesk .briefDate{line-height:1.4}
 }
 .dailyBrief{container-type:inline-size}
+#archiveVersions{margin-block:14px}
+#archiveVersions select{max-width:100%;margin-top:12px}
+#archiveVersions table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#archiveVersions :is(th,td){text-align:left;padding:8px 3px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+#archiveVersions tr>:last-child{text-align:right}
+@media(max-width:520px){#archiveVersions table{font-size:.78rem;table-layout:fixed}}
 .briefBack,.needDetail,.board,.fanCard:has(>.briefBack){scroll-margin-top:96px}
 .briefBack{margin:8px 12px;min-height:40px;color:var(--tone)}
 #fanDesk .briefBack{margin:0 0 12px}

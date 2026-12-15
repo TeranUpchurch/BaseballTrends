@@ -32,7 +32,7 @@ The two studies answer different questions. B1 asks which traits show up in acqu
 | Winter or deadline trade occurrence, evaluated separately | At-risk roster at cutoff, including non-movers | Yes or no | Brier |
 | Winter or deadline buyer, evaluated separately | Confirmed traded players from the respective risk set | 29 | Log loss |
 
-Winter opens November 1. The deadline study starts July 1 and must use the official deadline for each year. Freeze all at-risk players before labeling moves. Cross-check roster membership, distinguish same-day packages and define handling for subsequent trades before scoring. The four trade tasks have contracts only. Their risk sets and results remain open.
+Winter opens November 1. The deadline study starts July 1 and must use the official deadline for each year. Freeze all at-risk players before labeling moves. Cross-check roster membership, distinguish same-day packages and define handling for subsequent trades before scoring. The four trade tasks use the locked risk sets and results below.
 
 ### Signing register · winter-signings-v1
 
@@ -76,4 +76,52 @@ python -B research/check.py
 
 The first two commands produce content-addressed JSON in ignored data/backtest/history and a return reliability SVG beside the benchmark. The original cohort and benchmark artifact prefixes were 4dc0637298e5 and d6c6e311ff5a. Numeric libraries can affect the benchmark hash. Keep the files private. The case digest guards the inspected population. A source revision requires review and a new version before changing that population.
 
-The [daily archive](prospective.md) already preserves the first snapshot per day and its Git revision. C1 still needs explicit per-model versions attached to daily forecasts and a verification pass across historical revisions. Keep the public rankings unchanged until confirmation.
+## C1 · Locked trade replays
+
+December 15, 2026 · trade-v1 · Exploratory historical comparisons
+
+[Trade benchmark](../research/trade_benchmark.py) uses archived MLB Stats API 40-man rosters from all 30 clubs. For example, see [October 31 membership](https://statsapi.mlb.com/api/v1/teams/108/roster?rosterType=40Man&date=2025-10-31&season=2025) and [July 1 membership](https://statsapi.mlb.com/api/v1/teams/108/roster?rosterType=40Man&date=2025-07-01&season=2025). These are reconstructed historical records. They may have been revised. The lists include inactive players and can exceed 40 entries.
+
+- Freeze the October 31 roster for November 1 through February 28. Freeze the July 1 roster and standings at day's end for July 2 through that year's [deadline](../research/deadline.py), inclusive. Deadline stats end June 30. Use the later of reported and effective dates in this historical reconstruction. The prospective archive uses the earlier date to reject predictions made after news broke.
+- Exclude ambiguous duplicate roster memberships. Count the first valid trade from the observed club per player, with an identified MLB buyer and seller. Keep all other rostered players in the occurrence denominator. This is the risk of a trade **from the cutoff club**, conditional on a reconstructed roster. Releases and subsequent signings elsewhere are competing events. Shared packages contribute multiple observations. A buyer decision removes the source and scores the same 29 choices for every comparator.
+- Initial training uses 2021, then expands through the year before each evaluation. No future labels enter a fitted fold. Population and outcome digests are locked in code. A changed cohort requires review before a new version. Private artifacts contain dated exclusions, feature hashes, fitted weights and training windows, top 1/5/10, mean rank, log loss, reliability bins and plots, fractional favorite counts, concentration, paired gains and losses and crossed player/year sensitivity intervals. Deal and club dependence can make these intervals optimistic.
+- Move baselines use 50% uniform and a smoothed previous rate. Winter uses the Trade watch eligibility inputs and a player-only comparator with ridge 0.05. Deadline uses the pressure screen and its player-only comparator with ridge 0.015. These are refits on the locked samples. Winter candidates lacking payroll, service or matching seasonal data use the earlier smoothed rate. Midyear missing playing time receives neutral workload following the deadline screen.
+- Buyer baselines are uniform, prior destination frequency with one pseudocount per club, and position need. Winter Control & payroll uses exchange columns 0, 3, 6 and 7 with ridge 0.1, the historical selection penalty. Package uses columns 0–14 with ridge 0.5. Missing season matches get prior destination frequencies across the remaining 29 clubs. Deadline has no dedicated public buyer model. Its need baseline uses roster-position workload. Alternatives use simulated playoff odds and a pressure model adding need and odds interactions with usage and quality, all with ridge 0.1. The odds are reconstructed from dated standings, never final records.
+
+| Held-out market | At risk | Trades | Risk fallbacks | Buyer fallbacks | Prior Brier | Screen Brier |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Winter 2022–25 starts | 5,231 | 337 | 2,958 | 138 | .061097 | .061077 |
+| Deadline 2022–26 | 6,623 | 449 | 0 | 0 | .063214 | .062806 |
+
+| Market | Buyer model | First | Top five | Log loss |
+| --- | --- | ---: | ---: | ---: |
+| Either · 29 choices | Uniform | 3.45% | 17.24% | 3.3673 |
+| Winter | Prior frequency | 6.23% | 23.81% | 3.4127 |
+| Winter | Need | 4.92% | 22.39% | 3.3745 |
+| Winter | Control & payroll | 3.88% | 23.88% | 3.3731 |
+| Winter | Package | 4.75% | 20.36% | 3.4199 |
+| Deadline | Prior frequency | 4.12% | 20.54% | 3.3952 |
+| Deadline | Need | 3.62% | 17.82% | 3.3673 |
+| Deadline | Playoff odds | 5.35% | 22.72% | 3.3473 |
+| Deadline | Pressure | 4.90% | 22.72% | 3.3322 |
+
+No winter buyer model beat uniform log loss. A frequency-only guess got the most first picks but assigned weak probabilities overall. Deadline odds and pressure are promising separate hypotheses. The earlier 205-player winter study used different inclusion rules. Do not treat differences between the two samples as improvement or regression.
+
+Run `python -B research/trade_benchmark.py --collect` once to add the October rosters to a populated research cache. Omit the flag for offline runs. Reference artifact prefixes are winter-v1-2aa1f266ca98 and deadline-v1-6276eba949ac. The archived results are exploratory. Evaluate future frozen forecasts separately using the [version ledger](prospective.md). No training or raw export occurs during publication.
+
+## B2 · First stability screen
+
+Run `python -B research/trait_estimates.py --collect` with the B1 artifact and existing pitch and fielding caches. The optional collection adds five seasons of [Savant batted-ball direction](https://baseballsavant.mlb.com/leaderboard/batted-ball?type=batter&year=2025&seasonStart=2025&seasonEnd=2025&min=1) and [plate discipline](https://baseballsavant.mlb.com/leaderboard/custom?year=2025&type=batter&min=100&selections=pa,oz_swing_percent,whiff_percent). Reference output is traits-v1-c5983210d8b1.
+
+Compare signing and trade entrants separately using B1 strata and at least three other players per matched observation. Pitchers have extension, arm angle, four-seam induced vertical break and four-seam, sinker and breaking pitch usage. Hitters have chase rate, contact (100 minus whiff percentage), airborne pull per batted ball, speed and position-relative fielding run rate. Higher means more of the named trait, including chase. Use the available annual measurement distributions, 75 four-seam pitches for shape, 50 batted balls for pull and 100 PA for discipline. Fielding uses the existing playing-time adjustment.
+
+The private report stores club and peer percentile means, differences, distinct players, seasons, player-level standard errors and leave-one-season-out ranges. The preliminary shrinkage factor is n/(n+10) toward zero difference. This is a sensitivity setting awaiting validation. Sparse rows remain private. Season-omission checks do not correct for shared references or multiple testing.
+
+| Minimum distinct players, at least three seasons | Eligible estimates | Same direction in every season omission |
+| --- | ---: | ---: |
+| 3 | 338 | 166 |
+| 5 | 232 | 109 |
+| 8 | 95 | 44 |
+| 10 | 55 | 30 |
+
+There were 558 club-market-trait estimates before minimum sample checks. At eight players only five qualifying estimates involved trades. No trade estimate reached ten. Next compare alternative matching widths and shrinkage against held-out seasons and shuffled club labels. Keep the public ranking gate closed until the thresholds have empirical support.

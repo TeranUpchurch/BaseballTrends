@@ -34,14 +34,14 @@ def check_cases(rows, expected):
     return expected - seen
 
 
-def reliability_svg(results):
+def reliability_svg(results, label="Return"):
     """Private chart, fixed axes and one panel per return comparator."""
     series = [(k, v) for k, v in results.items() if isinstance(v, dict) and "brier" in v]
     width = 240*len(series)
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 295">',
            '<rect width="100%" height="100%" fill="white"/>',
            '<g font-family="sans-serif" font-size="13" fill="#163647">',
-           '<text x="16" y="20">Return frequency by predicted probability · diagonal indicates agreement</text>']
+           f'<text x="16" y="20">{label} frequency by predicted probability · diagonal indicates agreement</text>']
     for i, (name, values) in enumerate(series):
         svg.extend([f'<g transform="translate({i*240+30},54)">',
                     f'<text y="-9">{name} · Brier {values["brier"]:.4f}</text>',

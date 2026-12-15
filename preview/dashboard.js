@@ -127,6 +127,53 @@ function drawCalibration(keys,diagnostics,trade){
   update();
 }
 
+function drawVersions(history,market,keys,measure,fmt){
+  const panel=$("archiveVersions");
+  panel.hidden=!history;
+  if(!history)return;
+  const [epochs,records]=history;
+  const previous=panel.querySelector("select")?.value;
+  const picker=element("select");
+  picker.setAttribute("aria-label","Model history");
+  for(const key of keys){
+    const label=$("forecastModel").querySelector('[value="'+key+'"]').textContent;
+    picker.add(new Option(label,key));
+  }
+  picker.value=keys.includes(previous)?previous:market===2?"control":"combined";
+  const body=element("div");
+  body.setAttribute("aria-live","polite");
+  panel.replaceChildren(element("summary","Model versions over time"),picker,body);
+  function show(){
+    const i=picker.selectedIndex;
+    const version=epoch=>epochs[epoch][1][market][i];
+    const label=v=>v?Math.floor(v/10000)+" v"+(Math.floor(v/100)%100)+(market===1?" + bonus "+v%100:""):"Unversioned";
+    let start=epochs.length-1;
+    while(start&&version(start-1)===version(start))start--;
+    body.replaceChildren(element("p",label(version(start))+" · Tracked since "+epochs[start][0]));
+    const groups=new Map();
+    for(const [m,epoch,month,n,scores] of records){
+      if(m!==market)continue;
+      const v=version(epoch),key=month+"/"+v;
+      const g=groups.get(key)||{month,v,n:0,total:0};
+      g.n+=n;g.total+=scores[i][measure]*n;groups.set(key,g);
+    }
+    if(!groups.size){
+      body.append(element("p","Results appear after a move has a forecast from an earlier day."));
+      return;
+    }
+    const table=element("table"),head=table.createTHead().insertRow();
+    for(const title of ["Move month","Version","Moves",measureNames[measure]])head.append(element("th",title));
+    const rows=table.createTBody();
+    for(const g of [...groups.values()].sort((a,b)=>b.month.localeCompare(a.month)||b.v-a.v)){
+      const row=rows.insertRow();
+      for(const v of [g.month,label(g.v),g.n,fmt(g.total/g.n)])row.insertCell().textContent=v;
+    }
+    body.append(table,element("small","All months · Version at forecast time. Different months contain different players."));
+  }
+  picker.onchange=show;
+  show();
+}
+
 function drawArchive(){
   const box=$("dailyArchive"),data=snapshot.prospective;
   box.hidden=!data;
@@ -142,6 +189,7 @@ function drawArchive(){
     .filter(key=>trade||!["control","package"].includes(key));
   const fmt=v=>measure===3?v.toFixed(2):(100*v).toFixed(1)+"%";
   $("archiveSummary").textContent=(days===1?"First snapshot · "+start:days+" daily snapshots · "+start+" – "+end)+" · "+(trade?trades+" trade candidates":free+" free agents");
+  drawVersions(data[7],market,keys,measure,fmt);
   drawConsensus(data[6][market],trade?trades:free,keys.length,end);
   $("archiveCalibration").hidden=true;
   const board=$("archiveBoard");
