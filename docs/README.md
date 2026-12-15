@@ -2,6 +2,7 @@
 
 | Guide | Contents |
 | --- | --- |
+| [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
 | [Using Baseball Trends](using-baseball-trends.md) | Player fits, watchlists, search, and the trade simulator |
 | [Development](development.md) | Local preview, browser checks, and the optional activity fixture |
 | [Hosting and publishing](launch.md) | Cloudflare Pages, daily updates, source permissions, and rollback |

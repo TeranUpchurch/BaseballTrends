@@ -1,0 +1,219 @@
+# Baseball Trends roadmap
+
+**Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
+
+**Next task · A1.** Trace one transaction through two dated snapshots and the current My team briefing. Write the failing or missing comparison test before changing the interface. [Start here](#first-delivery-the-daily-briefing).
+
+This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
+
+## Product direction
+
+Help a fan answer three questions quickly. **What changed? Why does it matter to my team? What can I explore next?** A newcomer should reach a useful answer without configuring a model. An analyst should be able to trace that answer to its inputs, sample, date and limitations.
+
+| Question | Answer the product should give | Guardrail |
+|---|---|---|
+| Who resembles our players? | Statistical fit, with raw values, percentile gaps, all metrics, groups, weights or nearest peers | A close match can reflect a shared weakness. |
+| Who does the organization pursue? | Traits overrepresented among acquisitions or draft picks compared with a relevant player pool | Observed patterns cannot prove intent. |
+| Where might he sign? | Return estimate, conditional alternatives and an evaluated destination ranking | Keep a 0–100 fit score distinct from a probability. |
+| Where could he develop? | Specific predicted skill changes with comparable players, sample size and uncertainty | Separate development, park effects and selection bias. |
+| What would a trade cost? | Plausible packages, constraints and a range of value for each side | Completed trades alone cannot establish acceptance odds. |
+
+**Defaults to preserve.** Neutral first visit, MLB first, all available metrics for player fit, visible Rank by, optional deeper controls, system theme, keyboard support, searchable lists and local-only saved preferences. Preserve the free-agent board's fit ordering. A personalized entry point must leave the board one action away. Keep advanced functionality available without adding another permanent row of controls.
+
+## Delivery order
+
+Work in small releases. Sequence reflects dependencies and value, with no assumed dates or spending commitments. A research result can ship as documentation even when the public algorithm stays unchanged.
+
+| Priority | Workstream | Starting point | Next deliverable | Prerequisite |
+|---|---|---|---|---|
+| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | One evidence-backed change with a working next action | Two comparable observations |
+| 2 · B | Organizational fingerprints | Team tendencies and acquisition windows exist | Trait comparisons with uncertainty for every club | Comparable pools and dated identities |
+| 3 · C | Predictions | Daily public archive and private models run | A matched evaluation and one new challenger | Frozen inputs and prior-only training |
+| 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
+| 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
+| 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
+| 7 · G | Discovery and sharing | Hash routes, static Pages export and CSV exist | Reproducible public links and share cards | Stable route and privacy contract |
+| 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
+| 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
+
+**First release sequence.** Finish A1–A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
+
+## First delivery: the daily briefing
+
+**Example walkthrough.** A fan follows a team that just added a starter. On the next published day, the fan sees the move, the previous and current rotation workload estimates, and a shortcut to available starters. If a saved pitcher is affected, show the change in his public ranking separately. The display should still make sense if rotation need increases or stays flat.
+
+### A1 · Establish the comparison
+
+- [ ] Read [daily.js](preview/daily.js), [fans.js](preview/fans.js), [the briefing checks](research/check_briefing.cjs) and [the archive rules](docs/prospective.md). Trace which fields are frozen, calculated on demand or stored only on this device. Record a baseline screenshot and initial transfer size.
+- [ ] Build a small synthetic fixture with two clubs, two dates, a signing, a trade, a newly available player and a watched player. Include a repeated transaction, missing salary, an unscored prospect and a player with a prior-season performance line.
+- [ ] Keep one comparison per club and published date. Compare canonical unfiltered values before applying display filters. Record observation dates, metric definition and roster level. Never compare unlike versions or silently interpret missing data as zero.
+- [ ] Prove that a same-day reload, tab switch, sorting change or older cached snapshot cannot consume the previous visit. Verify first visit, skipped days, disabled storage, two followed teams, corrected roster data and a season boundary.
+
+**Exit check.** The fixture yields the expected direction and magnitude for each supported change, exactly once. A missing baseline shows a dated current summary without a fabricated change. A transaction and a simultaneous ranking move can be linked by time without claiming causation.
+
+### A2 · Make the first screen useful
+
+- [ ] Extend the existing My team briefing. Start with up to three concise updates, then offer Show more. Each update needs a team or player, a verb, a date, one meaningful number if available and one relevant action.
+- [ ] Prioritize confirmed moves involving watched players, then changes to the followed club, newly eligible fits and emerging targets. Deduplicate overlapping stories by stable event and player IDs. Use date and stable ID for deterministic ties.
+- [ ] Give new visitors a neutral league summary and a team picker. For returning fans, offer an opt-in start on My team. Keep existing bookmarks, the market landing route and local watchlists intact.
+- [ ] Give each empty state a distinct message. Differentiate no changes, unavailable data, insufficient history, stale refresh and filters hiding all rows. Show the actual publication date and last comparison date.
+
+### A3 · Connect the next action
+
+| Update | Qualification | Destination and state to preserve |
+|---|---|---|
+| Newly available fit | Verified status transition and a valid score for this club | Free agents with target club, MLB/MiLB market, role and selected player |
+| Emerging trade target | Rostered outside the club and newly entering a defined shortlist under comparable settings | Trade watch with source, target and selected player. Offer simulator handoff. |
+| Changed need | Comparable position workload or depth observations | Team needs at that position with both dated values and coverage |
+| Market mover | A tracked player's public destination changed under the same model and return setting | Prediction history with correct player, date and model |
+| Confirmed transaction | Dated signing, waiver or trade with valid parties | Matching transaction detail and club context |
+
+- [ ] Preserve back navigation, scroll, focus and filters. On a phone, show the selected detail and an obvious path back. If a player leaves the pool between visits, show the dated move instead of selecting an unrelated player.
+- [ ] Test all 30 team handoffs, both roster markets and combined pitchers. Check a cold load, rapid repeated activation and a failed optional study request. Extend [the journey test](research/check_journey.cjs).
+
+**Release gate.** A first-time visitor and a returning fan can identify a change and reach evidence without reselecting a team. The page remains useful without saved state, and no new heavy data file is required to load Free agents.
+
+### A4 · Expand to the league
+
+- [ ] Add league-wide movers and today's strongest eligible fits with a minimum coverage explanation. Allow filtering by followed teams, saved players and league. Keep the existing full lists.
+- [ ] Prototype signing effects from the [competition replay](docs/competition.md) privately. Compare an actual market with a single signing reversed, holding other events fixed. Label the result as a scenario. Publish only reviewed aggregate outputs after stability and privacy checks.
+- [ ] Review the first screen with a new fan, a returning fan and an analyst. Ask each to find a relevant event and explain the number. Record confusion, clicks and elapsed time. Revise labels before adding more cards.
+
+## B · Organizational fingerprints
+
+**Decision to support.** Does a club acquire players with a particular trait more often than comparable organizations, and has that changed?
+
+- [ ] **B1 · Define the cohort.** Build on [Team tendencies](docs/tendencies.md) and [leadership dates](docs/leadership.md). Keep rosters, signings, trades and drafts separate. Use pre-move stats and club assignment at the event. Deduplicate player events and record missing coverage by role, level and season.
+- [ ] Compare against eligible contemporaries of similar position, level and opportunity. When only completed movers are available, label the comparison accordingly. Keep draft comparisons within draft class and selection range. Avoid pooling incomparable tracking systems.
+- [ ] **B2 · Estimate differences.** Start with extension, release angle, fastball shape and pitch mix for pitchers, and chase, contact, airborne pull, speed and defense for hitters. Show club and reference values, percentile difference, sample, seasons and uncertainty. Shrink sparse estimates toward league norms. Choose minimum evidence rules using stability tests before ranking clubs.
+- [ ] **B3 · Explain the pattern.** Show three strongest supported traits and allow expansion into all traits, players, position groups, recent windows and the last leadership change. Link each trait to a prefilled stat search. Keep overall and nearest-player fit available separately.
+- [ ] **B4 · Validate.** Compare adjacent periods, omit one acquisition at a time, test shuffled club labels and check multiple comparisons. Distinguish an unstable effect from no evidence. Test any proposed club narrative as a hypothesis, including pitcher extension and arm slot.
+
+**Exit check.** Every club has a supported summary or a transparent insufficient-data state. An analyst can reproduce one displayed trait from its eligible players. A candidate never contributes to the profile used to evaluate his own move.
+
+## C · Advanced prediction research
+
+### C1 · Lock the evaluation before tuning
+
+The four-winter replay covers **460 free agents who changed teams**. The rolling model picked 25 first, Changes picked 26, and competition plus Changes picked 28. The last comparison gained two hits in the first two winters and none in the last two. The combined player-preference experiment picked 24. These are retrospective comparisons on the same moves. See [vacancies](docs/vacancies.md), [competition](docs/competition.md) and [preferences](docs/preferences.md).
+
+- [ ] Maintain separate targets for re-signing, destination conditional on leaving, full destination including return, probability of being traded and trade destination given a trade. Split deadline and winter deals. Never compare hit rates across different candidate sets as though they were equivalent.
+- [ ] Keep a register of model version, input cutoff, eligible pool, training winters, missing-data policy, weights, primary metric and fallback. Freeze daily predictions before outcomes. Preserve the original snapshot when a source revises history.
+- [ ] Evaluate the same moves and dates for every comparator. Report eligible and excluded counts, top 1/5/10, mean rank, log loss, calibration and concentration by club. Use Brier score and reliability plots for binary outcomes. Include paired gains and losses and uncertainty accounting for repeat players and winter effects.
+- [ ] Use earlier winters for tuning and rolling tests. Treat already inspected winters as exploratory. Reserve new prospective outcomes for confirmation. Compare with uniform choice, prior frequencies, the best simple baseline and the public incumbent.
+
+### C2 · Experiment queue
+
+| Order | Question | Proposed experiment | Main failure to guard against |
+|---|---|---|---|
+| 1 | Does a club's acquisition history add information? | Add B traits to the rolling model one group at a time | The eventual acquisition influencing its own fit |
+| 2 | Is a real opening more useful than prior workload? | Compare dated projected playing time, incumbents, options, departures and internal replacements | Modern charts substituted into historical seasons |
+| 3 | Can a club afford the likely deal? | Compare guaranteed payroll, arbitration estimates, tax headroom, spending history and projected term | Using the final contract or treating payroll as a hard cap |
+| 4 | Do remaining alternatives change the favorite? | Compare substitution effects by role, projected price and signing order | Using future signers to define the unsigned pool |
+| 5 | Do relationships or similar historical moves help? | Test prior affiliations, agent ties if licensed, geography and nearest historical signings | Inferring personal intent or relying on sparse records |
+| 6 | Can nonlinear ranking improve ordering? | Compare regularized conditional regression, shallow boosted trees, learning to rank and calibrated blends | Random row splits across the same player's destinations |
+| 7 | Does reported interest add incremental value? | Separate timestamped, attributable reports from the stats-only model | Backdated articles, duplicate reports, rights and rumor amplification |
+
+- [ ] Start with one feature group and a frozen baseline. Group alternatives by player and market date. Fit calibration and ensemble weights only on prior out-of-sample predictions. Track training cost, daily runtime and model size.
+- [ ] For trades, add standings and playoff odds as observed at the cutoff, control years, salary, positional gaps, seller needs and buyer return assets. Evaluate the likelihood of moving separately from the buyer ranking. Keep deadline and offseason results visible.
+- [ ] Treat rumors as an optional separate forecast. Require dated sources and reuse permission before collection. Exclude post-agreement reports. Preserve a comparable forecast that uses public baseball data alone.
+
+### C3 · Public release decision
+
+- [ ] Choose the primary outcome in advance. For new-club ranking, prioritize first choice with probability quality and top-five performance as safeguards. Specify tolerable regressions and the review sample before reading the next results.
+- [ ] Keep a challenger private if the gain is driven by a single winter, uncertainty remains large, calibration worsens materially or a common missing field breaks coverage. Record negative results. Continue the existing private daily process without a second scheduler.
+- [ ] Before promotion, document matched prospective results, subgroup checks, changed player examples and a rollback version. Version any published score change and mark the break in history. Never rewrite older predictions.
+
+**Exit check.** A reviewer can reproduce the comparison from the named fixtures and distinguish a forecast made before a move from a historical replay. Private weights, the shadow database and individual experimental predictions stay out of the site export.
+
+## D · Player and organization pages
+
+- [ ] **Player overview.** Lead with identity, current organization or verified availability, position, season, sample, age and contract context. Explain injury gaps and prior-year fallback. Keep historical club membership tied to the selected date.
+- [ ] Place fit, predicted destination and potential development side by side with distinct units. Let users open percentile and raw comparisons, chart styles, career trends, closest players, contract value, spray and park fit, and forecast history. Load large studies on demand.
+- [ ] **Club overview.** Lead with changes, needs and supported B traits. Link to depth charts, payroll, control, acquisitions, draft history, development, available fits and external targets. Provide a direct action to compare another organization.
+- [ ] Keep global search, local pickers, deep links and back navigation consistent. Use IDs for identity. Preserve intentional per-page selections. Confirm duplicate names, accents, two-way players, traded players and missing histories.
+
+**Exit check.** Starting from search, a user can explain a fit, compare two players and return to the same filtered list. A club search reaches its best available fits without a second club selection.
+
+## E · Reliability and data quality
+
+Start these controls with the first feature. Expand them into a private dashboard once the definitions are stable.
+
+| Check | Response |
+|---|---|
+| Refresh dates, expected 30 clubs, matching season and source versions | Block an inconsistent release and retain the last verified public build. |
+| Duplicate identities, conflicting status, impossible transfers or missing club references | Isolate suspect records, preserve the audit trail and block if core roster integrity fails. |
+| Player and metric coverage by level, role, source and date | Report eligible, observed, missing and fallback counts. Flag unusual changes against recent successful days. |
+| Partial optional data or an outdated source | Show a dated limited-coverage state and retry. Keep unrelated sections usable. |
+| Forecast archive integrity and shadow capture | Verify checksums, idempotent retries and strictly prior eligibility. A private experiment failure must not break public refresh. |
+| Performance, accessibility and presentation | Measure cold and repeat transfer, time to usable results, layout shifts and interaction latency on a consistent fixture. Compare before and after. |
+
+- [ ] Add fixtures for opening day, season rollover, a missing feed, stale roster, injury return, signing followed by trade, retirement and a player changing levels. Test DSL through Triple-A explicitly.
+- [ ] Rehearse a failed refresh and a rollback. Keep the public export allowlisted. Test private paths and ensure logs contain no credentials, search text or watchlists.
+- [ ] Use [December QA](docs/qa-december.md) as the regression baseline. Combine deterministic checks with targeted screenshots at narrow phone, tablet, short landscape and desktop sizes. Cover light, dark, system and reduced motion. Add real touch-device and non-Chromium checks when available.
+- [ ] Measure initial payload against a fixed dated release before setting a new reduction goal. Prefer cached indexes and optional data chunks over duplicating player records. A reused browser session must not combine mismatched snapshots.
+
+**Exit check.** A maintainer can see what failed, which cohorts are affected, the last good release and the safe recovery command without inspecting raw feeds.
+
+## F · Trade simulator
+
+1. **Establish value ranges.** Audit control years, options, guarantees, salary retention, arbitration, aging, prospect levels and risk. Separate reported contract facts from estimates. Never equate missing salary with zero.
+2. **Generate two-team packages.** Start with a target and acquiring club. Use [team needs and trade value](docs/trades.md) to shortlist feasible returns. Reject duplicates, ineligible players and impossible ownership. Limit search size and offer distinct prospect-heavy, immediate-help and balanced alternatives.
+3. **Explain and edit.** Show both sides' projected value ranges, roster changes, payroll impact and unmet constraints. Allow locked players, counteroffers, retention changes and a one-action return to the manual simulator.
+4. **Evaluate.** Replay real trades from pre-deal inputs. Measure actual return-player retrieval, overlap, plausible value ranges and constraint violations. Separate multi-party transactions and missing valuations. Treat synthetic alternatives as unlabeled.
+5. **Extend after validation.** Add three-team packages and changes in projected wins or playoff odds only after the two-team accounting and team projections are independently reliable.
+
+**Exit check.** Generated proposals balance player ownership and retained obligations, survive manual edits and clearly explain why no proposal qualifies. Avoid acceptance percentages without credible offer and rejection data.
+
+## G · Discovery and sharing
+
+- [ ] Define stable player, team, comparison, search and trade URLs. Preserve old hash links. Round-trip selected season, role, weights and filters. Handle missing IDs, changed clubs and unavailable dates explicitly.
+- [ ] Pilot indexable team pages and a small player sample. Verify canonical URLs, metadata, sitemap, keyboard access and deployment size before scaling. Keep [the existing free host](docs/launch.md) until a separate domain decision.
+- [ ] Create accessible downloadable comparison cards with a date, sample, metric definitions, attribution and a link back. Make sharing explicit. Exclude private lists, browsing history and local identifiers.
+- [ ] Start with usability tests. If analytics are enabled later, measure aggregate briefing opens, evidence clicks, completed comparisons and failed loads. Do not infer individual retention from raw page views.
+
+**Exit check.** Open a shared link in a clean browser and reproduce the intended public state. Confirm malformed links have safe fallbacks and private data never appears in the URL or preview.
+
+## H · Portfolio and technical documentation
+
+- [ ] Keep a short demo path in the README. Start at a club change, inspect the trait evidence, compare alternatives, construct a trade and inspect historical accuracy.
+- [ ] Diagram collection, normalization, the local database, immutable archive, private experiments, static export and browser state. Include a data dictionary with units and effective dates.
+- [ ] Publish one reproducible case study with a motivating question, baseline, method, holdout, error analysis, negative result and next decision. Include a small synthetic example runnable without private data.
+- [ ] Maintain real screenshots, accessibility findings, before-and-after performance measurements, release notes and test commands. Describe individual contributions and limitations accurately.
+
+**Exit check.** A recruiter can understand the product in a minute. An engineer can trace one score to its source and run a representative test from a clean checkout.
+
+## I · International, amateur and minor-league coverage
+
+- [ ] Audit domestic affiliates and advanced metrics by level before acquiring new feeds. Separate roster coverage from tracking coverage. Preserve unscored players with a clear explanation.
+- [ ] Reconcile NPB and KBO identities, transliterations, league-relative percentiles, eligibility and verified free-agent status. Display league and season beside every comparison.
+- [ ] Pilot one underserved cohort at a time. Review source permissions, historical availability, update cadence, cost and missingness. Consider college and additional international leagues after validating the existing pipeline.
+- [ ] Test translations on players who moved between leagues. Keep direct percentile comparisons labeled until a translation model demonstrates out-of-sample value.
+
+**Exit check.** New cohorts can be searched and filtered without duplicate players, false availability or misleading cross-league precision.
+
+## How to use this plan
+
+**At the start of a session** read this file, [AGENTS.md](AGENTS.md) and the linked guide for the next task. Check current branch, working tree and last merged PR. Verify the feature is still missing. Reuse existing code and document any changed assumptions.
+
+**Before a release**
+
+1. Develop in the separate dev checkout. Keep generated data, databases, credentials and deployment files out of Git. Use synthetic tests for CI and the smallest relevant local browser suite.
+2. Run `python -B research/check.py` before pushing. For UI changes, follow [development instructions](docs/development.md) and run targeted Chrome checks against both preview and split-data builds. For model changes, compare identical cohorts and verify private capture isolation.
+3. Record the tested scenario, before/after evidence, open risks and rollback. Use a dev-to-main PR and retain dev. Follow the [launch guide](docs/launch.md) for a public release. Keep the publishing checkout on main.
+4. Update this file in the same PR. Mark only verified work complete, link the change and evidence, and replace the next-task line. Keep detailed experiment results in their own guides.
+
+**Decisions to revisit when evidence is available**
+
+| Decision | Working default | Evidence that would change it |
+|---|---|---|
+| First destination for visitors | Keep the market route and offer personal start as opt-in | Usability tests show a league summary improves discovery without slowing market access. |
+| Public model change | Keep existing rankings and run challengers privately | A predeclared matched evaluation passes C3. |
+| Accounts or cross-device sync | Device-local preferences | Demonstrated demand and a separately reviewed privacy, security and cost plan. |
+| Paid feeds or custom domain | Free sources and existing Pages host | A specific coverage gap or launch requirement and explicit budget approval. |
+
+### Progress log
+
+| Date | Milestone | Evidence | Next |
+|---|---|---|---|
+| 2026-12-15 | Planning baseline | [QA](docs/qa-december.md), [daily forecast archive](docs/prospective.md), [latest private study](docs/preferences.md) | A1 · two-date fixture and comparison audit |
