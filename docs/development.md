@@ -12,6 +12,12 @@ Copy the generated `preview/current.js` and `preview/refresh.json` from a truste
 python -B -m http.server 53324 --bind 127.0.0.1 --directory preview
 ```
 
+## Ballpark outlines
+
+The ballpark view samples the fair-territory wall of each [Statcast venue diagram](https://baseballsavant.mlb.com/site-core/images/fields/3.svg) by venue ID. The polar samples in `preview/lab.js` retain corners from a half-degree sweep simplified to about two feet of radial error. Interpolate scale corrections between five [season measurements](https://baseballsavant.mlb.com/leaderboard/statcast-park-factors?type=dimensions&year=2026) and the deepest point. These drawings are approximate. The [Fenway guide](https://www.mlb.com/redsox/ballpark/information/guide) lists 420 feet for the Triangle. The measured maximum rounds to 417. The chart does not change the underlying contact estimates.
+
+Check new venue assignments and fence renovations before a season rollover. Run `node --test research/test_fences.cjs` and `node research/check_lab.cjs` with the local preview running for geometry, TB/100 sorting and mobile coverage.
+
 ## Browser checks
 
 See the [December audit and reproduction notes](qa-december.md) for recent coverage and limitations.
