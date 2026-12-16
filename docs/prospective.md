@@ -53,6 +53,21 @@ Registration 1 starts December 16, 2026 Pacific. Run `python -B research/release
 - **Decision.** Require ≥95% paired coverage, first-choice gains in at least two winters and a positive lower endpoint of the paired 95% percentile bootstrap interval (10,000 draws resampling players with replacement, seed 20261216). Allow at most one percentage point worse top-five credit, 0.01 worse mean natural log loss and one percentage point worse calibration. Calibration sums absolute differences between total leading shares and first-choice credits within the existing four bands, divided by paired decisions. Player resampling does not capture all correlations across organizations or markets.
 - **Follow-up.** A failed check means hold. Passing means manual review of missing data, subgroup results, dates, individual examples and rollback readiness. Neither outcome authorizes publication or repeated testing on the same sample. Trade buyers require their own registration.
 
+## C3 trade buyer trials
+
+Run `python -B research/trade_review.py --data PATH_TO_PUBLISHER_DATA`. This private read-only report registers two independent comparisons starting in 2027. It tests the existing full package model against the default control and payroll model, revision 1. It cannot validate an uncaptured historical challenger such as deadline pressure.
+
+| Trial | Exact frozen board | Outcome window | First possible review |
+| --- | --- | --- | --- |
+| Winter | November 1 | November 2 through February 28 | March 2029 |
+| Deadline | July 1 | July 2 through official deadline inclusive | After the 2028 deadline |
+
+Enter verified deadline dates in the private file `data/official-deadlines.json`, mapping four-digit year strings to ISO dates. An unknown date pauses that trial. No substitute cutoff dates, backdating or pooling markets. A revision change requires registration again. Verify collection continuity, date sources and any earlier known agreements before interpreting a result.
+
+Score each tracked player's first recorded trade when the source matches the frozen origin. Report mismatches, ambiguous moves and later trades separately. This measures buyer accuracy conditional on moving. It says nothing about the chance of being traded. All 29 external clubs must have positive shares. Split tied ranks fractionally. Same-day transactions connected by a club form one approximate deal, including untracked legs. Separate deals involving the same team may merge, and staggered announcements may split one package. An incomplete pair removes the entire tracked deal from scoring and counts against coverage.
+
+Review once at the first closed window with 150 matched deal groups across at least two represented seasons. Hide results beforehand. Use the [registered buyer metric](research-baseline.md), mean natural log loss with equal weight per deal. Require a positive lower endpoint of a paired 95% percentile interval for loss reduction (10,000 deal draws with replacement, seed 20261216), improvement in two seasons, lower loss than uniform and more first-choice credit. Require ≥95% tracked player coverage. Permit at most one percentage point worse top-five credit or player-level calibration error in the same four bands as signings. Inspect role and year splits and correlated club decisions manually. Each trial is exploratory with no automatic promotion. Archive the reviewed inputs and output privately.
+
 ## Operations
 
 - `data/prospective.sqlite3` stays on the publisher outside Git, outside the rotating source folders and outside the static export. The browser receives validated summaries and on-demand top-three player histories. Full rankings, contracts in the archive and roster inputs stay private. Back up the database with SQLite's backup API. A lost day cannot be recreated prospectively.
