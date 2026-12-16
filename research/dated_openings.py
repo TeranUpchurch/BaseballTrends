@@ -68,3 +68,46 @@ def forecasts(params, day, context, controls):
             result[name] = allocate(origin, rolling[origin], logits)
         records[key] = result
     return records
+
+
+def demand_report(context, day, params, batch, names, events):
+    """Private descriptive companion to the signing-by-signing counterfactuals."""
+    from collections import Counter
+    from datetime import timedelta
+    from destinations import CODES
+    from opening_data import room
+    clubs = params["clubs"]
+    codes = {club:code for code,club in CODES.items()}
+    loads = dated_loads(context, clubs, day)
+    board = projected_board(loads, None, True)
+    roles = ("C","1B","2B","SS","3B","OF","SP","RP")
+    start = (date.fromisoformat(day)-timedelta(days=29)).isoformat()
+    signed = Counter()
+    roster = params["roster"]
+    for stamp,_,pid,kind,club,_ in events:
+        if start<=stamp<=day and kind=="Signed as Free Agent" and str(pid) in roster:
+            signed[club,position(roster[str(pid)][1])] += 1
+    gaps = {}
+    for role in roles:
+        avg = sum(room(board,c,role) for c in clubs)/len(clubs)
+        for c in clubs:
+            gaps[c,role] = room(board,c,role)-avg
+    lines = ["", "## Remaining demand by club", "",
+             "Largest two positive gaps in projected playing time relative to the league at each role. "
+             "Coverage gaps are in percentage points of role capacity. Multi-position time is split equally. "
+             "The chart is partial. These are estimates, not reported interest.",
+             "", "Signings count tracked players in the past 30 days. Candidates are available external "
+             "free agents in the frozen forecast with that role. The example has the highest shared-slot "
+             "destination probability for this club among them.",
+             "", "| Club | Role | Gap | Signings | Candidates | Example |", "|---|---|---:|---:|---:|---|"]
+    for c in clubs:
+        positions = sorted((r for r in roles if gaps[c,r]>.005),key=lambda r:-gaps[c,r])
+        for role in positions[:2]:
+            options = [(dict(row["shared_slots"])[c],names[key]) for key,row in batch.items()
+                       if key in names and roster[key][0]!=c and position(roster[key][1])==role]
+            best = max(options)[1] if options else "—"
+            lines.append(f"| {codes[c]} | {role} | {gaps[c,role]*100:.1f} | "
+                         f"{signed[c,role]} | {len(options)} | {best} |")
+        if not positions:
+            lines.append(f"| {codes[c]} | No positive gap | — | — | — | — |")
+    return "\n".join(lines)+"\n"

@@ -23,6 +23,12 @@ class LabTest(unittest.TestCase):
                                     grades=dict(all={}, office={}), pressure={}),
                     deadline=dict(teams={k:[50,30,.7] for k in clubs}, players={}, weights=[0]*11))
         lab_data.validate(data)
+        data["minorParks"] = {"batters":{"2":[30,hitter[1],hitter[2]*30]}}
+        lab_data.validate(data)
+        data["minorParks"]["batters"]["2"][0] = 31
+        with self.assertRaises(ValueError):
+            lab_data.validate(data)
+        del data["minorParks"]
         for bad in ("private", float("nan"), False):
             hitter[1][0][0] = bad
             with self.assertRaises(ValueError):

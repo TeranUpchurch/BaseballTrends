@@ -9,11 +9,14 @@ const PlayerLab=(()=>{
     ["Walk prevention","Strikeout rate","Home run prevention","K minus BB rate","Fastball velocity","Whiff rate","Chase induced"]];
   const selected={};
   let showOnly=1,skill=-1,growthOrg=0,order="xhr",sector=-1,angle=-1,parkOrg=0;
+  let sprayLevel="MLB";
+  const contactAt=(id,level)=>!!((level!=="MiLB"&&snapshot.lab.parks.batters[id])||
+    (level!=="MLB"&&snapshot.lab.minorParks?.batters[id]));
   const key=()=>location.hash.split("/")[1];
   function supports(p,mode){
     if(!p||!snapshot.lab||p.international)return false;
     if(mode==="transform")return p.role!=="Hitter"&&!!snapshot.lab.transform?.profiles[p.id];
-    if(mode==="parks")return p.role==="Hitter"&&!!snapshot.lab.parks.batters[p.id];
+    if(mode==="parks")return p.role==="Hitter"&&contactAt(p.id,"Both");
     const data=snapshot.lab.development.profiles[p.id];
     return !!data&&data[0]===Number(p.role!=="Hitter");
   }
@@ -33,21 +36,28 @@ const PlayerLab=(()=>{
     }
   }
   const pending=new Map();
-  function loadStudy(mode,stub,box,redraw){
-    const status=note(mode==="parks"?"Loading spray charts…":"Loading pitcher projections…");
+  function loadStudy(mode,stub,box,redraw,id){
+    const asset=id?stub.assets[id%stub.assets.length]:stub.asset;
+    const spray=mode!=="transform";
+    const status=note(spray?"Loading spray charts…":"Loading pitcher projections…");
     status.setAttribute("role","status");
     box.append(status);
-    if(!pending.has(mode)){
-      const request=readAsset(stub.asset).then(table=>{
-        const key=mode==="parks"?"batters":"profiles";
+    if(!pending.has(asset)){
+      const request=readAsset(asset).then(table=>{
+        if(id){
+          if(!Array.isArray(table?.batters?.[id]))throw Error("Missing tracked contact");
+          Object.assign(stub.batters,table.batters);
+          return;
+        }
+        const key=spray?"batters":"profiles";
         if(!table?.[key]||!Object.keys(stub[key]).every(id=>Object.hasOwn(table[key],id))||
-            !(mode==="parks"?table.layout:table.quality))throw Error("Incomplete study");
+            !(spray?table.layout:table.quality))throw Error("Incomplete study");
         snapshot.lab[mode]=table;
-      }).finally(()=>pending.delete(mode));
-      pending.set(mode,request);
+      }).finally(()=>pending.delete(asset));
+      pending.set(asset,request);
     }
-    const active=()=>view===mode&&status.isConnected;
-    pending.get(mode).then(()=>{if(active())redraw();},()=>{
+    const active=()=>view===(spray?"parks":mode)&&status.isConnected;
+    pending.get(asset).then(()=>{if(active())redraw();},()=>{
       if(!active())return;
       status.textContent="This study couldn’t load. ";
       status.append(button("Retry",redraw));
@@ -57,6 +67,11 @@ const PlayerLab=(()=>{
     const {box,card,row,select,redraw}=ui;
     if(!snapshot.lab){box.append(card("Research data unavailable for this season."));return;}
     if(snapshot.lab[view]?.asset)return loadStudy(view,snapshot.lab[view],box,redraw);
+    if(view==="parks"){
+      const id=Number(key());
+      if(id&&contactAt(id,"Both")&&!contactAt(id,sprayLevel))
+        sprayLevel=contactAt(id,"MLB")?"MLB":"MiLB";
+    }
     if(view==="mechanics"){mechanics(ui);return;}
     if(view==="deadline"){deadline(ui);return;}
     if(view==="growth"){
@@ -69,12 +84,16 @@ const PlayerLab=(()=>{
       box.append(tabs);
       if(byType){compareTypes(ui);return;}
     }
-    const pool=snapshot.players.filter(p=>p.discoverable&&supports(p,view));
+    const available=snapshot.players.filter(p=>p.discoverable&&supports(p,view));
+    const pool=view==="parks"?available.filter(q=>contactAt(q.id,sprayLevel)):available;
     if(view==="transform"&&key()&&!pool.some(q=>q.id===Number(key()))){
       box.append(card("No projection for this profile."),button("Browse eligible pitchers",()=>navigate("transform")));return;
     }
-    const p=pool.find(q=>q.id===Number(key()))||selected[view]||pool.find(q=>q===carry)||pool.sort((a,b)=>b.sample-a.sample)[0];
+    const p=pool.find(q=>q.id===Number(key()))||pool.find(q=>q===selected[view])||pool.find(q=>q===carry)||pool.sort((a,b)=>b.sample-a.sample)[0];
     if(!p){box.append(card("No eligible players in this snapshot."));return;}
+    const minor=snapshot.lab.minorParks;
+    if(view==="parks"&&sprayLevel!=="MLB"&&minor?.batters[p.id]===1)
+      return loadStudy("minorParks",minor,box,redraw,p.id);
     selected[view]=p;
     const bar=element("div",null,"fanBar labControls"),search=element("input"),results=element("div",null,"fanHits");
     search.type="search";search.placeholder="Search "+pool.length.toLocaleString()+" eligible players";search.autocomplete="off";
@@ -84,9 +103,18 @@ const PlayerLab=(()=>{
       for(const q of pool.filter(q=>clean(q.name).includes(text)).slice(0,8)){
         results.append(button(q.name+" · "+q.level+" · "+q.role,()=>open(q,view)));
       }
-      if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match with 30 mapped MLB balls in play in 2026.":"No match with 100 PA or BF on a single team in 2026."));
+      if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match here. Try Both. Each source needs 30 mapped balls in 2026.":"No match with 100 PA or BF on a single team in 2026."));
     };
     search.onkeydown=e=>{if(e.key==="Enter")results.querySelector("button")?.click();if(e.key==="Escape")results.replaceChildren();};
+    if(view==="parks"&&snapshot.lab.minorParks){
+      bar.append(control("Contact source",select("Contact source",[["MLB","MLB"],["MiLB","MiLB"],["Both","Both"]],sprayLevel,v=>{
+        sprayLevel=v;
+        if(contactAt(p.id,v)){redraw();return;}
+        const next=available.filter(q=>contactAt(q.id,v)).sort((a,b)=>b.sample-a.sample)[0];
+        if(next)open(next,"parks",parkOrg);
+        else {sprayLevel="Both";redraw();}
+      })));
+    }
     bar.append(control("Find a player",search));
     const header=element("div",null,"labPlayer");
     header.append(ui.identity(p),ui.save(p));
@@ -424,9 +452,15 @@ const PlayerLab=(()=>{
   }
   function parks({box,card,select,redraw},p,bar){
     const {layout,batters}=snapshot.lab.parks;
-    const [hr,delta,balls]=batters[p.id],clubsById=clubs();
+    const major=sprayLevel!=="MiLB"&&batters[p.id];
+    const minor=sprayLevel!=="MLB"&&snapshot.lab.minorParks?.batters[p.id];
+    const hr=minor?null:major[0],clubsById=clubs();
+    const balls=major&&minor?major[2].concat(minor[2]):(major||minor)[2];
+    const delta=major&&minor?major[1].map((r,i)=>r.map((x,j)=>x+minor[1][i][j])):(major||minor)[1];
+    const sources=[major&&major[2].length+" MLB",minor&&minor[0]&&minor[0]+" Triple-A",
+      minor&&minor[2].length>minor[0]&&(minor[2].length-minor[0])+" Florida State League"].filter(Boolean).join(" · ");
     const filtered=sector>=0||angle>=0;
-    const field=snapshot.lab.position&&fieldEffects(snapshot.lab.position,balls,p.id);
+    const field=minor?null:snapshot.lab.position&&fieldEffects(snapshot.lab.position,balls,p.id);
     const options=[...(hr&&!filtered?[["xhr","Adjusted home runs"]]:[]),["bases","TB/100 · contact effect"],...(field?[["doubles","Doubles · positioning"]]:[])];
     const mode=options.some(x=>x[0]===order)?order:"bases";
     const include=(s,a)=>(sector<0||s===sector)&&(angle<0||a===angle);
@@ -490,6 +524,7 @@ const PlayerLab=(()=>{
       }
       const n=visible.length;
       readout.textContent=n? n+" of "+balls.length+" mapped · "+(visible.reduce((s,v)=>s+v[2],0)/n).toFixed(1)+" mph · "+(visible.reduce((s,v)=>s+v[3],0)/n).toFixed(1)+"° average · "+visible.filter(v=>v[4]===4).length+" actual HR":"No contacts in this selection.";
+      readout.textContent=sources+" · "+readout.textContent;
       plot.setAttribute("aria-label","Spray chart for "+p.name+" at "+orgs[c]+". "+readout.textContent);
     };
     filters.append(control("Direction",select("Direction",[[-1,"All fields"],...directions.map((n,i)=>[i,n])],sector,v=>{sector=+v;update();})),
@@ -498,7 +533,7 @@ const PlayerLab=(()=>{
     if(field)filters.append(control("Fielder markers",select("Fielder markers",[["home","Home defense"],["both","Compare league"],["off","Hide markers"]],markers,v=>{markers=v;draw();})));
     const part=adjusted[parkIndex];
     const contribution=s=>part.slice(s*6,s*6+6).reduce((sum,v,j)=>sum+(include(s,j)?v:0),0)/10/balls.length;
-    if(filtered)board.prepend(note("Ranked by the selected contact’s contribution per 100 season balls. Full-season HR stay fixed."));
+    if(filtered)board.prepend(note("Ranked by the selected contact’s contribution per 100 season balls."+(hr?" Full-season HR stay fixed.":"")));
     panel.append(teamLink(c),element("h2",(hr?selected.xhr+(filtered?" season HR replay · ":" adjusted HR · "):"")+sig(selected.bases)+" TB / 100"),
       filters,plot,readout,note("Orange · home run   /   Blue · other hit   /   Gray · no hit. Points show original field locations. Signed values below show each direction’s contribution in total bases per 100 season balls."));
     if(field){
@@ -525,7 +560,7 @@ const PlayerLab=(()=>{
       list.replaceChildren(note("No matching contact to rank. Clear filters or widen the selection."));
     }else if(visible.length<20)readout.title="Small sample";
     grid.append(panel,board);
-    box.append(grid,note("2026 MLB · Statcast adjusted HR uses trajectory, walls and environment for the full season. Contact effect estimates extra total bases relative to the 30-park average from other hitters with similar exit speed, spray and launch angles. It includes park and opponent effects. The two measures overlap and should not be added."));
+    box.append(grid,note(minor?"2026 Statcast · Triple-A and Florida State League only for MiLB. TB/100 estimates how this contact would play in MLB parks using similar MLB batted balls. No adjustment for level of competition. Adjusted HR and field positioning require MLB-only contact.":"2026 MLB · Statcast adjusted HR uses trajectory, walls and environment for the full season. Contact effect estimates extra total bases relative to the 30-park average from other hitters with similar exit speed, spray and launch angles. It includes park and opponent effects. The two measures overlap and should not be added."));
     draw();
     if(document.fonts)document.fonts.ready.then(draw);
     if(visible.length>0&&visible.length<20)readout.after(note("Fewer than 20 balls in this slice. Treat differences cautiously."));

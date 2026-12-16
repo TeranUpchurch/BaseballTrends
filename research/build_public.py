@@ -189,7 +189,17 @@ def render(snapshot, *, cloudflare=False):
     if "lab" in snapshot:
         chunks.append("window.currentFit.lab={};\n")
         for name,table in snapshot["lab"].items():
-            if cloudflare and name in ("parks","transform"):
+            if cloudflare and name=="minorParks":
+                # Load only the selected hitter's group, never the full minor league season.
+                assets=[]
+                for slot in range(8):
+                    group={k:v for k,v in table["batters"].items() if int(k)%8==slot}
+                    raw=encoded({"batters":group}).encode("utf8")
+                    path=f"data-minorparks-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+                    output[path]=raw
+                    assets.append(path)
+                table={"assets":assets,"batters":dict.fromkeys(table["batters"],1)}
+            elif cloudflare and name in ("parks","transform"):
                 # Profile links need only eligibility. Fetch the full study on first use.
                 raw=encoded(table).encode("utf8")
                 path=f"data-{name}-{hashlib.sha256(raw).hexdigest()[:12]}.json"

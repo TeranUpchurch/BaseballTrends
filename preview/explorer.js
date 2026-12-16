@@ -24,7 +24,7 @@ const labels = {
  transform:["Pitcher projections","Project a pitcher’s next season across all 30 clubs. Choose a metric to compare destinations."],
  mechanics:["Pitch & swing changes","See how pitches, arsenals and swings changed after an offseason move."],
  growth:["Development fits","Where have similar players improved? Explore skill changes across all 30 organizations."],
- parks:["Ballpark fit","Replay 2026 contact across the majors. Compare spray, wall heights and expected home runs."],
+ parks:["Ballpark fit","Compare MLB and tracked MiLB contact across 30 major league parks."],
  deadline:["Trade deadline","Replay July 1, 2026 or try a different playoff outlook for the current roster."],
  strategy:["Team tendencies","See who clubs acquire, how they draft and which players could move."],
  partners:["Trade partners","Explore two-way matches based on roster needs, trade value and player fit."],
