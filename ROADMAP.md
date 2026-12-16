@@ -31,7 +31,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Verify dated capture · collect fresh outcomes | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage and recovery drill complete · measure accessibility and performance | Start basic checks with A1 |
-| 6 · F | Trade simulator | Two-team suggestions, retention and proxy replay on dev | Dated package inputs and validation | D handoffs and E contract checks |
+| 6 · F | Trade simulator | Two-team suggestions, retention and proxy replay on dev | Verify first post-release package archive | D handoffs and E contract checks |
 | 7 · G | Discovery and sharing | Hash routes, static Pages export and CSV exist | Reproducible public links and share cards | Stable route and privacy contract |
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
@@ -183,7 +183,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 ## F · Trade simulator
 
-**F1–F4 first pass on dev.** [Package search, coverage audit and winter replay](docs/trades.md#build-a-return). A target plus a buyer can produce three kinds of editable returns. Existing players are locked. Salary retention applies to discounted fixed pay. Manual terms supersede it. Testing covers undo, saving, missing players and restricted contracts. Proxy replay retrieved 9 of 206 covered directions versus 16 for a nearest-value list. Keep both exploratory. Next freeze actual offer inputs and test dated eligibility, retention and return retrieval. Do not proceed to F5 yet.
+**F1–F4 first pass on dev.** [Package search, coverage audit and winter replay](docs/trades.md#build-a-return). A target plus a buyer can produce three kinds of editable returns. Existing players are locked. Salary retention applies to discounted fixed pay. Manual terms supersede it. Testing covers undo, saving, missing players and restricted contracts. Proxy replay retrieved 9 of 206 covered directions versus 16 for a nearest-value list. Keep both exploratory. [Dated input capture and replay](docs/trades.md#prospective-offer-replay) implemented on dev. Verify the first capture after release, audit earlier agreements and test actual return retrieval. Do not proceed to F5 yet.
 
 1. **Establish value ranges.** Audit control years, options, guarantees, salary retention, arbitration, aging, prospect levels and risk. Separate reported contract facts from estimates. Never equate missing salary with zero.
 2. **Generate two-team packages.** Start with a target and acquiring club. Use [team needs and trade value](docs/trades.md) to shortlist feasible returns. Reject duplicates, ineligible players and impossible ownership. Limit search size and offer distinct prospect-heavy, immediate-help and balanced alternatives.
@@ -244,6 +244,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-16 | F · private offer archive | Matched 7,782 player-role estimates and 270 position summaries on December 13. Four synthetic checks cover prior-only replay, missing boards, privacy, revision and salary inputs. | G explicit comparison sharing while awaiting future captures |
 | 2026-12-16 | F · [two-team return builder](docs/trades.md#build-a-return) | Browser scenario, fan, exchange and lab checks passed. 145 historical packages, 206 covered directions. Weak return retrieval. | Archive reproducible package inputs before broadening |
 | 2026-12-15 | E · [coverage and recovery](docs/coverage.md) | Tested Dec 13 and 15 snapshots, three unlabeled Rookie profiles, two simulated bad refreshes, one offline rollback. No live deployment. | Accumulate three comparable days and test mobile accessibility |
 | 2026-12-15 | D · player and club overview | Profile, UI and flow checks passed. Five widths, 30 club handoffs, 75 sorts and 23 views. | Historical navigation and E coverage checks |

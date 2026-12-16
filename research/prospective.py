@@ -220,6 +220,15 @@ def capture(snapshot, root, stage):
         context = inputs(snapshot, stage, stage)
         context["refresh"] = snapshot["refresh"]
         context["modelVersions"] = model_versions(snapshot["season"])
+        # Supplemental offer research cannot block daily publication.
+        try:
+            from offer_archive import board, validate as validate_board
+            proposal_data = board(snapshot)
+            validate_board(proposal_data)
+            encode(proposal_data)
+            context["offerBoard"] = proposal_data
+        except Exception as exc:
+            print(f"WARNING: no offer board for this capture ({type(exc).__name__})")
         rows = forecasts(snapshot)
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         events = moves(stage, day)

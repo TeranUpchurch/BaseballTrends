@@ -27,6 +27,14 @@ The expanded pool misses 47 targets and another 37 returns. Among the 206 covere
 
 This is an exploratory retrieval test. MLB proxies use square root workload and regressed OPS or negative ERA. Prospect proxies use rank and level, with an unranked tier for affiliate lines with at least 30 PA or BF. A season affiliation does not establish winter ownership. Historical ranks may have been edited. The replay omits need bonuses, contract terms, restrictions, retention and full age adjustments. Ties among unranked prospects are common. No dollar calibration or offer acceptance inference is possible. Collect dated package inputs before extending to multi-club scenarios.
 
+### Prospective offer replay
+
+After release, future successful captures can include a small offer board in the private, checksummed daily context. This freezes the inputs to the default package search, including club, position, level, age, performance season, WAR, workload, prospect tier and next salary, with the existing terms. The board omits names, browser state, custom trades and user settings. Its hash pins the normalized Office source. A missing board does not block publication.
+
+Run `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA` to check the archive read-only. The replay deduplicates observed two-sided packages and scores both directions on the most recent capture strictly before the recorded transaction date. Missing prior boards stay missing. Wrong clubs, ambiguous two-way IDs, restrictions and incomplete estimates are separate exclusions. Verify earlier agreement dates manually before interpreting results. Nearest reports up to six individual suggestions, while package overlap uses all proposed names. They have different list sizes. No user scenario, retained pay or override enters this evaluation. No automatic promotion.
+
+The December 13 local fixture reproduced 7,782 eligible asset estimates (including unknowns) and 270 positional depth summaries after serialization. The extra board used 80,323 bytes with standalone gzip compression. The first three publisher captures predate this feature. Never reconstruct them as prospective evidence.
+
 ### What informed the design
 
 - [Roster Memo](https://www.rostermemo.com/model/) separates projected production, market prices and actual compensation. [Baseball Trade Values](https://www.baseballtradevalues.com/history) tracks completed trades against model estimates. The explorer separates fit from surplus and tests recorded packages against alternate returns.
