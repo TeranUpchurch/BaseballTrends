@@ -377,12 +377,57 @@ const PlayerLab=(()=>{
     const points=j=>data.starts[0][j].map((pair,k)=>pair.map((v,i)=>v*(1-weight)+data.starts[1][j][k][i]*weight));
     return {parts,doubles,points,weight,directions};
   }
+  // Polar samples from the 2026 venue diagrams. Calibrate each sector to
+  // Savant distances so the diagram scale never determines a fence depth.
+  const fenceSamples={
+    108:[[-45.0,345.0],[-42.5,361.0],[-40.5,367.7],[-32.0,380.4],[-24.0,398.4],[-22.5,399.1],[-17.0,395.5],[-11.0,396.2],[0.0,408.8],[3.0,413.3],[13.5,386.5],[22.5,375.3],[38.5,371.9],[42.0,363.7],[45.0,346.9]],
+    109:[[-45.0,343.9],[-40.5,374.0],[-38.5,366.1],[-36.0,366.6],[-29.0,374.5],[-22.5,387.0],[-17.5,400.9],[-12.0,421.3],[-10.0,423.4],[0.0,416.0],[11.0,423.2],[22.5,386.6],[29.0,374.6],[35.5,367.1],[39.0,365.3],[41.5,370.2],[45.0,347.7]],
+    110:[[-45.0,347.7],[-42.5,378.3],[-41.5,381.8],[-34.5,378.9],[-27.5,381.6],[-26.5,380.7],[-25.0,371.5],[-22.5,373.2],[-14.0,389.7],[-5.0,418.4],[0.0,409.4],[9.5,396.9],[19.5,396.2],[22.5,385.3],[27.5,365.2],[33.5,347.8],[45.0,328.4]],
+    111:[[-45.0,317.3],[-31.5,325.5],[-22.5,342.0],[-16.0,360.6],[-8.5,390.8],[-6.0,390.9],[0.0,399.1],[5.5,411.7],[11.0,428.8],[12.0,422.3],[14.0,396.2],[14.5,392.6],[22.5,385.0],[29.5,385.3],[36.5,391.1],[39.5,388.0],[41.0,381.7],[42.0,373.9],[43.0,361.6],[45.0,323.6]],
+    112:[[-45.0,362.9],[-37.0,362.4],[-30.5,366.3],[-28.5,358.0],[-22.5,361.7],[-13.5,375.3],[-4.0,401.5],[0.0,408.6],[5.0,413.8],[13.5,405.1],[22.5,379.9],[31.5,361.3],[34.5,374.8],[45.0,362.0]],
+    113:[[-45.0,340.1],[-42.5,347.5],[-31.5,356.6],[-22.5,374.5],[-15.0,397.9],[-7.5,402.6],[0.0,415.3],[22.5,370.9],[35.5,348.3],[45.0,335.5]],
+    114:[[-45.0,335.1],[-33.5,363.8],[-27.5,365.6],[-22.5,371.4],[-13.0,389.4],[-4.0,418.9],[-3.0,419.6],[0.0,411.1],[5.0,399.4],[11.0,390.2],[22.5,383.9],[24.5,384.3],[34.5,353.0],[45.0,333.9]],
+    115:[[-45.0,357.9],[-38.5,364.3],[-33.0,373.4],[-28.0,385.2],[-22.5,402.6],[-15.5,431.2],[-7.0,426.0],[0.0,428.1],[7.0,436.3],[8.0,435.1],[16.0,404.2],[22.5,387.3],[33.0,372.3],[43.5,369.6],[45.0,363.7]],
+    116:[[-45.0,353.7],[-41.0,352.7],[-34.0,358.6],[-28.0,368.2],[-22.5,381.3],[-17.5,396.9],[-10.5,426.3],[-8.0,431.6],[0.0,428.8],[9.5,434.8],[14.0,427.2],[21.0,400.1],[22.5,386.5],[24.0,378.4],[31.5,363.2],[45.0,351.6]],
+    117:[[-45.0,323.5],[-36.0,327.1],[-25.0,339.6],[-24.5,341.5],[-23.5,365.0],[-22.5,369.2],[-12.0,395.8],[-5.5,421.0],[0.0,420.5],[10.0,427.1],[20.5,379.6],[22.5,381.2],[28.0,363.6],[34.0,349.7],[45.0,335.9]],
+    118:[[-45.0,342.5],[-43.5,354.5],[-43.0,355.5],[-35.5,364.0],[-22.5,387.2],[-16.5,398.1],[-9.0,417.2],[0.0,421.7],[9.5,416.7],[17.0,397.4],[22.5,387.5],[35.5,365.3],[43.0,357.2],[44.0,353.7],[45.0,345.4]],
+    119:[[-45.0,340.9],[-40.0,363.7],[-36.5,371.3],[-22.5,377.8],[0.0,406.2],[22.5,377.7],[36.5,372.2],[40.0,364.5],[45.0,341.2]],
+    120:[[-45.0,347.3],[-38.5,359.9],[-31.5,378.7],[-22.5,383.3],[-14.5,392.7],[-13.0,388.0],[-8.0,399.0],[-2.0,417.7],[0.0,413.1],[10.0,388.9],[16.5,381.3],[22.5,378.1],[31.5,381.1],[38.5,359.8],[45.0,345.8]],
+    121:[[-45.0,345.2],[-36.5,366.6],[-22.5,371.4],[-18.0,377.1],[-13.5,387.2],[-4.0,418.8],[0.0,417.8],[4.0,417.8],[14.0,389.8],[22.5,377.3],[26.5,381.4],[35.0,356.6],[45.0,340.0]],
+    133:[[-45.0,340.1],[-36.0,356.9],[-28.5,379.7],[-22.5,387.6],[-14.0,404.5],[-4.5,414.7],[0.0,414.0],[6.0,415.8],[15.0,395.0],[22.5,386.4],[29.5,383.2],[37.0,356.1],[45.0,336.8]],
+    134:[[-45.0,337.1],[-37.5,381.8],[-30.0,387.8],[-22.5,400.4],[-15.5,419.6],[-15.0,419.5],[-14.0,405.5],[-13.0,404.6],[-6.5,404.9],[0.0,410.0],[10.0,401.2],[22.5,385.5],[34.0,349.2],[40.0,336.9],[45.0,330.5]],
+    135:[[-45.0,343.4],[-30.5,359.7],[-22.5,376.8],[-16.5,395.8],[-11.0,406.8],[-4.5,400.7],[-2.0,406.0],[0.0,405.8],[7.5,408.9],[13.5,407.9],[18.5,397.8],[22.5,385.2],[30.0,368.3],[39.0,357.0],[43.0,331.5],[45.0,330.3]],
+    136:[[-45.0,345.8],[-32.5,358.5],[-22.5,382.2],[-2.0,416.4],[0.0,412.2],[10.5,395.3],[19.5,392.9],[22.5,382.8],[32.5,354.4],[37.5,345.6],[45.0,337.7]],
+    137:[[-45.0,353.6],[-41.5,361.4],[-32.5,364.1],[-22.5,378.9],[-17.5,390.9],[-11.0,412.3],[0.0,404.8],[10.0,411.1],[19.0,428.4],[19.5,428.4],[22.5,403.9],[27.0,374.8],[30.5,372.7],[37.0,343.2],[45.0,318.1]],
+    138:[[-45.0,352.2],[-43.5,361.7],[-32.5,370.4],[-22.5,391.5],[-19.5,400.4],[-12.5,403.2],[-5.0,411.6],[0.0,410.3],[5.0,411.8],[12.5,403.1],[19.0,400.7],[22.5,391.3],[31.5,371.8],[41.5,362.0],[45.0,347.1]],
+    139:[[-45.0,328.9],[-43.0,346.6],[-42.0,350.7],[-32.5,359.4],[-22.5,380.5],[-15.5,404.3],[-13.0,408.9],[-11.0,423.3],[-10.0,426.0],[0.0,414.5],[13.0,412.7],[22.5,379.0],[32.5,358.2],[42.5,350.0],[45.0,332.5]],
+    140:[[-45.0,336.0],[-38.5,355.2],[-29.5,367.6],[-22.5,384.6],[-20.0,389.1],[-16.0,378.0],[-12.0,394.1],[-7.0,419.7],[0.0,417.0],[7.0,419.9],[16.0,399.5],[17.5,383.4],[22.5,378.4],[27.5,376.1],[34.5,377.6],[45.0,339.3]],
+    141:[[-45.0,337.4],[-38.5,339.7],[-33.0,348.6],[-27.0,368.6],[-22.5,379.7],[-18.0,392.2],[-11.5,398.4],[-4.5,409.6],[0.0,411.5],[1.0,411.6],[4.5,409.6],[16.5,389.5],[22.5,370.9],[28.5,358.6],[34.5,357.0],[45.0,339.7]],
+    142:[[-45.0,349.0],[-34.5,359.3],[-29.5,368.8],[-22.5,387.1],[-14.0,401.2],[-6.0,422.1],[0.0,415.3],[6.5,412.4],[15.5,388.2],[22.5,376.9],[24.5,374.7],[29.0,362.0],[36.0,347.6],[45.0,337.5]],
+    143:[[-45.0,342.4],[-32.5,352.6],[-22.5,372.8],[-15.5,395.8],[-11.0,393.1],[-6.5,416.0],[-5.0,418.4],[0.0,411.8],[11.0,407.7],[17.0,383.9],[22.5,367.1],[33.0,346.5],[45.0,339.1]],
+    144:[[-45.0,346.0],[-39.0,362.1],[-32.5,386.5],[-22.5,395.5],[-14.5,400.1],[-6.0,412.8],[0.0,411.5],[5.0,413.1],[14.5,395.0],[22.5,385.9],[33.5,353.0],[45.0,335.3]],
+    145:[[-45.0,338.5],[-28.5,364.9],[-22.5,377.9],[-16.5,392.5],[-5.0,412.1],[0.0,410.5],[6.0,411.8],[8.5,404.7],[13.0,399.1],[22.5,380.8],[33.5,355.7],[45.0,344.4]],
+    146:[[-45.0,356.2],[-22.5,392.0],[-17.5,399.1],[-11.5,402.1],[-7.0,416.0],[0.0,410.3],[11.5,397.9],[22.5,391.2],[33.0,361.6],[38.5,351.9],[45.0,345.0]],
+    147:[[-45.0,331.3],[-41.5,347.2],[-36.5,363.4],[-28.5,375.4],[-22.5,389.7],[-18.5,402.0],[-12.0,415.2],[-4.0,420.6],[0.0,419.5],[8.0,409.5],[22.5,362.7],[29.5,347.6],[41.0,335.4],[45.0,326.1]],
+    158:[[-45.0,353.6],[-40.5,368.6],[-29.5,380.8],[-22.5,379.2],[-12.0,388.9],[-8.0,410.7],[0.0,410.8],[7.5,411.0],[8.5,410.6],[11.5,395.8],[17.0,388.9],[22.5,386.3],[28.5,375.5],[29.5,367.5],[31.0,361.3],[38.0,355.7],[45.0,355.2]]
+  };
+  function fencePoints(club,wall){
+    const samples=fenceSamples[club];
+    const peak=Math.max(...samples.map(pair=>pair[1]));
+    const knots=samples.filter(([a,r])=>a%22.5===0||r===peak);
+    const offset=([a,r])=>(a%22.5===0?wall[2+a/22.5]:wall[5])-r;
+    return samples.map(([a,r])=>{
+      const j=Math.max(1,knots.findIndex(([angle])=>angle>=a));
+      const left=knots[j-1],right=knots[j],t=(a-left[0])/(right[0]-left[0]);
+      return [a,Math.min(wall[5],r+offset(left)*(1-t)+offset(right)*t)];
+    });
+  }
   function parks({box,card,select,redraw},p,bar){
     const {layout,batters}=snapshot.lab.parks;
     const [hr,delta,balls]=batters[p.id],clubsById=clubs();
     const filtered=sector>=0||angle>=0;
     const field=snapshot.lab.position&&fieldEffects(snapshot.lab.position,balls,p.id);
-    const options=[...(hr&&!filtered?[["xhr","Adjusted home runs"]]:[]),["bases","Contact effect"],...(field?[["doubles","Doubles · positioning"]]:[])];
+    const options=[...(hr&&!filtered?[["xhr","Adjusted home runs"]]:[]),["bases","TB/100 · contact effect"],...(field?[["doubles","Doubles · positioning"]]:[])];
     const mode=options.some(x=>x[0]===order)?order:"bases";
     const include=(s,a)=>(sector<0||s===sector)&&(angle<0||a===angle);
     const visible=balls.filter(([d,r,v,a])=>include(Math.min(4,Math.floor((d+45)/18)),Math.max(0,Math.min(5,Math.floor(a/10)+1))));
@@ -395,8 +440,11 @@ const PlayerLab=(()=>{
     const rows=clubsById.map((c,i)=>({c,xhr:hr?.[i],bases:effects[i],doubles:field?.doubles[i]})).sort((a,b)=>b[mode]-a[mode]||b.bases-a.bases);
     const selected=rows.find(r=>r.c===parkOrg)||rows[0],c=selected.c,wall=layout[c];
     const grid=group(),board=card("All 30 parks"),list=element("div",null,"labList"),panel=card();
-    board.append(note(mode==="doubles"?"Estimated doubles from positioning vs average per 100 season balls":mode==="xhr"?"Statcast replay · same season of contact at each park":"Estimated total bases vs average per 100 balls in play"),list);
-    rows.forEach((r,i)=>ranking(list,r.c,i,c,mode==="xhr"?r.xhr+" HR":sig(r[mode]),
+    const sortBases=button("Sort by TB/100",()=>{order="bases";top();});
+    sortBases.setAttribute("aria-pressed",String(mode==="bases"));
+    sortBases.disabled=!visible.length;
+    board.append(sortBases,note(mode==="doubles"?"Estimated doubles from positioning vs average per 100 season balls":mode==="xhr"?"Statcast replay · same season of contact at each park":"Estimated total bases vs average per 100 balls in play"),list);
+    rows.forEach((r,i)=>ranking(list,r.c,i,c,mode==="xhr"?r.xhr+" HR":sig(r[mode])+(mode==="bases"?" TB/100":""),
       mode!=="bases"?sig(r.bases)+" TB / 100":hr?r.xhr+" adjusted HR":"",()=>{parkOrg=r.c;redraw();}));
     const parkIndex=clubsById.indexOf(c),labels=["1B","2B","3B","SS","LF","CF","RF"];
     const filters=element("div",null,"fanBar"),plot=element("canvas"),readout=element("p",null,"officeNote");
@@ -405,12 +453,14 @@ const PlayerLab=(()=>{
       const ctx=plot.getContext("2d"),tau=2*Math.PI;
       ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,520,370);
       const xy=(a,r)=>[260+Math.sin(a*Math.PI/180)*r*.72,338-Math.cos(a*Math.PI/180)*r*.72];
-      const verts=wall.slice(0,5).map((r,i)=>xy(-45+i*22.5,r));
+      const fence=fencePoints(c,wall),verts=fence.map(([a,r])=>xy(a,r));
       ctx.beginPath();ctx.moveTo(260,338);verts.forEach(pt=>ctx.lineTo(...pt));ctx.closePath();
       ctx.fillStyle="#54997725";ctx.fill();ctx.strokeStyle="#8199a8";ctx.stroke();
-      for(let i=0;i<4;i++){
+      ctx.lineJoin="round";ctx.lineCap="round";
+      for(let i=0;i<verts.length-1;i++){
+        const j=Math.floor((fence[i][0]+45)/22.5);
         ctx.beginPath();ctx.moveTo(...verts[i]);ctx.lineTo(...verts[i+1]);ctx.strokeStyle="#6081ae";
-        ctx.lineWidth=1.5+(wall[i+6]+wall[i+7])/12;ctx.stroke();
+        ctx.lineWidth=1.5+(wall[j+6]+wall[j+7])/12;ctx.stroke();
       }
       ctx.lineWidth=1;ctx.strokeStyle="#8b9da7";ctx.beginPath();
       for(const [a,r] of [[-45,90],[0,127],[45,90],[0,0],[-45,90]])ctx.lineTo(...xy(a,r));
@@ -420,7 +470,11 @@ const PlayerLab=(()=>{
         ctx.fillStyle=result===4?"#ed8438":result?"#488ee4":"#8995a887";ctx.fill();
       }
       ctx.font="600 15px system-ui";ctx.fillStyle=getComputedStyle(panel).color;ctx.textAlign="center";
-      verts.forEach(([x,y],i)=>ctx.fillText(Math.round(wall[i])+"′",Math.max(25,Math.min(495,x)),y-14));
+      fence.forEach(([a,r],i)=>{
+        const [x,y]=verts[i];
+        if(a%22.5===0)ctx.fillText(Math.round(r)+"′",Math.max(25,Math.min(495,x)),y-14);
+        else if(c===111&&r===wall[5])ctx.fillText("Triangle · 420′",x+36,y-12);
+      });
       if(field&&markers!=="off"){
         const coords=pair=>[260+pair[0]*.72,338-pair[1]*.72];
         const home=field.points(parkIndex),neutral=field.points(30);
@@ -466,7 +520,7 @@ const PlayerLab=(()=>{
     }
     const table=element("div",null,"wallData");
     directions.forEach((d,i)=>{const cell=element("span",d);cell.append(element("strong",Math.round(wall[i])+" ft"),element("small",wall[i+6].toFixed(1)+" ft high"),element("strong",sector<0||sector===i?sig(contribution(i)):"—"));table.append(cell);});
-    panel.append(table,note("Deepest point "+Math.round(wall[5])+" ft · Highest wall "+Math.round(wall[11])+" ft. Outline interpolates five fence measurements."));
+    panel.append(table,note("Deepest point "+Math.round(wall[5])+" ft · Highest wall "+Math.round(wall[11])+" ft. Approximate outline from Statcast venue diagrams and measured distances."+(c===111?" The Triangle is marked 420 ft at Fenway.":"")));
     if(!visible.length){
       list.replaceChildren(note("No matching contact to rank. Clear filters or widen the selection."));
     }else if(visible.length<20)readout.title="Small sample";
