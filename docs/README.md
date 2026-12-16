@@ -3,6 +3,7 @@
 | Guide | Contents |
 | --- | --- |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [Playing time and roster openings](playing-time.md) | Projected usage, historical trade coverage and private depth-chart evaluation |
 | [Acquisition preferences](acquisition-preferences.md) | Trait stability, shuffled clubs and matched destination results |
 | [Research baseline](research-baseline.md) | Acquisition cohorts, signing benchmarks and prospective evaluation rules |
 | [Using Baseball Trends](using-baseball-trends.md) | Player fits, watchlists, search, and the trade simulator |

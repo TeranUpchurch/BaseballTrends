@@ -1,5 +1,7 @@
 # Prospective forecast archive
 
+The [dated roster openings trial](playing-time.md) records two variations alongside the same day's rolling forecast in the private archive. See `data/openings-report.md` after capture.
+
 [See daily accuracy](https://baseballtrends.pages.dev/#predictions/accuracy) · [Capture and evaluation](../research/prospective.py) · [Shared ranking code](../preview/predictions.js)
 
 The question is **where did an eligible player go, given that he moved?** The archive begins on the first successful capture. A historical replay cannot be inserted as a prediction for an earlier day. No simulated moves enter the public results.

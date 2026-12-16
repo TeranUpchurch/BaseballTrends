@@ -50,7 +50,7 @@ def signing_cases(frozen):
         yield "away", "rolling", year, pid, day, clubs, y, np.delete(rolling, home)
 
 
-def trade_cases(frozen, market):
+def trade_cases(frozen, market, *, risk_rows=None, missing=None):
     import numpy as np
     from landing import CLUBS, read
     from trade_benchmark import season_rows
@@ -60,7 +60,11 @@ def trade_cases(frozen, market):
     cases = []
     data = frozen["buyer"]
     for year in sorted(map(int, frozen["years"])):
-        _, buyers, _, roster = season_rows(year, market, seasons)
+        risk, buyers, _, roster = season_rows(year, market, seasons)
+        if risk_rows is not None:
+            risk_rows.extend(risk)
+        if missing is not None:
+            missing.update((year, pid) for _, pid, _, x, _ in buyers if x is None)
         cases.extend(roster)
         stamps = {pid: move[1] for _, pid, _, move in roster if move}
         for _, pid, source, x, dest in buyers:

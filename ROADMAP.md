@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next task · C2 roster openings.** Audit the dates and coverage of projected playing time before testing it against the workload proxy. B2 and the first C2 replay found no basis for changing public scores. [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
+**Next · C2 affordability.** Freeze pre-market payroll commitments and projected deal size. Compare incremental gains against both the original rolling forecast and the same forecast with openings. [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -28,7 +28,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
-| 3 · C | Predictions | C2 started · acquisition adjustment held out of production | C2 dated roster openings | Frozen inputs and prior-only training |
+| 3 · C | Predictions | C2 historical openings tested · daily comparison private | C2 payroll flexibility and term | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
@@ -124,6 +124,10 @@ The four-winter replay covers **460 free agents who changed teams**. The rolling
 
 - [x] Start with one feature group and a frozen baseline. Group alternatives by player and market date. Fit calibration and ensemble weights only on prior out-of-sample predictions. Track training cost, daily runtime and model size.
   - [x] [Acquisition history replay](docs/acquisition-preferences.md) across seven matched comparisons. Combined lost four departure picks. Winter Control & payroll gained one, a result readily reproduced by shuffling club profiles. No daily challenger added.
+- [x] [Test reconstructed openings](docs/playing-time.md). Lock the primary comparison to a +0.10 logit adjustment for one standard deviation of projected room, updated before signing day. Compare repeated workload, projected incumbents, reduced coverage and prior-fold-only weighting. Score playing time, trade risk and buyer selection separately. Retain every C1 fallback case.
+- [x] Audit dates and collect historical playing-time data. The cache now includes 330 team-specific MLB workload files and 30 first-half minor league files. Check both markets on the locked C1 decisions.
+- [x] Recover small samples, multi-club players and older measurements. Usable trade preference scores rose from 375 to 567 of 786. Separate trade risk from destination accuracy.
+- [ ] Score dated primary and shared positions as signings resolve. Audit dated option decisions and internal replacements before attributing gaps to external demand. The 2022 query returned a 2026 load date, so historical results use reconstructed workloads.
 - [ ] For trades, add standings and playoff odds as observed at the cutoff, control years, salary, positional gaps, seller needs and buyer return assets. Evaluate the likelihood of moving separately from the buyer ranking. Keep deadline and offseason results visible.
 - [ ] Treat rumors as an optional separate forecast. Require dated sources and reuse permission before collection. Exclude post-agreement reports. Preserve a comparable forecast that uses public baseball data alone.
 
@@ -225,6 +229,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | C2 experiment 2 · historical replay complete | [Rolling departures gained four first choices, trade results mixed](docs/playing-time.md) | Score live charts privately and test affordability |
 | 2026-12-15 | B2 complete · C2 experiment 1 complete | [Stability and destination replay](docs/acquisition-preferences.md) | Audit dated depth charts and missing trade traits |
 | 2026-12-15 | C1 complete · B2 started | [Trade replay and stability](docs/research-baseline.md) · [Version tracking](docs/prospective.md) | B2 evidence thresholds and C2 coverage |
 | 2026-12-15 | B1 research cohort complete · C1 signing replay run | [Methods, coverage and evaluation](docs/research-baseline.md) | C1 trade replay and B2 stability tests |
