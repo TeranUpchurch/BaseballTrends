@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next · C2 reported interest.** Audit source timestamps and reuse terms before collection. Test only reports available before a decision against matched baseball-only forecasts. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
+**C3 · Prospective review.** [C2 reported interest](docs/reported-interest.md) gained one first choice across 23 signings. July coverage insufficient. Keep public and daily models unchanged. Next implement a private matched comparison using the gate below. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -28,7 +28,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
-| 3 · C | Predictions | C2 ranking replay complete · public rankings unchanged | C2 reported interest | Frozen inputs and prior-only training |
+| 3 · C | Predictions | C2 manual pilot complete · public rankings unchanged | C3 matched evaluation | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
@@ -136,11 +136,13 @@ The four-winter replay covers **460 free agents who changed teams**. The rolling
 - [ ] Validate multiyear spending and prior dollars on fresh decisions. Add timestamped arbitration, tax payroll and option information before interpreting financial capacity literally.
 - [ ] Score dated primary and shared positions as signings resolve. Audit dated option decisions and internal replacements before attributing gaps to external demand. The 2022 query returned a 2026 load date, so historical results use reconstructed workloads.
 - [ ] For trades, add standings and playoff odds as observed at the cutoff, control years, salary, positional gaps, seller needs and buyer return assets. Evaluate the likelihood of moving separately from the buyer ranking. Keep deadline and offseason results visible.
+- [x] [Experiment 7](docs/reported-interest.md) tested manually reviewed links separately. Only 6 of 23 signings had usable evidence. No July 1 links in the limited review. Do not infer a trade effect.
 - [ ] Treat rumors as an optional separate forecast. Require dated sources and reuse permission before collection. Exclude post-agreement reports. Preserve a comparable forecast that uses public baseball data alone.
 
 ### C3 · Public release decision
 
-- [ ] Choose the primary outcome in advance. For new-club ranking, prioritize first choice with probability quality and top-five performance as safeguards. Specify tolerable regressions and the review sample before reading the next results.
+- [x] Set the prospective rule before new results. Start with dated openings versus rolling for free agents changing clubs. Lock model revisions before enrollment. Use the same last common forecast strictly before the first known agreement or transaction, external clubs only. Start after registration. Require at least 200 distinct switches across at least two completed winters, reviewed once at winter end. A scoring revision restarts enrollment.
+- [ ] Implement a private read-only report. Count all eligible baseline cases and require ≥95% paired coverage. Report missing inputs, role and winter splits. Require a positive lower bound for the paired 95% bootstrap interval on first-choice credit, positive gain in two winters, top-five decline ≤1 percentage point, log loss increase ≤0.01 and top-share calibration error increase ≤1 percentage point using existing bands. No automatic promotion. Register trade experiments separately by market and cluster by deal.
 - [ ] Keep a challenger private if the gain is driven by a single winter, uncertainty remains large, calibration worsens materially or a common missing field breaks coverage. Record negative results. Continue the existing private daily process without a second scheduler.
 - [ ] Before promotion, document matched prospective results, subgroup checks, changed player examples and a rollback version. Version any published score change and mark the break in history. Never rewrite older predictions.
 
@@ -236,6 +238,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | C2 experiment 7 · [reported interest](docs/reported-interest.md) | 4 → 5 first choices, 12 top five unchanged. Sensitivity checks lost the gain. No usable July 1 links. | C3 private matched comparison under fixed criteria |
 | 2026-12-15 | C2 experiment 6 · [grouped ranking methods](docs/ranking.md) | Trained years only. Blend vs openings gained five winter and two deadline trade picks, tied switches and lost one overall signing. Simpler rules won first choice. | Keep challengers offline and audit timestamped reports |
 | 2026-12-15 | C2 experiment 5 · [prior affiliations and comparable players](docs/connections.md) | Former-club weighting lost nine switch picks. Directional deal history raised winter buyer hits from 18 to 25. Deadline overlap raised 21 to 27. | Validate exploratory gains on new trades and compare ranking methods |
 | 2026-12-15 | C2 experiment 4 · [market competition](docs/market-competition.md) and [MiLB spray](docs/minor-spray.md) | First choices declined 29 to 24, top-five hits rose 116 to 125. Added a private daily needs breakdown and MLB, MiLB and Both chart controls. | Hold rankings fixed and test prior affiliations |
