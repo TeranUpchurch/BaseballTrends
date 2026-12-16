@@ -133,8 +133,8 @@ const FanDesk=(()=>{
     line?.scrollIntoView({block:"nearest",behavior:"instant"});
     return $("inspect");
   }
-  function showMove(move){
-    const club=[move.fromOrg,move.toOrg].find(id=>id==team)||move.toOrg||move.fromOrg;
+  function showMove(move,selectedTeam=team){
+    const club=[move.fromOrg,move.toOrg].find(id=>id==selectedTeam)||move.toOrg||move.fromOrg;
     openClubView(club,"transactions","",{move:move.id});
     if(lastRows[chosen]?.transaction?.id!==move.id){
       chosen=null;showDetail();
@@ -662,6 +662,22 @@ const FanDesk=(()=>{
   function depths(){
     return depthCache??=Office.depth(snapshot.players,Object.keys(orgs),season);
   }
+  function clubBrief(id){
+    const panel=node("div",null,"clubBrief");
+    const need=Object.values(depths()[id]).sort((a,b)=>b.score-a.score)[0];
+    const recent=moves().find(t=>(t.toOrg===id||t.fromOrg===id)&&t.name&&t.date<=snapshot.dates[latestDate]);
+    if(need){
+      const pick=button("",()=>goClub("needs",id,need.pos));
+      pick.append(node("small","Top roster need"),node("strong",need.pos+" · #"+need.rank+" of 30"),node("small","View depth ›"));
+      panel.append(pick);
+    }
+    if(recent){
+      const item=button("",()=>showMove(recent,id));
+      item.append(node("small","Latest move · "+recent.date),node("strong",recent.name),node("small",recent.type+" ›"));
+      panel.append(item);
+    }
+    return panel;
+  }
   function goClub(next,id,pos=""){
     team=String(id);roleNeed=pos;navigate(next,false,true,team);
   }
@@ -1165,5 +1181,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,start,openClub,goClub,clubBrief,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

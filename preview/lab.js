@@ -180,9 +180,37 @@ const PlayerLab=(()=>{
       note("2021–26 · Players who stayed at their level or advanced and qualified again. Tracking skills cover MLB only. These comparisons cannot isolate coaching effects."));
     grid.append(board,right);box.append(bar,grid);
   }
-  function growth({box,card,select,redraw},p,bar){
+  function growthRows(p,arrivals,goal){
     const {profiles,groups}=snapshot.lab.development;
-    const [pitch,tier,...start]=profiles[p.id],labels=names[pitch];
+    const [pitch,tier,...start]=profiles[p.id];
+    const rows=[];
+    for(const c of clubs()){
+      const parts=[];
+      for(const [k,v] of start.entries()){
+        if(v==null)continue;
+        const band=v<35?0:v<65?1:2;
+        const cells=[[tier,band],[tier,3],[3,band],[3,3]].map(([t,b])=>groups[[pitch,t,k,b,arrivals,c].join("-")]);
+        if(!cells[3])continue;
+        const value=cells.reduce((s,r,j)=>s+(r?.[1]||0)*[.15,.2,.25,.4][j],0);
+        parts.push({k,value,n:cells[3][0],close:cells[0]?.[0]||0,raw:cells[3][2],noise:cells[3][3],w:1+(100-v)/50});
+      }
+      const used=parts.filter(r=>goal<0||r.k===goal);
+      if(!used.length)continue;
+      const score=used.reduce((s,r)=>s+r.w*r.value,0)/used.reduce((s,r)=>s+r.w,0);
+      rows.push({c,parts:parts.sort((a,b)=>b.value-a.value),score});
+    }
+    rows.sort((a,b)=>b.score-a.score);
+    return rows;
+  }
+  function developmentEdge(p,club){
+    if(!supports(p,"growth"))return null;
+    const row=growthRows(p,1,-1).find(r=>r.c===club);
+    if(!row)return null;
+    return {label:sig(row.score)+" pts",open:()=>{showOnly=1;open(p,"growth",club);}};
+  }
+  function growth({box,card,select,redraw},p,bar){
+    const {profiles}=snapshot.lab.development;
+    const [pitch,,...start]=profiles[p.id],labels=names[pitch];
     if(start[skill]==null)skill=-1;
     const reset=()=>{growthOrg=0;redraw();};
     bar.append(control("History",select("History",[[1,"New arrivals"],[0,"All players"]],showOnly,v=>{showOnly=+v;reset();})),
@@ -190,23 +218,7 @@ const PlayerLab=(()=>{
     const board=card("Development fits"),right=card(),grid=group();
     const list=element("div",null,"labList");
     board.append(note("Estimated edge vs comparable progress · percentile points"),list);
-    const rows=[];
-    for(const c of clubs()){
-      const parts=[];
-      for(const [k,v] of start.entries()){
-        if(v==null)continue;
-        const band=v<35?0:v<65?1:2;
-        const cells=[[tier,band],[tier,3],[3,band],[3,3]].map(([t,b])=>groups[[pitch,t,k,b,showOnly,c].join("-")]);
-        if(!cells[3])continue;
-        const value=cells.reduce((s,r,j)=>s+(r?.[1]||0)*[.15,.2,.25,.4][j],0);
-        parts.push({k,value,n:cells[3][0],close:cells[0]?.[0]||0,raw:cells[3][2],noise:cells[3][3],w:1+(100-v)/50});
-      }
-      const used=parts.filter(r=>skill<0||r.k===skill);
-      if(!used.length)continue;
-      const score=used.reduce((s,r)=>s+r.w*r.value,0)/used.reduce((s,r)=>s+r.w,0);
-      rows.push({c,parts:parts.sort((a,b)=>b.value-a.value),score});
-    }
-    rows.sort((a,b)=>b.score-a.score);
+    const rows=growthRows(p,showOnly,skill);
     const chosen=rows.find(r=>r.c===growthOrg)||rows[0];
     if(!chosen){
       board.append(note("Not enough matched history. Try All players or another goal."));
@@ -630,5 +642,5 @@ const PlayerLab=(()=>{
     if(snapshot.lab.destinations)gauge.append(button("Compare deadline and offseason destinations",()=>navigate("predictions",false,true,"replay"),"seeMetrics"));
     grid.append(gauge,list);box.append(bar,grid);
   }
-  return {draw,open,linkButtons,supports};
+  return {draw,open,linkButtons,supports,developmentEdge};
 })();

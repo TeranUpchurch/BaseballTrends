@@ -28,8 +28,8 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
-| 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Verify dated capture · D player overview | Frozen inputs and prior-only training |
-| 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
+| 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Verify dated capture · collect fresh outcomes | Frozen inputs and prior-only training |
+| 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
 | 7 · G | Discovery and sharing | Hash routes, static Pages export and CSV exist | Reproducible public links and share cards | Stable route and privacy contract |
@@ -152,10 +152,12 @@ The four-winter replay covers **460 free agents who changed teams**. The rolling
 
 ## D · Player and organization pages
 
-- [ ] **Player overview.** Lead with identity, current organization or verified availability, position, season, sample, age and contract context. Explain injury gaps and prior-year fallback. Keep historical club membership tied to the selected date.
-- [ ] Place fit, predicted destination and potential development side by side with distinct units. Let users open percentile and raw comparisons, chart styles, career trends, closest players, contract value, spray and park fit, and forecast history. Load large studies on demand.
-- [ ] **Club overview.** Lead with changes, needs and supported B traits. Link to depth charts, payroll, control, acquisitions, draft history, development, available fits and external targets. Provide a direct action to compare another organization.
+- [x] **Player overview.** Lead with identity, current organization or verified availability, position, season, sample, age and contract context. Explain injury gaps and prior-year fallback. Keep historical club membership tied to the selected date.
+- [x] Place fit, predicted destination and potential development side by side with distinct units. Let users open percentile and raw comparisons, chart styles, career trends, closest players, contract value, spray and park fit, and forecast history. Load large studies on demand.
+- [ ] **Club overview.** Changes and top needs now lead. No B traits cleared the evidence threshold. Add the remaining club development handoff. Link to depth charts, payroll, control, acquisitions, draft history, development, available fits and external targets. Provide a direct action to compare another organization.
 - [ ] Keep global search, local pickers, deep links and back navigation consistent. Use IDs for identity. Preserve intentional per-page selections. Confirm duplicate names, accents, two-way players, traded players and missing histories.
+
+**Verified on dev.** [Profile browser checks](research/check_profile.cjs) exercise single and two-way IDs, unavailable records, prior-season explanations, exact destination and development values, Back, widths 320–1440 and all 30 club handoffs. Profile actions passed on a temporary split export. Historical rosters suppress current outlook cards. The local fixture is December 13. Full-season contract and acquisition context stays in the detail tabs.
 
 **Exit check.** Starting from search, a user can explain a fit, compare two players and return to the same filtered list. A club search reaches its best available fits without a second club selection.
 
@@ -240,6 +242,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | D · player and club overview | Profile, UI and flow checks passed. Five widths, 30 club handoffs, 75 sorts and 23 views. | Historical navigation and E coverage checks |
 | 2026-12-15 | C3 · [trade reviews](research/trade_review.py) | Six synthetic checks cover calendar, source matching, missing legs, revision changes, multi-club clusters and review timing. No prospective trade results yet. | D player overview while prospective evidence accrues |
 | 2026-12-15 | C3 · [registered private review](docs/prospective.md#c3-private-release-review) | Read-only publisher check, synthetic cutoff, missing coverage, integrity and decision tests. No eligible cases before enrollment. | Verify first paired capture and design separate deal-level gates |
 | 2026-12-15 | C2 experiment 7 · [reported interest](docs/reported-interest.md) | 4 → 5 first choices, 12 top five unchanged. Sensitivity checks lost the gain. No usable July 1 links. | C3 private matched comparison under fixed criteria |

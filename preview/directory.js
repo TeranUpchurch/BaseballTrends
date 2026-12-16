@@ -1,5 +1,79 @@
 "use strict";
 
+// Current-only signals must never be presented as historical roster facts.
+function profileContext(p,openBio){
+  const line=element("div",null,"profileContext");
+  const current=dateIndex===latestDate;
+  const age=p.bio?.age;
+  const bits=[];
+  if(current&&age!=null)bits.push("Age "+age);
+  if(p.sample!=null&&p.role!=="Unknown")bits.push(p.sample+(p.role==="Hitter"?" PA":" BF"));
+  if(current){
+    const salary=p.salary?.find(s=>s.year===snapshot.season);
+    if(p.free&&!p.international)bits.push("Availability checked "+snapshot.dates[latestDate]);
+    else if(Number.isFinite(salary?.base))bits.push(snapshot.season+" base "+moneyShort(salary.base)+(salary.estimated?" est.":""));
+  }else bits.push("Roster "+snapshot.dates[dateIndex]);
+  if(bits.length)line.append(button(bits.join(" · ")+" ›",openBio));
+  if(p.fallbackReason)line.append(element("small","Using "+(p.performanceYear||"prior season")+" stats. "+p.fallbackReason));
+  if(current&&p.injuryHistory)line.append(element("small","Last IL or rehab move · "+p.injuryHistory));
+  return line;
+}
+
+function clubSignals(p,row,openMetrics){
+  const club=Number(row?.org);
+  const bar=element("section",null,"clubSignals");
+  const code=clubCodes[club]?.[0];
+  bar.setAttribute("aria-label",(orgs[club]||"Player")+" outlook");
+  function tile(title,value,caption,go){
+    const item=button("",go);
+    item.append(element("small",title),element("strong",value),element("small",caption));
+    return item;
+  }
+  if(code&&row.score!=null)bar.append(tile(code+" fit",row.score.toFixed(1)+" / 100","Compare stats ›",openMetrics));
+  if(canForecast(p)){
+    const title=p.free?"Free agency":"If traded";
+    function prediction(){
+      if(!p.forecast){
+        const load=tile(title,"Load share","Predictions ›",()=>withModels(()=>{
+          if(!load.isConnected)return;
+          const ready=prediction();
+          load.replaceWith(ready);ready.focus({preventScroll:true});
+        },()=>load.focus({preventScroll:true})));
+        return load;
+      }
+      const model=p.free||!snapshot.exchange?"combined":"control";
+      const boost=p.free&&$("forecastReturn").checked;
+      const ranked=forecastRanks(p,boost,model);
+      const match=ranked.find(r=>r.org===club);
+      const show=()=>{
+        modelChosen=true;$("forecastModel").value=model;
+        forecastPick=p;forecastJump=true;navigate("predictions");
+        if(!match)return;
+        const detail=$("forecastDetail");
+        const at=ranked.indexOf(match);
+        detail.querySelector(".forecastMore").open=at>=10;
+        const control=detail.querySelectorAll(".forecastRank button")[at];
+        control.click();control.focus({preventScroll:true});
+        control.scrollIntoView({block:"center"});
+      };
+      if(!match)return tile(title,"All clubs","Predictions ›",show);
+      if(!p.free&&match.original)return tile(code+" stay benchmark",shareLabel(match.share),"Compare clubs ›",show);
+      return tile(code+" model share",shareLabel(match.share),p.free?(boost?"Return boost on ›":"Free agency ›"):"Trade model ›",show);
+    }
+    bar.append(prediction());
+  }
+  const growth=code&&PlayerLab.developmentEdge(p,club);
+  if(growth)bar.append(tile(code+" development",growth.label,"New arrivals ›",growth.open));
+  if(!bar.childElementCount)return null;
+  const wrap=element("div",null,"playerOutlook");
+  wrap.append(bar);
+  const notes=[];
+  if(canForecast(p))notes.push("Model shares compare destinations"+(p.free?".":", including a stay benchmark."));
+  if(growth)notes.push("Development estimates the edge over similar players in percentile points.");
+  if(notes.length)wrap.append(element("small",notes.join(" ")));
+  return wrap;
+}
+
 function playerQueryText(value){
   return clean(value.trim()).replace(/^(aj )?puck$/,"$1puk");
 }
@@ -197,7 +271,14 @@ function clubOverview(){
       else openClubView(id,next);
     }));
   }
-  nav.append(button("Team needs",()=>FanDesk.goClub("needs",id)),button("Dashboard",()=>FanDesk.openClub(id)),button("Simulate trade",()=>FanDesk.start(id)));
+  const tools=element("details",null,"clubTools");
+  const links=element("div",null,"clubActions");
+  links.append(button("Team needs",()=>FanDesk.goClub("needs",id)),button("Dashboard",()=>FanDesk.openClub(id)),
+    button("Years of control",()=>FanDesk.goClub("control",id)),button("Simulate trade",()=>FanDesk.start(id)));
+  for(const [tab,label] of [["depth","Depth & payroll"],["moves","Acquisitions"],["draft","Draft history"]]){
+    links.append(button(label,()=>{ClubStudy.open(tab);FanDesk.goClub("strategy",id);}));
+  }
+  tools.append(element("summary","Team tools · Needs, payroll, draft & trades"),links);
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");
@@ -275,7 +356,9 @@ function clubOverview(){
   find.oninput=()=>showPrior();
   history.ontoggle=()=>{if(history.open)showPrior();};
   history.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
-  hub.append(nav,panel,history);
+  if(dateIndex===latestDate)hub.append(FanDesk.clubBrief(id));
+  else hub.append(element("small","Roster as of "+snapshot.dates[dateIndex]+". Team tools use the latest snapshot."));
+  hub.append(nav,tools,panel,history);
 }
 
 function similarPlayers(p){
@@ -429,12 +512,22 @@ function startBrowser(prompt){
   const choosingSource=view==="roster"||(view==="system"&&!$("source").value);
   const select=choosingSource?$("source"):$("target");
   const other=view==="system"?(choosingSource?$("target"):$("source")).value:"";
-  const key=[view,dateIndex,choosingSource,other].join("/");
+  const playerId=view==="player"?location.hash.split("/")[1]:"";
+  const key=[view,dateIndex,choosingSource,other,playerId].join("/");
   if(panel.dataset.key===key)return;
   panel.dataset.key=key;
   const grid=element("div",null,"browseGrid");
   panel.replaceChildren(grid);
   if(view==="player"){
+    if(playerId){
+      const options=players.filter(p=>p.discoverable!==false&&String(p.id)===playerId);
+      if(options.length){
+        panel.prepend(element("h2",options[0].name+" · Choose a profile"));
+        for(const p of options)grid.append(button(p.role,()=>pickPlayer(p),"jump"));
+        return;
+      }
+      panel.prepend(element("p","This player is unavailable in the current roster. Try another name."));
+    }
     const eligible=players.filter(p=>p.discoverable!==false&&p.performanceYear===snapshot.season&&p.level==="MLB"&&p.ranks&&p.sample>=100);
     const heading=element("h2","Explore "+snapshot.season+" MLB profiles");
     panel.prepend(heading);

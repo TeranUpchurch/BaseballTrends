@@ -1380,6 +1380,9 @@ function showDetail(){
 
   document.querySelectorAll("#fitGraph [data-point]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.point===chosen)));
   profileScore(row);
+  if(view==="player"&&row?.org&&p){
+    history.replaceState({...history.state,playerChoice:{key:profileKey(p),club:row.org}},"");
+  }
   savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
 
@@ -1615,7 +1618,10 @@ function showDetail(){
     if(labLinks.childElementCount)fit.append(labLinks);
   }
   if(view==="player"){
-    if(canForecast(p)&&!combinedMode)fit.prepend(button("View destination predictions",()=>{forecastPick=p;forecastJump=true;navigate("predictions");},"seeMetrics"));
+    if(dateIndex===latestDate&&!combinedMode){
+      const outlook=clubSignals(p,row,()=>seeAll.click());
+      if(outlook)fit.prepend(outlook);
+    }
     panes.push(["Prediction history",null],["Similar",null]);
     if(p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster",false,true);},"jump"));
   }
@@ -1639,6 +1645,10 @@ function showDetail(){
     launch.title="Compare "+p.name+" head-to-head";
     tabs.append(launch);
   }
+  if(view==="player")box.append(profileContext(p,()=>{
+    choose(panes.length-1);
+    tabs.children[panes.length-1].focus();
+  }));
   box.append(quick,content);
   choose(view==="roster"?1:0);
 
@@ -1684,9 +1694,23 @@ function routeFromHash(){
   const startClub=preference("bt.startClub");
   if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
   const [section,key]=location.hash.slice(1).split("/");
+  let unresolved="";
   if(section==="player"&&key){
     active=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);
+    if(!active&&/^\d+$/.test(key)){
+      const matches=players.filter(p=>p.discoverable!==false&&String(p.id)===key);
+      if(matches.length===1){
+        active=matches[0];
+        history.replaceState(history.state,"","#player/"+encodeURIComponent(profileKey(active)));
+      }
+    }
+    if(!active&&/^\d+$/.test(key))unresolved=key;
     setDate(latestDate);
+    const selection=history.state?.playerChoice;
+    if(active&&selection?.key===profileKey(active)){
+      navigate("player",false,true,"",()=>{restoreRow=selection;});
+      return;
+    }
   }
   if(section==="roster"){$("source").value=orgs[key]?key:"";setDate(latestDate);}
   if(section==="market"&&key&&Object.hasOwn(orgs,key)){
@@ -1695,7 +1719,7 @@ function routeFromHash(){
   }
   const part=section==="home"&&key==="league"?key:["growth","parks","transform"].includes(section)&&/^\d+$/.test(key)?key:["home","control","needs","partners","strategy","deadline"].includes(section)&&Object.hasOwn(orgs,key)?key:section==="finder"&&key?key:section==="predictions"&&["accuracy","replay"].includes(key)||section==="transactions"&&["signings","trades"].includes(key)?key:"";
   if(section==="transactions"&&!part)tradesOnly=signingsOnly=false;
-  navigate(section||"market",false,!!key&&!part,part);
+  navigate(section||"market",false,!!key&&!part,unresolved||part);
 }
 setupMarketNeeds();
 window.addEventListener("popstate",routeFromHash);

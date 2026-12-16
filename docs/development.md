@@ -12,6 +12,8 @@ Copy the generated `preview/current.js` and `preview/refresh.json` from a truste
 python -B -m http.server 53324 --bind 127.0.0.1 --directory preview
 ```
 
+Run `node research/check_profile.cjs` on loopback port 53325 for player profiles, linked club outlooks and team handoffs. It accepts the local preview or a temporary split export. Override the base URL with `BT_TEST_BASE` including the trailing slash. It uses a disposable browser profile.
+
 ## Ballpark outlines
 
 The ballpark view samples the fair-territory wall of each [Statcast venue diagram](https://baseballsavant.mlb.com/site-core/images/fields/3.svg) by venue ID. The polar samples in `preview/lab.js` retain corners from a half-degree sweep simplified to about two feet of radial error. Interpolate scale corrections between five [season measurements](https://baseballsavant.mlb.com/leaderboard/statcast-park-factors?type=dimensions&year=2026) and the deepest point. These drawings are approximate. The [Fenway guide](https://www.mlb.com/redsox/ballpark/information/guide) lists 420 feet for the Triangle. The measured maximum rounds to 417. The chart does not change the underlying contact estimates.
