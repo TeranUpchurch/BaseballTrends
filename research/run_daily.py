@@ -27,13 +27,20 @@ def main():
         attach(snapshot, ROOT/"data")
     pages_export(snapshot)
     if not args.reuse_current or args.archive_today:
+        # Private coverage trends are advisory. Structural roster checks run before capture.
+        try:
+            from coverage_report import record
+            print("Coverage flags", record(snapshot, ROOT/"data"))
+        except Exception as exc:
+            import sys
+            print(f"WARNING: coverage report unavailable ({type(exc).__name__})", file=sys.stderr)
         # Shadow research must never prevent publication of a valid public snapshot.
         try:
             from shadow import run
             run(ROOT/"data", snapshot)
         except Exception as exc:
             import sys
-            print(f"WARNING: private forecast comparison failed ({exc}). Retry research/shadow.py --capture-today.", file=sys.stderr)
+            print(f"WARNING: private forecast comparison failed ({type(exc).__name__}). Retry research/shadow.py --capture-today.", file=sys.stderr)
     print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
 
 

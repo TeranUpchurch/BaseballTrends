@@ -3,6 +3,7 @@
 | Guide | Contents |
 | --- | --- |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [Roster coverage and recovery](coverage.md) | Private coverage diagnostics, guardrails and offline rollback rehearsal |
 | [Reported interest](reported-interest.md) | Manual evidence review, cutoff controls and coverage limits |
 | [Machine learning rankings](ranking.md) | Conditional and pairwise models, boosted trees, calibrated blends and chronological evaluation |
 | [Connections and repeat acquisitions](connections.md) | Former clubs, nearest acquisitions, roster overlap and deal-level evaluation |

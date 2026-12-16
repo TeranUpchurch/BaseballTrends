@@ -12,6 +12,16 @@ import build_public
 import pages
 
 
+def export_fixture():
+    from refresh_daily import SLUGS
+    day = "2026-12-11"
+    player = dict(id=1, role="Hitter", level="MLB", members=[108], org=108,
+                  activeRoster=True, free=False, discoverable=True)
+    return dict(dates=[day], season=2026, orgs={str(c): str(c) for c in SLUGS},
+                players=[player], internationalPlayers=[], transactions=[],
+                refresh=dict(asOf=day, performanceSeason=2026), transactionCoverage=dict(asOf=day))
+
+
 class ExportTest(unittest.TestCase):
     def test_packed_records_round_trip_in_browser_decoder(self):
         rows=[dict(id=i,stats={"K%":i/100,"rate":0.12345678},mixed=[None,False,"0",i],
@@ -39,8 +49,7 @@ class ExportTest(unittest.TestCase):
             for name in build_public.ASSETS:
                 (root/name).write_text("")
             (root/"index.html").write_text('<head></head><script src="current.js"></script>')
-            sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
-                        refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
+            sample=export_fixture()
             (root/"current.js").write_text("window.currentFit="+json.dumps(sample))
             with patch.multiple(build_public,SITE=site,DIST=dist,SOURCE=root), contextlib.redirect_stdout(io.StringIO()):
                 build_public.main()
@@ -91,8 +100,7 @@ class ExportTest(unittest.TestCase):
             self.assertEqual(json.loads(files[path])["batters"],{key:row})
 
     def test_pages_export_only_serves_reviewed_data(self):
-        sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
-                    refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
+        sample=export_fixture()
         with self.assertRaisesRegex(ValueError,"snapshot fields"):
             pages.pages_export(dict(sample,unreviewed="test"))
         files=pages.pages_export(sample)

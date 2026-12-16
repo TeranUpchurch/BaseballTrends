@@ -30,7 +30,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
 | 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Verify dated capture · collect fresh outcomes | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
-| 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
+| 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage and recovery drill complete · measure accessibility and performance | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
 | 7 · G | Discovery and sharing | Hash routes, static Pages export and CSV exist | Reproducible public links and share cards | Stable route and privacy contract |
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
@@ -174,10 +174,10 @@ Start these controls with the first feature. Expand them into a private dashboar
 | Forecast archive integrity and shadow capture | Verify checksums, idempotent retries and strictly prior eligibility. A private experiment failure must not break public refresh. |
 | Performance, accessibility and presentation | Measure cold and repeat transfer, time to usable results, layout shifts and interaction latency on a consistent fixture. Compare before and after. |
 
-- [ ] Add fixtures for opening day, season rollover, a missing feed, stale roster, injury return, signing followed by trade, retirement and a player changing levels. Test DSL through Triple-A explicitly.
-- [ ] Rehearse a failed refresh and a rollback. Keep the public export allowlisted. Test private paths and ensure logs contain no credentials, search text or watchlists.
+- [x] Add fixtures for opening day, season rollover, a missing feed, stale roster, injury return, signing followed by trade, retirement and a player changing levels. Test DSL through Triple-A explicitly.
+- [x] [Rehearse a failed refresh and a rollback](docs/coverage.md) offline. Both stale dates and unexpected fields were rejected. The same browser opened the prior, replacement and restored market and player pages.  Keep the public export allowlisted. Test private paths and ensure logs contain no credentials, search text or watchlists.
 - [ ] Use [December QA](docs/qa-december.md) as the regression baseline. Combine deterministic checks with targeted screenshots at narrow phone, tablet, short landscape and desktop sizes. Cover light, dark, system and reduced motion. Add real touch-device and non-Chromium checks when available.
-- [ ] Measure initial payload against a fixed dated release before setting a new reduction goal. Prefer cached indexes and optional data chunks over duplicating player records. A reused browser session must not combine mismatched snapshots.
+- [x] Measure initial payload against a fixed dated release before setting a new reduction goal. Prefer cached indexes and optional data chunks over duplicating player records. A reused browser session must not combine mismatched snapshots.
 
 **Exit check.** A maintainer can see what failed, which cohorts are affected, the last good release and the safe recovery command without inspecting raw feeds.
 
@@ -242,6 +242,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | E · [coverage and recovery](docs/coverage.md) | Tested Dec 13 and 15 snapshots, three unlabeled Rookie profiles, two simulated bad refreshes, one offline rollback. No live deployment. | Accumulate three comparable days and test mobile accessibility |
 | 2026-12-15 | D · player and club overview | Profile, UI and flow checks passed. Five widths, 30 club handoffs, 75 sorts and 23 views. | Historical navigation and E coverage checks |
 | 2026-12-15 | C3 · [trade reviews](research/trade_review.py) | Six synthetic checks cover calendar, source matching, missing legs, revision changes, multi-club clusters and review timing. No prospective trade results yet. | D player overview while prospective evidence accrues |
 | 2026-12-15 | C3 · [registered private review](docs/prospective.md#c3-private-release-review) | Read-only publisher check, synthetic cutoff, missing coverage, integrity and decision tests. No eligible cases before enrollment. | Verify first paired capture and design separate deal-level gates |

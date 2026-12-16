@@ -1,0 +1,18 @@
+# Private coverage and recovery
+
+The daily process validates roster integrity before archiving the forecast. The optional report follows successful export validation and stays under ignored `data/coverage/YYYY-MM-DD.md` and `.json`. Reports describe locally validated inputs. A successful report does not prove a deployment reached the public host.
+
+## Investigate a change
+
+1. Check the date against the latest successful publisher log and `refresh.json`. Confirm that the roster, transaction coverage, performance season, latest membership and 30 clubs agree. A core conflict stops validation. Keep the last verified deployment in service.
+2. Compare eligible directory profiles by role and level. Each player-role counts once. A two-way player can count twice. International rosters occupy a separate source group. Rookie league labels come from matching performance lines. Missing league evidence stays Rookie. Prior counts indicate an older performance year. An observed group does not imply a complete player profile. A missing group can reflect eligibility, sample size or unavailable data.
+3. The report flags a volume decline over 20% or a coverage decline of at least ten percentage points against medians from up to seven earlier validated days in the same season. A ten-point increase in prior or unknown years also triggers review. Require at least three days with 20 profiles each. Volume alerts include vanished groups. Small samples remain visible. These are advisory thresholds, not automatic release decisions.
+4. Check the affected source and rerun its documented refresh only after correcting it. For a report-only retry run `python -B research/coverage_report.py` on the publisher. It reads the existing preview and local minor league archive without a download. For a separate checkout supply `--source PATH_TO_PREVIEW/current.js` and keep output in the development checkout. The default aggregate file for that date is replaced on retry. Never edit archived forecasts.
+
+## Rehearse a rollback
+
+Run `python -B research/rehearse_release.py OLD/current.js NEW/current.js` from the development checkout with two dated preview files in chronological order and the optional Chrome test dependencies installed. It validates a stale transaction marker and an unexpected field as failure cases. Both must fail before writing an export. A loopback-only server then serves the older export, the replacement and the original again in one browser. The test checks dates, team count, market results, a player search, and denied private paths. It never accesses deployment credentials or a live host. See [production recovery](launch.md) for an actual release incident.
+
+December 13 → December 15 → December 13 rehearsal on December 15, 2026 used 150 and 72 files respectively. The second input was the publisher's base preview before optional studies. The build used current development UI code on both dates. Chrome reported 17,435,624, 17,518,215 and 606,603 bytes through market readiness on local HTTP without compression. Single runs took 2,242, 1,491 and 1,409 ms. These numbers test cache reuse and isolation only. Do not infer a production speedup from differences between the snapshots. Use the [matched release measurements](refinement.md) for performance decisions.
+
+The December 15 directory contained 8,428 discoverable profiles. The rookie group split into 1,835 DSL, 322 ACL, 306 FCL and three without a supported league label. Extension was present for 482 AAA and 522 MLB profiles. There were 968 earlier-season profiles across the directory. Two dated reports are insufficient to establish a trend.

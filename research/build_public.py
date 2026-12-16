@@ -51,6 +51,8 @@ def reviewed_player(player):
 
 
 def validate_snapshot(s):
+    from coverage_report import check_rosters
+    check_rosters(s)
     if "prospective" in s:
         from prospective import validate as validate_record
         validate_record(s["prospective"])
