@@ -81,14 +81,14 @@ def compare(public, private, today, version=None):
 
 def report(public, private, day, snapshot, version=None):
     from destinations import CODES
-    from shadow import load_day, STAGES, VACANCY, COMPETITION, PREFERENCES
+    from shadow import load_day, STAGES, VACANCY, COMPETITION, PREFERENCES, OPENINGS
     import gzip
     import json
     import re
 
     codes = {v: k for k, v in CODES.items()}
     vacancy = version == VACANCY
-    focus = {VACANCY: "rolling", COMPETITION: "competition", PREFERENCES: "preferences"}.get(version, "two-stage")
+    focus = {OPENINGS: "shared_slots", VACANCY: "rolling", COMPETITION: "competition", PREFERENCES: "preferences"}.get(version, "two-stage")
     batch = load_day(public, private, day, version or STAGES)
     if batch is None:
         raise ValueError("Missing private run")
@@ -98,6 +98,10 @@ def report(public, private, day, snapshot, version=None):
              "Return is the estimated chance of re-signing. The three alternatives are conditional on leaving.",
              "Combined+ is the existing return boost. Hybrid uses the learned return rate with Combined's away ranking.",
              f"Excluded {missed} signings without a matching private day."]
+    if version == OPENINGS:
+        lines[0] = f"# Private dated openings · {day}"
+        lines.extend(["Compare each variant with rolling under Destination if leaving. Payroll and return mass are fixed.",
+                      "Primary slots excludes utility assignments. Shared slots divides projected time across their listed positions."])
     if vacancy:
         lines[0] = f"# Private destination experiments · {day}"
         lines.extend(["Opening freezes November needs. Vacancy and payroll update one component each.",

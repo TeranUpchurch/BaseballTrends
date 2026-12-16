@@ -17,6 +17,7 @@ STAGES = "two-stage-v1"
 VACANCY = "vacancy-v1"
 COMPETITION = "competition-v1"
 PREFERENCES = "preferences-v1"
+OPENINGS = "dated-openings-v1"
 
 
 def normalize(weights):
@@ -92,13 +93,24 @@ def capture(public, private, root, snapshot, version=VERSION):
         raise ValueError("Current feed is not the frozen refresh")
     folder = root / "backtest/history"
     prefix = {VERSION: "shadow", STAGES: "two-stage", VACANCY: "vacancy", COMPETITION: "competition",
-              PREFERENCES: "preferences"}[version]
+              PREFERENCES: "preferences", OPENINGS: "vacancy"}[version]
     raw = (folder / f"{prefix}-{season}.json").read_bytes()
     params = json.loads(raw)
     landing = (folder / f"landing-{season}.json").read_bytes()
     if (params["source"] != hashlib.sha256(landing).hexdigest() or params["season"] != season
             or params["clubs"] != sorted(SLUGS)):
         raise ValueError("Rebuild shadow parameters for this exact landing model")
+    if version == OPENINGS:
+        from dated_openings import forecasts
+        controls = load_day(public, private, day, VACANCY)
+        if controls is None:
+            raise ValueError("Missing frozen rolling forecasts")
+        records = forecasts(params, day, context, controls)
+        for pid, payload in public.execute("SELECT player,payload FROM predictions WHERE day=?", (day,)):
+            row = json.loads(gzip.decompress(payload))
+            if not row["trade"] and (str(pid) not in records or params["roster"][str(pid)][0] != row["origin"]):
+                raise ValueError("Dated projection origin mismatch")
+        return finish_capture(private, day, version, info, raw, records)
     if version in (VACANCY, COMPETITION):
         from office import matching_stage
         from vacancies import transactions
@@ -136,6 +148,10 @@ def capture(public, private, root, snapshot, version=VERSION):
                                          params["players"][str(pid)], row["models"]["combined"])
         else:
             records[str(pid)] = challengers(row, params, inputs, prices[pid])
+    return finish_capture(private, day, version, info, raw, records)
+
+
+def finish_capture(private, day, version, info, raw, records):
     if len(records) != info["free"] or day != pacific_today().isoformat():
         raise ValueError("Incomplete shadow day")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -304,7 +320,11 @@ def run(root, snapshot=None):
             write_report(root/"competition-report.md", summary + impacts(root, snapshot, batch))
             capture(public, private, root, snapshot, PREFERENCES)
             write_report(root/"preferences-report.md", stage_report(public, private, today, snapshot, PREFERENCES))
-            write_report(root/"model-versions.md", version_report(public, private, today))
+            try:
+                capture(public, private, root, snapshot, OPENINGS)
+                write_report(root/"openings-report.md", stage_report(public, private, today, snapshot, OPENINGS))
+            finally:
+                write_report(root/"model-versions.md", version_report(public, private, today))
     print("Saved private signing research reports in data/")
 
 
