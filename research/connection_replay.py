@@ -89,20 +89,21 @@ def replay(key,rows,previous,finance,placebo,events):
     return result
 
 
-def run():
+def build_cases(extend=None):
+    """Reuse the same chronological inputs for fixed tests and trained rankers."""
     seasons={y:read(y) for y in range(2021,2026)}
     history=memberships()
-    traits=expanded_profiles(load(folder)[1])
+    evidence,original=load(folder)
+    traits=expanded_profiles(original)
     books,_=prepare(seasons)
     boards={market:project_all(market=="winter",seasons)[0] for market in ("winter","deadline")}
-    frozen=locked(folder,OPENINGS)["destinations"]
-    finance=locked(folder,FINANCE)
     result=dict(rosters=history[2],duplicates=history[3],openings=OPENINGS,
                 spending=FINANCE,tasks={},matches={})
     for market in ("signing","winter","deadline"):
         signing=market=="signing"
         study=locked(folder,ARTIFACTS[market])
-        data=signing_cases(study) if signing else trade_cases(study,market)
+        designs={} if extend else None
+        data=signing_cases(study,designs=designs) if signing else trade_cases(study,market,designs=designs)
         board=boards["winter" if signing else market]
         past=prior_moves(market,seasons,boards,traits)
         result["matches"][market]=len(past)
@@ -112,7 +113,7 @@ def run():
             roster = season_rows(2026,market,seasons)[3]
             event_ids.update({(2026,pid):move[2] for _,pid,_,move in roster if move})
         groups=defaultdict(list)
-        placebo=[]
+        placebo=None if extend else []
         for task,model,year,pid,day,clubs,y,base in data:
             if model=="need" or (task=="away" and model=="combined"):
                 continue
@@ -127,18 +128,28 @@ def run():
                 current[r.club].add(i)
             z,n=features(player,buyers,history,past,current,None if full else placebo)
             opening=candidate_features(board[year],market,year,pid,clubs,day,seasons)
+            money={}
             if market!="deadline":
                 cutoff=day if signing else f"{year}-11-01"
                 _,money=signals(seasons,books,year,pid,cutoff,clubs,not signing)
                 spend=money["habits"]
             else:
                 spend=np.zeros(len(clubs))
+            if extend:
+                extend(z,player,market,day,buyers,designs[year,pid],opening,money,seasons,books,evidence)
             groups[task+"/"+model].append((year,pid,clubs,y,base,
                 opening["updated" if signing else "projected"],spend,
                 clubs.index(origin) if full else -1,n,z))
         for key,rows in groups.items():
             events=[] if signing else [event_ids[r[0],r[1]] for r in rows]
-            result["tasks"][key]=replay(key,rows,frozen[key],finance,placebo,events)
+            yield key,rows,events,placebo,result
+
+
+def run():
+    frozen=locked(folder,OPENINGS)["destinations"]
+    finance=locked(folder,FINANCE)
+    for key,rows,events,placebo,result in build_cases():
+        result["tasks"][key]=replay(key,rows,frozen[key],finance,placebo,events)
     print(write(folder,"connections-v1",result))
 
 

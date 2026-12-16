@@ -25,7 +25,7 @@ def alignment(history, player, traits, clubs, market, shrink):
     return result
 
 
-def signing_cases(frozen):
+def signing_cases(frozen, *, designs=None):
     import numpy as np
     from landing import CLUBS
     from signing_benchmark import inputs
@@ -37,6 +37,8 @@ def signing_cases(frozen):
     for year, dest, home, pid, day, x in rows:
         if year == 2021:
             continue
+        if designs is not None:
+            designs[year,pid] = x
         weights = frozen["folds"][str(year)]["weights"]
         base = x[:, :25] @ weights["full/combined"]
         yield "full", "combined", year, pid, day, CLUBS, dest, base
@@ -50,7 +52,7 @@ def signing_cases(frozen):
         yield "away", "rolling", year, pid, day, clubs, y, np.delete(rolling, home)
 
 
-def trade_cases(frozen, market, *, risk_rows=None, missing=None):
+def trade_cases(frozen, market, *, risk_rows=None, missing=None, designs=None):
     import numpy as np
     from landing import CLUBS, read
     from trade_benchmark import season_rows
@@ -70,6 +72,8 @@ def trade_cases(frozen, market, *, risk_rows=None, missing=None):
         for _, pid, source, x, dest in buyers:
             if year == 2021:
                 continue
+            if designs is not None:
+                designs[year,pid] = x
             clubs = [c for c in CLUBS if c != source]
             for name in (("control", "need") if market == "winter" else ("need", "pressure")):
                 cols = data["models"][name][0]
