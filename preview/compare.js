@@ -171,6 +171,138 @@ function historyPanel(subjects,club){
   return box;
 }
 
+// Only these public, visible settings can leave the page. Browser state is never serialized.
+const PairShare=(()=>{
+  const fields=["basis","scope","window"];
+  const weight=n=>Number.isFinite(n)&&n>=1&&n<=10;
+  function link(club){
+    const q=new URLSearchParams({a:profileKey(pair[0]),b:profileKey(pair[1]),club:String(club),
+      day:snapshot.dates[dateIndex],season:String(snapshot.season),profile:preset});
+    for(const id of fields)q.set(id,$(id).value);
+    if(preset==="custom")q.set("stat",custom);
+    if(preset==="blend")for(const g of selectedGroups)q.append("mix",g.key+"~"+g.weight);
+    for(const group of metricGroups(role)){
+      for(let i=0;i<group.count;i++){
+        const key=group.key+":"+i;
+        if(adjustments[key]!=null&&adjustments[key]!==1)q.append("w",key+"~"+adjustments[key]);
+      }
+    }
+    return location.origin+location.pathname+"#compare/v1?"+q;
+  }
+
+  function decode(part){
+    if(!part.startsWith("v1?")||part.length>16000)return;
+    const q=new URLSearchParams(part.slice(3));
+    const ids=["a","b"].map(k=>q.get(k));
+    const picked=ids.map(id=>players.find(p=>p.discoverable!==false&&p.role!=="Unknown"&&profileKey(p)===id));
+    const club=q.get("club"),day=snapshot.dates.indexOf(q.get("day"));
+    if(!picked.every(Boolean)||ids[0]===ids[1]||!Object.hasOwn(orgs,club))return;
+    if(day<0||q.get("season")!==String(snapshot.season))return;
+    for(const id of fields)if(![...$(id).options].some(o=>o.value===q.get(id)))return;
+    const r=picked[0].role===picked[1].role?picked[0].role:"All roles";
+    const key=q.get("profile"),groups=[],weights={};
+    const allowed=r==="All roles"?["season"]:blendChoices(r);
+    const pitchesAllowed=r!=="Hitter"&&r!=="All roles"?Object.keys(pitches).flatMap(p=>[p,"release_"+p]):[];
+    if(key==="blend"&&r!=="All roles"){
+      for(const item of q.getAll("mix")){
+        const [name,value,...extra]=item.split("~");
+        if(extra.length||!allowed.includes(name)||groups.some(g=>g.key===name)||!weight(+value))return;
+        groups.push({key:name,weight:+value});
+      }
+      if(!groups.length)return;
+    }else if(key==="custom"&&r!=="All roles"){
+      const stat=q.get("stat");
+      if(!stat||!stat.includes(":"))return;
+      const [kind,k]=stat.split(":");
+      const found=["bio:height","bio:weight","bio:birth"].includes(stat)||players.some(p=>p.role===r&&
+        ((kind==="fg"||kind==="stats")&&stat===kind+":"+k&&Object.hasOwn(p[kind]||{},k)||
+         kind==="track"&&trackingKeys(p).includes(stat)));
+      if(!found)return;
+    }else if(!allowed.includes(key)&&!pitchesAllowed.includes(key))return;
+    const validKeys=new Set();
+    for(const g of groups.length?groups:[{key}]){
+      const count=g.key==="custom"?1:info(g.key,r)[1].split("|").length;
+      for(let i=0;i<count;i++)validKeys.add(g.key+":"+i);
+    }
+    for(const item of q.getAll("w")){
+      const [name,value,...extra]=item.split("~");
+      if(extra.length||!validKeys.has(name)||!weight(+value)||Object.hasOwn(weights,name))return;
+      weights[name]=+value;
+    }
+    return {q,picked,club,day,key,groups,weights};
+  }
+
+  function open(part){
+    const data=decode(part);
+    if(!data){
+      history.replaceState(null,"","#compare");
+      pair.fill(null);
+      navigate("compare",false,true);
+      const notice=element("p","This comparison is unavailable. Check the roster date, player roles or metrics and choose a new pair.","empty");
+      notice.setAttribute("role","alert");
+      $("pairBoard").replaceChildren(notice);
+      return;
+    }
+    const {q,picked,club,day,key,groups,weights}=data;
+    pair.splice(0,2,...picked);
+    navigate("compare",false,true,part,()=>{
+      setDate(day);
+      for(const id of fields)$(id).value=q.get(id);
+      $("pairClub").value=club;
+      preset=key;adjustments=weights;selectedGroups=groups;
+      if(key==="blend")buildBlend();
+      if(key==="custom")custom=q.get("stat");
+    });
+  }
+
+  function actions(club,matches){
+    return shareActions("comparison",()=>link(club),"Link copied · includes the roster date and stat weights.",
+      button("Download card",()=>download(club,matches)));
+  }
+
+  function download(club,matches){
+    const ns="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(ns,"svg");
+    function add(name,attrs,text,parent=svg){
+      const item=document.createElementNS(ns,name);
+      for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v);
+      if(text!=null)item.textContent=text;
+      parent.append(item);return item;
+    }
+    svg.setAttribute("viewBox","0 0 900 500");
+    svg.setAttribute("width","900");svg.setAttribute("height","500");
+    svg.setAttribute("role","img");svg.setAttribute("aria-labelledby","title description");
+    const label=i=>matches[i]?matches[i].score.toFixed(1)+" / 100":"Unrated";
+    add("title",{id:"title"},pair.map(p=>p.name).join(" vs ")+" · "+orgs[club]);
+    add("desc",{id:"description"},pair.map((p,i)=>p.name+" "+p.role+" "+label(i)).join(". ")+". Fit measures percentile similarity.");
+    add("rect",{width:900,height:500,fill:"#101b22"});
+    function text(x,y,content,size,color="#f1f5fa",max=800,parent=svg){
+      const attrs={x,y,fill:color,"font-family":"system-ui, sans-serif","font-size":size,"font-weight":size>=24?650:450};
+      if(content.length*size*.61>max)Object.assign(attrs,{textLength:max,lengthAdjust:"spacingAndGlyphs"});
+      add("text",attrs,content,parent);
+    }
+    const accent="#92e6ca",muted="#b8c9d3";
+    text(44,48,"BASEBALL TRENDS   /   PLAYER FIT",17,accent);
+    text(44,103,orgs[club],37);
+    text(44,139,[snapshot.dates[dateIndex]+" roster",info(preset,role)[0],$("basis").selectedOptions[0].text].join("  ·  "),19,muted);
+    pair.forEach((p,i)=>{
+      const y=204+i*102;
+      text(44,y,p.name,27,"#f1f5fa",570);
+      text(44,y+32,[p.role,p.level,p.performanceYear||snapshot.season,p.sample!=null?p.sample+(p.role==="Hitter"?" PA":" BF"):"Sample unavailable"].join("  ·  "),17,muted,525);
+      text(660,y,label(i),28,accent,190);
+      add("rect",{x:44,y:y+51,width:810,height:7,rx:3,fill:"#304450"});
+      if(matches[i])add("rect",{x:44,y:y+51,width:8.1*matches[i].score,height:7,rx:3,fill:accent});
+    });
+    text(44,411,"Fit measures similarity to club percentiles. Higher means closer. Scores are not odds.",17,muted);
+    const anchor=add("a",{href:link(club)});
+    text(44,458,"Baseball Trends · Open comparison, weights and data sources ↗",19,accent,810,anchor);
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml"}));
+    const a=element("a");a.href=url;a.download="baseball-trends-fit-"+club+"-"+snapshot.dates[dateIndex]+".svg";
+    a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  return {open,actions};
+})();
+
 function renderPair(){
   const board=$("pairBoard");
   board.replaceChildren();
@@ -199,7 +331,8 @@ function renderPair(){
       button("Player profile",()=>pickPlayer(p)));
     cards.append(card);
   }
-  left.append(cards);
+  left.append(cards,PairShare.actions(id,matches));
+  if(dateIndex!==latestDate)left.append(element("small","Roster "+snapshot.dates[dateIndex]+" · season metrics from the latest snapshot."));
   if(role==="All roles")left.append(element("p","Each player is compared with their own role. Hitter power and pitcher home run rate are different stats."));
   const table=element("table"),head=table.createTHead().insertRow();
   head.append(element("th","Stat"),...pair.map(p=>linkedText("th",p.name,p)));

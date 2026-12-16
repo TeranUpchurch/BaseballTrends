@@ -941,7 +941,7 @@ const FanDesk=(()=>{
     const key=profileKey(p),edit=scenarios[key];
     if(terms[p.id]?.pv>0&&v?.years&&!edit&&edits[key]==null){
       const rate=assumptions.retained?.[key]||0;
-      const choices=[0,10,25,50,75,100].map(n=>[n,n+"%"]);
+      const choices=retentionRates.map(n=>[n,n+"%"]);
       const menu=select("Retain base pay for "+p.name,choices,rate,n=>{
         assumptions.retained={...assumptions.retained,[key]:Number(n)};
         draw();
@@ -1117,6 +1117,53 @@ const FanDesk=(()=>{
     panel.append(details);
     return panel;
   }
+  const retentionRates=[0,10,25,50,75,100];
+  function tradeLink(){
+    const q=new URLSearchParams({day:snapshot.dates[latestDate],season:String(season),a:sides[0],b:sides[1],
+      price:String(assumptions.price??9),outlook:String(assumptions.prospects??1)});
+    for(const i of [0,1])for(const p of packages[i]){
+      const key=profileKey(p);
+      q.append("side"+i,key+"~"+(assumptions.retained?.[key]||0));
+    }
+    return location.origin+location.pathname+"#trade/v1?"+q;
+  }
+  function openTradeLink(part){
+    const fail=message=>{
+      history.replaceState(null,"","#trade");
+      navigate("trade",false,true);
+      const alert=node("p",message+" No shared trade was loaded.","officeNote");
+      alert.setAttribute("role","alert");box().prepend(alert);
+    };
+    if(!part.startsWith("v1?")||part.length>4096)return fail("Invalid trade link.");
+    const q=new URLSearchParams(part.slice(3));
+    const teams=[q.get("a"),q.get("b")],price=Number(q.get("price")),prospects=Number(q.get("outlook"));
+    if(!teams.every(clubs)||teams[0]===teams[1]||![7,9,11].includes(price)||![.6,1,1.4].includes(prospects))
+      return fail("Invalid clubs or trade assumptions.");
+    const day=q.get("day");
+    if(!snapshot.dates.includes(day)||q.get("season")!==String(season))
+      return fail("This trade’s source date is no longer available.");
+    const draft=[[],[]],ids=new Set(),retained={};
+    for(const i of [0,1]){
+      const items=q.getAll("side"+i);
+      if(!items.length||items.length>12)return fail("A trade needs 1–12 players per team.");
+      for(const item of items){
+        const [key,percent,...extra]=item.split("~");
+        const p=players.find(x=>profileKey(x)===key&&x.discoverable!==false);
+        if(!p||p.free||!p.activeRoster||p.members[latestDate]!==Number(teams[i])||ids.has(p.id))
+          return fail("A player changed clubs, is unavailable or appears twice.");
+        if(extra.length||!retentionRates.map(String).includes(percent)||
+           (+percent&&(!terms[p.id]?.pv||!Office.asset(p,terms,{season})?.years)))
+          return fail("Invalid or unavailable salary retention.");
+        ids.add(p.id);draft[i].push(p);
+        if(+percent)retained[key]=+percent;
+      }
+    }
+    sides=teams;packages=draft;levels=["MLB","MLB"];assumptions={season,price,prospects,retained};
+    edits={};scenarios={};offerUndo=null;
+    navigate("trade",false,true,part);
+    const notice=node("p","Shared proposal · "+day+". Values use the current "+snapshot.dates[latestDate]+" snapshot. Your saved trade is unchanged.","officeNote");
+    box().prepend(notice);
+  }
   function trade(){
     const deal=state.deal;
     if(deal){
@@ -1188,6 +1235,10 @@ const FanDesk=(()=>{
         result.append(legend,meter);
       }
       result.append(button(state.deal?"Replace saved trade":"Save trade",storeDeal,"fanPrimary"));
+      if(packages.flat().some(p=>edits[profileKey(p)]!=null||scenarios[profileKey(p)]))
+        result.append(node("small","Custom contracts and values stay private. Reset estimates to share a link."));
+      else if(packages.some(side=>side.length>12))result.append(node("small","Links support up to 12 players per team."));
+      else result.append(shareActions("trade",tradeLink,"Link copied · players, teams, outlook, price and retention only."));
       for(const i of [0,1]){
         const id=sides[i],incoming=packages[1-i],outgoing=packages[i];
         const stats=node("div",null,"fanStats");
@@ -1231,5 +1282,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub,clubBrief,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,start,openClub,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

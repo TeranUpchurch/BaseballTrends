@@ -474,8 +474,8 @@ function metricMenu() {
   customSelect.showChoice(choice[1],choice[3]);
   customBuild(custom);
 }
-function blendChoices() {
-  if(role==="Hitter")return ["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","defense","versatility"];
+function blendChoices(forRole=role) {
+  if(forRole==="Hitter")return ["season","tracked","quality","decisions","zonecontact","trajectory","balltypes","expectedContact","peakEV","production","value","expected","batpath","spray","baserunning","speed","defense","versatility"];
   const keys=["season","runprevention","command","misses","allowed","fastball","extensionAll","delivery","arm","trajectory","balltypes","expectedContact","value","stuff"];
   for(const pitch of Object.keys(pitches))for(const trait of ["shape","velocity","extension","spin",...Object.keys(pitchDetails)])keys.push(trait+"_"+pitch);
   for(const fast of ["FF","SI","FC"])for(const secondary of ["CU","KC","SL","ST","CH","FS"])keys.push("separation_"+fast+"_"+secondary);
@@ -1695,6 +1695,8 @@ function routeFromHash(){
   if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
   const [section,key]=location.hash.slice(1).split("/");
   let unresolved="";
+  if(section==="compare"&&key){PairShare.open(key);return;}
+  if(section==="trade"&&key){FanDesk.openTradeLink(key);return;}
   if(section==="player"&&key){
     active=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);
     if(!active&&/^\d+$/.test(key)){

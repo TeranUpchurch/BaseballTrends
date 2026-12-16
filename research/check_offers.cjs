@@ -7,6 +7,7 @@ const assert=require("node:assert/strict");
   try{
     const p=await browser.newPage({viewport:{width:390,height:850},colorScheme:"dark"});
     p.setDefaultTimeout(15000);
+    await p.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
     await p.goto((process.env.BT_TEST_BASE||"http://127.0.0.1:53325/")+"#trade");
@@ -32,6 +33,7 @@ const assert=require("node:assert/strict");
     await p.locator(".fanGrid .fanHits button").filter({hasText:name}).first().click();
     const build=p.locator(".returnBuilder summary").first(),option=p.locator(".returnOption button");
     await build.click();
+    await option.nth(2).waitFor();
     assert.equal(await option.count(),3);
     for(const width of [320,390,768,1380]){
       await p.setViewportSize({width,height:850});
@@ -56,6 +58,21 @@ const assert=require("node:assert/strict");
     await build.click();
     await option.first().click();
     assert.equal(await p.locator(".incentive").filter({hasText:"Fixed pay retained"}).count(),2);
+    await p.getByText("Copy trade link",{exact:true}).click();
+    const link=await p.getByLabel("Trade link",{exact:true}).inputValue();
+    const remote=await browser.newPage();
+    remote.setDefaultTimeout(15000);
+    remote.on("pageerror",e=>errors.push(e.message));
+    await remote.goto(link);
+    await remote.getByText("Shared proposal",{exact:false}).waitFor();
+    assert.deepEqual(await remote.locator(".incentive").allInnerTexts(),await p.locator(".incentive").allInnerTexts());
+    assert.equal(await remote.getByText("Load saved trade",{exact:false}).count(),0);
+    for(const bad of [link.replace("%7E50","%7E200"),link.replace("a="+a,"a="+b),link.replace(/day=[^&]+/,"day=1900-01-01")]){
+      assert.notEqual(bad,link);
+      await remote.goto(bad);
+      await remote.getByText("No shared trade was loaded.",{exact:false}).waitFor();
+      assert(remote.url().endsWith("#trade"));
+    }
     await p.getByText("Save trade",{exact:true}).click();
     await p.reload();
     await p.getByText("Load saved trade",{exact:false}).click();

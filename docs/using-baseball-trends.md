@@ -48,6 +48,12 @@ Try **Mariners free agents**, **OPS**, **WAR**, **95 mph** or **free agent power
 
 [Stat search](https://baseballtrends.pages.dev/#finder) offers editable quick searches and MLB leaderboards. Select **Copy search link** to share a live query. See [fan workflows, research and sample rules](fan-search.md).
 
+## Share a comparison or trade
+
+Choose two players in Head-to-head, select the comparison club and adjust **Rank by**. **Copy comparison link** includes the displayed club, player roles, roster date, scope, acquisition window and weights. **Download card** saves an accessible SVG with the two scores, performance seasons, samples and a link to reopen the comparison. The link uses the latest available performance data. Past roster dates only change the comparison rosters. An unavailable date, profile or metric requires a new comparison.
+
+In Trade simulator, **Copy trade link** shares up to 12 players per team, the price per WAR, prospect outlook and retention percentages. Manual values and custom contract terms stay private and disable sharing. A viewer uses current valuations and must explicitly save the trade to keep it. Changed ownership, missing players and invalid settings prevent loading. A link can be read by anyone who receives it. It excludes browser preferences, watchlists, search history and private edits.
+
 ## Compare and rank
 
 On [Free agents](https://baseballtrends.pages.dev/#market), choose a team directly in **Rank free agents for**. **Sort by** supports projected contract, annual value, projected WAR, observed WAR, salary, age, sample size and role-specific statistics. Missing values sort last. The contract estimate multiplies FanGraphs crowd median years by median annual value. See [FanGraphs’ tracker guide](https://blogs.fangraphs.com/the-2027-free-agent-tracker-is-here/).

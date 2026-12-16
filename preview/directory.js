@@ -1,5 +1,29 @@
 "use strict";
 
+// Copy only an explicitly constructed public URL. Fall back to a selected field.
+function shareActions(label,makeURL,success,extra){
+  const bar=element("div",null,"pairShare"),status=element("small");
+  status.setAttribute("role","status");
+  const copy=button("Copy "+label+" link",async()=>{
+    const url=makeURL();
+    bar.querySelector("input")?.remove();
+    try{
+      await navigator.clipboard.writeText(url);
+      status.textContent=success;
+    }catch{
+      const input=element("input");
+      input.readOnly=true;input.value=url;
+      input.setAttribute("aria-label",label[0].toUpperCase()+label.slice(1)+" link");
+      status.textContent="Select and copy this link.";
+      bar.append(input);input.focus();input.select();
+    }
+  });
+  bar.append(copy);
+  if(extra)bar.append(extra);
+  bar.append(status);
+  return bar;
+}
+
 // Current-only signals must never be presented as historical roster facts.
 function profileContext(p,openBio){
   const line=element("div",null,"profileContext");

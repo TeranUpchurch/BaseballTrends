@@ -32,7 +32,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage and recovery drill complete · measure accessibility and performance | Start basic checks with A1 |
 | 6 · F | Trade simulator | Two-team suggestions, retention and proxy replay on dev | Verify first post-release package archive | D handoffs and E contract checks |
-| 7 · G | Discovery and sharing | Hash routes, static Pages export and CSV exist | Reproducible public links and share cards | Stable route and privacy contract |
+| 7 · G | Discovery and sharing | Comparison, search and trade links plus SVG on dev | Static discovery pilot | Stable route and privacy contract |
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
 
@@ -195,9 +195,9 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 ## G · Discovery and sharing
 
-- [ ] Define stable player, team, comparison, search and trade URLs. Preserve old hash links. Round-trip selected season, role, weights and filters. Handle missing IDs, changed clubs and unavailable dates explicitly.
+- [x] Define stable player, team, comparison, search and trade URLs. Preserve old hash links. Round-trip selected season, role, weights and filters. Handle missing IDs, changed clubs and unavailable dates explicitly.
 - [ ] Pilot indexable team pages and a small player sample. Verify canonical URLs, metadata, sitemap, keyboard access and deployment size before scaling. Keep [the existing free host](docs/launch.md) until a separate domain decision.
-- [ ] Create accessible downloadable comparison cards with a date, sample, metric definitions, attribution and a link back. Make sharing explicit. Exclude private lists, browsing history and local identifiers.
+- [x] Create accessible downloadable comparison cards with a date, sample, metric definitions, attribution and a link back. Make sharing explicit. Exclude private lists, browsing history and local identifiers.
 - [ ] Start with usability tests. If analytics are enabled later, measure aggregate briefing opens, evidence clicks, completed comparisons and failed loads. Do not infer individual retention from raw page views.
 
 **Exit check.** Open a shared link in a clean browser and reproduce the intended public state. Confirm malformed links have safe fallbacks and private data never appears in the URL or preview.
@@ -244,6 +244,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-16 | G · [explicit comparison and trade sharing](docs/using-baseball-trends.md#share-a-comparison-or-trade) | Clean Chrome contexts restored comparison scores, custom weights and retained pay. Invalid dates and settings failed safely. SVG parsed without scripts. Passed together with all 30 club handoffs on the split export. | Pilot static club and player pages |
 | 2026-12-16 | F · private offer archive | Matched 7,782 player-role estimates and 270 position summaries on December 13. Four synthetic checks cover prior-only replay, missing boards, privacy, revision and salary inputs. | G explicit comparison sharing while awaiting future captures |
 | 2026-12-16 | F · [two-team return builder](docs/trades.md#build-a-return) | Browser scenario, fan, exchange and lab checks passed. 145 historical packages, 206 covered directions. Weak return retrieval. | Archive reproducible package inputs before broadening |
 | 2026-12-15 | E · [coverage and recovery](docs/coverage.md) | Tested Dec 13 and 15 snapshots, three unlabeled Rookie profiles, two simulated bad refreshes, one offline rollback. No live deployment. | Accumulate three comparable days and test mobile accessibility |

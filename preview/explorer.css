@@ -814,3 +814,8 @@ html:has(.statBrowser[open]){overflow:hidden}
 .returnOption button{justify-self:start;min-height:42px;margin-top:5px}
 .returnBuilder .officeBreak{margin-bottom:0}
 .returnBuilder summary{cursor:pointer;overflow-wrap:anywhere}
+
+.pairShare{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:14px}
+.pairShare button{flex:1 1 auto;min-height:42px;padding:8px 12px;font-size:.85rem}
+.pairShare input,.pairShare small{flex-basis:100%;min-width:0;max-width:100%}
+.pairShare small:empty{display:none}
