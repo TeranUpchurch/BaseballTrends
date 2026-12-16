@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**Next · C2 relationships and similar moves.** Test prior affiliations and historical player comparisons against the same held-out decisions. [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
+**Next · C2 ranking methods.** Compare regularized conditional choice, shallow trees and calibrated blends on identical decisions. Keep seller-to-buyer history separate from deadline roster overlap. [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -28,7 +28,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
-| 3 · C | Predictions | C2 market replay complete · rankings unchanged | C2 prior relationships and comparable moves | Frozen inputs and prior-only training |
+| 3 · C | Predictions | C2 affiliation replay complete · rankings unchanged | C2 ranking methods | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Search, rankings, studies and team tools exist | Connected player and club overviews | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage report and safe recovery drill | Start basic checks with A1 |
 | 6 · F | Trade simulator | Needs, partners, valuations and manual packages exist | Explainable two-team package generation | D handoffs and E contract checks |
@@ -129,6 +129,8 @@ The four-winter replay covers **460 free agents who changed teams**. The rolling
 - [x] Recover small samples, multi-club players and older measurements. Usable trade preference scores rose from 375 to 567 of 786. Separate trade risk from destination accuracy.
 - [x] [Test affordability](docs/affordability.md) on the same rolling switches with and without updated openings. Primary adjustment adds 0.10 logit per standardized unit of payroll room after estimated arbitration and commitments, scaled by projected price and blended across projected term. Compare guarantees, spending tendencies and annual-only alternatives. Keep missing price cases. Validate contract projections separately.
 - [x] [Test candidate-specific competition](docs/market-competition.md) on all 460 switches and 552 signings. Primary comparison adds +0.10 logits per standard deviation of unmet demand (similar departures less signings and buyer-weighted remaining supply) to openings. Freeze same-day moves out. Test spending, price, recency and supply separately.
+- [x] [Test prior MLB ties](docs/connections.md) (1.5× odds for a former club in the previous eight completed seasons), repeat acquisitions (+0.10 logit per standardized excess among the ten closest same-market, same-role movers) and their sum on openings. Hold out each decision year, exclude the subject from peers and preserve the original team's probability. Separate switches, all signings, winter trades and deadline trades. Compare role volume, dated organizational ties and prior roster overlap.
+- [ ] Freeze and validate directional trade counts for winter, roster overlap for July and the raw-neighbor blend on new deals. Keep package-weighted scores. Agent ties and geographic preference remain untested.
 - [ ] Validate multiyear spending and prior dollars on fresh decisions. Add timestamped arbitration, tax payroll and option information before interpreting financial capacity literally.
 - [ ] Score dated primary and shared positions as signings resolve. Audit dated option decisions and internal replacements before attributing gaps to external demand. The 2022 query returned a 2026 load date, so historical results use reconstructed workloads.
 - [ ] For trades, add standings and playoff odds as observed at the cutoff, control years, salary, positional gaps, seller needs and buyer return assets. Evaluate the likelihood of moving separately from the buyer ranking. Keep deadline and offseason results visible.
@@ -232,6 +234,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-15 | C2 experiment 5 · [prior affiliations and comparable players](docs/connections.md) | Former-club weighting lost nine switch picks. Directional deal history raised winter buyer hits from 18 to 25. Deadline overlap raised 21 to 27. | Validate exploratory gains on new trades and compare ranking methods |
 | 2026-12-15 | C2 experiment 4 · [market competition](docs/market-competition.md) and [MiLB spray](docs/minor-spray.md) | First choices declined 29 to 24, top-five hits rose 116 to 125. Added a private daily needs breakdown and MLB, MiLB and Both chart controls. | Hold rankings fixed and test prior affiliations |
 | 2026-12-15 | C2 experiment 3 · [payroll and term](docs/affordability.md) | 28 vs 29 departure picks with average room, 31 with spending habits. Updated 30 park outlines and added TB/100 sorting. | Keep experiments private and test remaining alternatives |
 | 2026-12-15 | C2 experiment 2 · historical replay complete | [Rolling departures gained four first choices, trade results mixed](docs/playing-time.md) | Score live charts privately and test affordability |

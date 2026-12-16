@@ -3,6 +3,7 @@
 | Guide | Contents |
 | --- | --- |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [Connections and repeat acquisitions](connections.md) | Former clubs, nearest acquisitions, roster overlap and deal-level evaluation |
 | [Market competition](market-competition.md) | Earlier signings, remaining substitutes, team needs and historical scores |
 | [Minor league spray charts](minor-spray.md) | Triple-A and Florida State League coverage, filtering and park comparisons |
 | [Affordability](affordability.md) | Payroll flexibility, contract projections and spending tendencies |
