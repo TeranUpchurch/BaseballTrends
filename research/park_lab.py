@@ -34,6 +34,18 @@ def parks():
             layout[org]=[round(r[k+"_"+side],1) for k in ("distance","height") for side in ("lf_line","lf_gap","cf","rf_gap","rf_line","deepest" if k=="distance" else "highest")]
     assert sorted(layout)==CLUBS
     adj={int(r["player_id"]):[int(r[k]) for k in CODES] for r in leaderboard("parks.html") if r["cat"]=="adj_xhr" and int(r["year"])==2026}
+    cells,sums,balls=reference()
+    print("Contact rows",sum(map(len,balls.values())),len(adj),flush=True)
+    out={}
+    for pid,events in balls.items():
+        if len(events)<30:continue
+        split=effects_for([p for p,_ in events],events,cells,sums)
+        out[pid]=[adj.get(pid),split,[p for p,_ in events]]
+    if len(out)<450:raise ValueError("Missing contact cache")
+    return dict(layout=layout,batters=out)
+
+
+def reference():
     cells=defaultdict(Counter)
     sums=defaultdict(Counter)
     balls=defaultdict(list)
@@ -50,37 +62,38 @@ def parks():
                 for c in (org,0):
                     cells[k][c]+=1
                     sums[k][c]+=p[-1]
-    print("Contact rows",sum(map(len,balls.values())),len(adj),flush=True)
-    out={}
-    for pid,events in balls.items():
-        if len(events)<30:continue
-        own=defaultdict(Counter)
-        tb=defaultdict(Counter)
-        for p,c in events:
-            k=bucket(p)
-            for team in (0,c):
-                own[k][team]+=1
-                tb[k][team]+=p[-1]
-        # Keep a compact decomposition by five spray sectors and six launch bands.
-        counts=Counter((bucket(p),min(4,(p[0]+45)//18)*6+max(0,min(5,p[3]//10+1))) for p,_ in events)
-        effects=[]
-        for club in CLUBS:
-            parts=[0.0]*30
-            for (k,slot),weight in counts.items():
-                count=own[k]
-                n=cells[k][0]-count[0]
-                if n<30:continue
-                avg=(sums[k][0]-tb[k][0])/n
-                local=cells[k][club]-count[club]
-                # Shrink each park cell toward the league, excluding the hitter.
-                parts[slot]+=weight*(sums[k][club]-tb[k][club]-local*avg)/(local+25)
-            effects.append(parts)
-        center=[sum(col)/len(CLUBS) for col in zip(*effects)]
-        # Thousandths of a total base. Zero is the mean park for the same contact.
-        split=[[round((v-m)*1000) for v,m in zip(parts,center)] for parts in effects]
-        out[pid]=[adj.get(pid),split,[p for p,_ in events]]
-    if len(out)<450:raise ValueError("Missing contact cache")
-    return dict(layout=layout,batters=out)
+    return cells,sums,balls
+
+
+def effects_for(points, events, cells, sums):
+    """Compare measured contact to MLB park cells, excluding this batter's MLB outcomes."""
+    own=defaultdict(Counter)
+    tb=defaultdict(Counter)
+    for p,c in events:
+        k=bucket(p)
+        for team in (0,c):
+            own[k][team]+=1
+            tb[k][team]+=p[-1]
+    # Keep a compact decomposition by five spray sectors and six launch bands.
+    counts=Counter((bucket(p),min(4,(p[0]+45)//18)*6+max(0,min(5,p[3]//10+1))) for p in points)
+    effects=[]
+    for club in CLUBS:
+        parts=[0.0]*30
+        for (k,slot),weight in counts.items():
+            count=own[k]
+            n=cells[k][0]-count[0]
+            if n<30:continue
+            avg=(sums[k][0]-tb[k][0])/n
+            local=cells[k][club]-count[club]
+            # Shrink each park cell toward the league, excluding the hitter.
+            parts[slot]+=weight*(sums[k][club]-tb[k][club]-local*avg)/(local+25)
+        effects.append(parts)
+    center=[sum(col)/len(CLUBS) for col in zip(*effects)]
+    # Thousandths of a total base. Zero is the mean park for the same contact.
+    split=[[round((v-m)*1000) for v,m in zip(parts,center)] for parts in effects]
+    return split
+
+
 if __name__=="__main__":
     data=parks()
     (CACHE/"parks.json").write_text(json.dumps(data,separators=(",",":")))

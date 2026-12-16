@@ -81,6 +81,15 @@ class DatedChartTests(unittest.TestCase):
         self.assertAlmostEqual(sum(v for c,v in result["shared_slots"]), 1.)
         self.assertEqual(dict(result["primary_slots"])[109], .3)
 
+    def test_remaining_demand_counts_only_external_candidates(self):
+        from dated_openings import demand_report
+        params = dict(clubs=self.clubs,roster={"7":[109,"C"],"8":[108,"C"]})
+        batch = {k:{"shared_slots":[[108,.3],[109,.4],[110,.3]]} for k in params["roster"]}
+        events = [("2026-12-15",1,7,"Signed as Free Agent",108,0)]
+        text = demand_report(self.context,self.day,params,batch,{"7":"External","8":"Local"},events)
+        self.assertIn("| LAA | C |",text)
+        self.assertIn("| 0 | 1 | External |",text)
+
     def test_reject_invalid_chart(self):
         row = self.context["clubs"]["109"]["depth"][0]
         for k, v in [("loaddate","2026-12-15"), ("loaddate","2026-12-01"), ("mlbamid",1),

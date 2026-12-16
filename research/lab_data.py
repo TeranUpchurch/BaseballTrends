@@ -26,6 +26,20 @@ def validate(data):
             require((nullable and x is None) or (type(x) in (int, float) and math.isfinite(x)))
 
     expected=(*TABLES,"position","mechanics") if "position" in data else TABLES
+    if "minorParks" in data:
+        expected=(*expected,"minorParks")
+        fields(data["minorParks"], ("batters",))
+        for aaa, delta, balls in rows(data["minorParks"]["batters"]):
+            require(type(aaa) is int and 0<=aaa<=len(balls) and 30<=len(balls)<=1000)
+            require(len(delta)==30)
+            for parts in delta:
+                vector(parts,30)
+                require(all(type(v) is int for v in parts))
+            for ball in balls:
+                vector(ball,5)
+                d,r,v,a,b=ball
+                require(all(type(x) is int for x in ball) and abs(d)<=45 and 0<r<=600
+                        and 0<v<150 and abs(a)<=90 and 0<=b<=4)
     if "destinations" in data:
         expected=(*expected,"destinations")
         replay=data["destinations"]
@@ -148,5 +162,7 @@ def attach(snapshot, root):
         data["operations"]=json.loads((folder/"regimes.json").read_bytes())
     if (folder/"destinations.json").exists():
         data["destinations"]=json.loads((folder/"destinations.json").read_bytes())
+    if (folder/"minor-spray.json").exists():
+        data["minorParks"]={"batters":json.loads((folder/"minor-spray.json").read_bytes())}
     validate(data)
     snapshot["lab"] = data

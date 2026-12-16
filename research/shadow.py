@@ -322,7 +322,19 @@ def run(root, snapshot=None):
             write_report(root/"preferences-report.md", stage_report(public, private, today, snapshot, PREFERENCES))
             try:
                 capture(public, private, root, snapshot, OPENINGS)
-                write_report(root/"openings-report.md", stage_report(public, private, today, snapshot, OPENINGS))
+                from dated_openings import demand_report
+                from office import matching_stage
+                from vacancies import transactions
+                summary = stage_report(public, private, today, snapshot, OPENINGS)
+                blob = public.execute("SELECT context FROM days WHERE day=?", (today,)).fetchone()[0]
+                season = snapshot["season"]
+                params = json.loads((root/f"backtest/history/vacancy-{season}.json").read_bytes())
+                names = {str(p["id"]): p["name"].replace("|"," ") for p in snapshot["players"]
+                         if p.get("free") and p.get("forecast")}
+                brief = demand_report(json.loads(gzip.decompress(blob)), today, params,
+                                      load_day(public, private, today, OPENINGS), names,
+                                      transactions(matching_stage(snapshot, root), season))
+                write_report(root/"openings-report.md", summary+brief)
             finally:
                 write_report(root/"model-versions.md", version_report(public, private, today))
     print("Saved private signing research reports in data/")

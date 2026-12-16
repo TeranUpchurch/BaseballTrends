@@ -77,6 +77,19 @@ class ExportTest(unittest.TestCase):
             changed=build_public.pages_export(sample)
             self.assertEqual(len(set(files)-set(changed)),2)
 
+    def test_minor_contact_is_lazy_and_separate(self):
+        sample=dict(players=[],internationalPlayers=[],transactions=[],refresh={},lab={
+            "minorParks":{"batters":{"123":[111222333],"124":[444555666]}}})
+        with patch.object(build_public,"validate_snapshot"):
+            files=build_public.pages_export(sample)
+        scripts=b"".join(v for k,v in files.items() if k.startswith("data-") and k.endswith(".js"))
+        for key,row in sample["lab"]["minorParks"]["batters"].items():
+            path,=[k for k,v in files.items() if k.startswith("data-minorparks-")
+                   and key in json.loads(v)["batters"]]
+            self.assertIn(path.encode(),scripts)
+            self.assertNotIn(str(row[0]).encode(),scripts)
+            self.assertEqual(json.loads(files[path])["batters"],{key:row})
+
     def test_pages_export_only_serves_reviewed_data(self):
         sample=dict(dates=["2026-12-11"],players=[],internationalPlayers=[],transactions=[],
                     refresh={"asOf":"2026-12-11"},transactionCoverage={"asOf":"2026-12-11"})
