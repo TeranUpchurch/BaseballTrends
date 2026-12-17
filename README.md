@@ -8,6 +8,16 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 - Save players to a shortlist, compare two profiles, or export the filtered rankings as CSV.
 - Follow clubs, track players, and try multi-player deals in the trade simulator.
 
+## One-minute tour
+
+1. Open **My team** and choose a club. Inspect a recent move or need. Changes since your visit appear after a later snapshot.
+2. Open a player and switch between **Overall system** and **Acquisitions**. Use **All metrics** to explain the gap.
+3. Choose **Compare** to check a second player against that club. Try a package in the trade simulator, then check historical accuracy under Predictions.
+
+![Player fit rankings with Baltimore selected and separate fit, model share and development estimates](docs/images/player-overview.png)
+
+Development example · [Phone view](docs/images/player-phone.png) · [Trace a score, run the tests and see why a model stayed private](docs/engineering.md)
+
 ## Inside the project
 
 - [Spending patterns and player ties](docs/preferences.md) evaluates contract terms, staff histories and competitive windows.

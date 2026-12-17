@@ -2,6 +2,7 @@
 
 | Guide | Contents |
 | --- | --- |
+| [Engineering walkthrough](engineering.md) | Score trace, architecture, buyer prediction case study and test evidence |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
 | [Roster coverage and recovery](coverage.md) | Private coverage diagnostics, guardrails and offline rollback rehearsal |
 | [Reported interest](reported-interest.md) | Manual evidence review, cutoff controls and coverage limits |

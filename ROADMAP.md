@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**C3 · Prospective review.** [C2 reported interest](docs/reported-interest.md) gained one first choice across 23 signings. July coverage insufficient. Keep public and daily models unchanged. [Private matched review](docs/prospective.md#c3-private-release-review) implemented. December 16 capture verified for 90 of 90 free agents. Keep collecting outcomes. [Directory pilot](docs/development.md#directory-pilot) validated locally. Next build a reproducible portfolio walkthrough. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
+**C3 · Prospective review.** [C2 reported interest](docs/reported-interest.md) gained one first choice across 23 signings. July coverage insufficient. Keep public and daily models unchanged. [Private matched review](docs/prospective.md#c3-private-release-review) implemented. December 16 capture verified for 90 of 90 free agents. Keep collecting outcomes. [Directory pilot](docs/development.md#directory-pilot) validated locally. [Portfolio walkthrough](docs/engineering.md) complete on dev. Next audit international identities and roster evidence. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -33,7 +33,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage and recovery drill complete · measure accessibility and performance | Start basic checks with A1 |
 | 6 · F | Trade simulator | Two-team suggestions, retention and proxy replay on dev | Verify first post-release package archive | D handoffs and E contract checks |
 | 7 · G | Discovery and sharing | Sharing and 37 script-free pages tested | Verify routes after release | Stable route and privacy contract |
-| 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
+| 8 · H | Portfolio | Demo, architecture and case study on dev | Refresh evidence after releases | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
 
 **First release sequence.** Finish A3 with the minimum E checks. Start B1 and C1 from the same dated player and transaction definitions. Ship B2 after the comparison pools pass review. Run C2 privately while completing A4 and D. A failed prediction experiment should never block a useful descriptive feature. Keep the roadmap and portfolio evidence current throughout.
@@ -204,10 +204,12 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 ## H · Portfolio and technical documentation
 
-- [ ] Keep a short demo path in the README. Start at a club change, inspect the trait evidence, compare alternatives, construct a trade and inspect historical accuracy.
-- [ ] Diagram collection, normalization, the local database, immutable archive, private experiments, static export and browser state. Include a data dictionary with units and effective dates.
-- [ ] Publish one reproducible case study with a motivating question, baseline, method, holdout, error analysis, negative result and next decision. Include a small synthetic example runnable without private data.
-- [ ] Maintain real screenshots, accessibility findings, before-and-after performance measurements, release notes and test commands. Describe individual contributions and limitations accurately.
+**December 16 · dev.** [Engineering walkthrough](docs/engineering.md) connects the demo, test fixtures and 259 winter buyer outcomes. Local Chrome passed 23 pages at five widths, 75 sorts and 30 club handoffs. Added a phone regression for Back visibility, Compare by keyboard, retained destination and second-player focus. Recheck screenshots and timings after release.
+
+- [x] Keep a short demo path in the README. Start at a club change, inspect the trait evidence, compare alternatives, construct a trade and inspect historical accuracy.
+- [x] Diagram collection, normalization, the local database, immutable archive, private experiments, static export and browser state. Include a data dictionary with units and effective dates.
+- [x] Publish one reproducible case study with a motivating question, baseline, method, holdout, error analysis, negative result and next decision. Include a small synthetic example runnable without private data.
+- [x] Maintain real screenshots, accessibility findings, before-and-after performance measurements, release notes and test commands. Describe individual contributions and limitations accurately.
 
 **Exit check.** A recruiter can understand the product in a minute. An engineer can trace one score to its source and run a representative test from a clean checkout.
 

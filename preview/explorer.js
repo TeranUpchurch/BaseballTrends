@@ -1640,15 +1640,16 @@ function showDetail(){
     if(label==="Prediction history")tab.dataset.history="true";
     tabs.append(tab);
   });
+  const context=view==="player"?profileContext(p,()=>{
+    choose(panes.length-1);
+    tabs.children[panes.length-1].focus();
+  }):null;
   if(p.discoverable!==false&&p.role!=="Unknown"){
     const launch=button("Compare",()=>startPair(p,row?.org),"compareAction");
     launch.title="Compare "+p.name+" head-to-head";
-    tabs.append(launch);
+    (context||tabs).append(launch);
   }
-  if(view==="player")box.append(profileContext(p,()=>{
-    choose(panes.length-1);
-    tabs.children[panes.length-1].focus();
-  }));
+  if(context)box.append(context);
   box.append(quick,content);
   choose(view==="roster"?1:0);
 

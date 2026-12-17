@@ -22,7 +22,20 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
         [...document.querySelectorAll("#inspect,.clubSignals,.clubSignals button,.profileContext")]
           .every(e=>e.scrollWidth<=e.clientWidth+1)),"overflow at "+width);
     }
-    await p.locator(".profileContext button").click();
+    await p.setViewportSize({width:390,height:855});
+    await p.locator("#list .line").nth(1).click();
+    const back=p.locator("#backToList");
+    await back.click({trial:true});
+    const header=await p.locator("header").first().boundingBox();
+    assert((await back.boundingBox()).y>=header.y+header.height,"Back hidden by header");
+    const target=await p.evaluate(()=>String(lastRows[chosen].org));
+    await p.locator(".profileContext .compareAction").press("Enter");
+    await p.waitForURL("**/#compare");
+    assert.equal(await p.locator("#pairClub").inputValue(),target);
+    assert.equal(await p.evaluate(()=>document.activeElement.id),"pickB");
+    await p.goBack();
+    await p.setViewportSize({width:1440,height:850});
+    await p.locator(".profileContext button:not(.compareAction)").click();
     assert.equal(await p.locator("#detailTabs [aria-pressed=true]").innerText(),"Bio & pay");
     await p.getByRole("button",{name:"Fit",exact:true}).first().click();
     const other=await p.evaluate(()=>lastRows.findIndex((r,i)=>i>0&&r.org!==active.org));

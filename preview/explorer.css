@@ -781,9 +781,11 @@ html:has(.statBrowser[open]){overflow:hidden}
 #detailTabs{flex-wrap:wrap}
 
 /* Compact player overview, sized to the detail pane rather than the viewport. */
-.profileContext{display:grid;gap:4px;margin-bottom:12px}
-.profileContext button{justify-self:start;text-align:left;min-height:36px;background:none;color:var(--green);font-size:.84rem;padding:0;border:0}
-.profileContext button:hover{text-decoration:underline}
+.profileContext{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:12px}
+.profileContext small{flex-basis:100%;order:2}
+.profileContext .compareAction{margin-left:auto;min-height:40px}
+.profileContext button:not(.compareAction){justify-self:start;text-align:left;min-height:36px;background:none;color:var(--green);font-size:.84rem;padding:0;border:0}
+.profileContext button:not(.compareAction):hover{text-decoration:underline}
 .profileContext small,.playerOutlook small{color:var(--muted);line-height:1.4;font-size:.76rem;display:block}
 .playerOutlook{margin-bottom:16px;container-type:inline-size}
 .clubSignals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:6px;margin-bottom:8px}
