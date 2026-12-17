@@ -42,9 +42,13 @@ def prepare(folder, sources, rows):
     )
 
 
-def capture(stage, folder):
+def in_window(day):
+    return "2026-10-01" <= day <= OPEN[2027].isoformat()
+
+
+def expected_ledger(stage, folder):
     day = json.loads((stage / "completed.json").read_bytes())["asOf"]
-    if not "2026-10-01" <= day <= OPEN[2027].isoformat():
+    if not in_window(day):
         return None
     bundle = (folder / BUNDLE).read_bytes()
     if sha256(bundle).hexdigest() != COMMITMENT:
@@ -63,9 +67,16 @@ def capture(stage, folder):
         "rejected": rejected,
     }
     out = folder / "ledger"
-    out.mkdir(exist_ok=True)
     tag = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
-    path = out / f"{day}-{tag}.json"
+    return out / f"{day}-{tag}.json", data
+
+
+def capture(stage, folder):
+    expected = expected_ledger(stage, folder)
+    if not expected:
+        return None
+    path, data = expected
+    path.parent.mkdir(exist_ok=True)
     save_once(path, data)
     return path
 
@@ -152,7 +163,7 @@ def report(path):
 def daily(stage, folder):
     if not (folder / BUNDLE).is_file():
         day = json.loads((stage / "completed.json").read_bytes())["asOf"]
-        if "2026-10-01" <= day <= OPEN[2027].isoformat():
+        if in_window(day):
             import sys
             print("WARNING: International arrival tracking inactive. Verify private inputs with "
                   "research/stage_arrivals.py before installing.", file=sys.stderr)

@@ -86,9 +86,20 @@ def read_extra(path, info):
     return row["board"]
 
 
+def dated_context(db, day, folder):
+    from prospective import audit
+    info = audit(db, day)
+    ctx = context(db, day)
+    extra = folder / f"{day}.json.gz" if folder else None
+    if extra and extra.exists():
+        if "offerBoard" in ctx:
+            raise ValueError("Duplicate offer board")
+        ctx["offerBoard"] = read_extra(extra, info)
+    return info, ctx
+
+
 def review(db, folder=None):
     """Use only deals observed on or after transaction day and the immediately preceding capture."""
-    from prospective import audit
     from release_review import pacific_today
     days = [d for d, in db.execute("SELECT day FROM days WHERE day<=? ORDER BY day",
                                    (pacific_today().isoformat(),))]
@@ -96,19 +107,10 @@ def review(db, folder=None):
     seen = set()
     report = Counter(captures=len(days), boards=0, deals=0)
 
-    def load(day):
-        ctx = context(db, day)
-        extra = folder / f"{day}.json.gz" if folder else None
-        if extra and extra.exists():
-            if "offerBoard" in ctx:
-                raise ValueError("Duplicate offer board")
-            ctx["offerBoard"] = read_extra(extra, audit(db, day))
-        return ctx
-
     available = set()
     for day in days:
-        audit(db, day)
-        data = load(day).get("offerBoard")
+        _, ctx = dated_context(db, day, folder)
+        data = ctx.get("offerBoard")
         if not data:
             continue
         available.add(day)
@@ -126,7 +128,7 @@ def review(db, folder=None):
                 continue
             pending[days[idx-1]].append([moved, a, b, left, right])
     for day, deals in pending.items():
-        ctx = load(day)
+        _, ctx = dated_context(db, day, folder)
         data = ctx["offerBoard"]
         validate(data)
         payload = dict(data, terms=ctx["terms"], deals=deals)

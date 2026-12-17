@@ -11,6 +11,14 @@ Develop on a separate checkout of dev, run the README checks, then merge through
 3. Run `python -B research/pages.py publish`. It checks main against origin, the existing hostname and the production branch. It uploads only a fresh allowlisted export, including [security and cache headers](https://developers.cloudflare.com/pages/configuration/headers/). Only fingerprinted data files get immutable caching. The publisher checks the index and refresh marker over HTTPS. Run `python -B research/verify_public.py` and, from the matching development checkout with the QA dependencies, `node research/check_ui.cjs --live` for a release smoke test on the public origin.
 4. On a failure before deployment leave the last release alone. If a new release is live but broken, check propagation and [roll back to the last verified production deployment](https://developers.cloudflare.com/pages/configuration/rollbacks/). Check its date, search and player details. Revert broken code through dev before the next refresh. Never rerun downloads to repair hosting.
 
+## Check a completed day
+
+From a checkout containing the verifier, run `python -B research/verify_daily.py --data PATH_TO_PUBLISHER_DATA --live` **after** the scheduled release. Use the publisher's data directory, not its parent. Without `--live` this is an offline check. The live option reads the public refresh marker without sending private records. This command does not deploy, approve signings, start a scheduler or capture missing data.
+
+The verifier checks the Pacific date and exact completion timestamp across the database, source stage, forecast context and optional public marker. It verifies forecast and private model checksums, the offer board and the expected international ledger for that specific source refresh. New, removed or unresolved signing evidence sets the ledger status to `review`. Inspect the [review instructions](arrival-study.md#publisher-handoff) before acting. A missing daily capture fails the check. Preserve earlier forecasts and investigate the job log. Never rebuild a historical prediction from later data.
+
+Use the separate public smoke tests above for the deployed UI and headers. A matching date alone cannot distinguish two code releases on the same refresh.
+
 ## Boundaries
 
 - Test on localhost with the [development guide](development.md). The old GitHub Pages and Sites addresses are retired. No deployment uses GitHub Actions. Keep validation on dev and PRs.
