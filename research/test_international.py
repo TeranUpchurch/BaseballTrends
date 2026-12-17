@@ -24,6 +24,11 @@ class NpbIdentityTests(unittest.TestCase):
         self.assertIsNone(npb_identity(dict(player, name="Different"), people, people["hamada taiki"]))
         self.assertIsNone(npb_identity(dict(player, id="unknown"), people, people["hamada taiki"]))
 
+    def test_historical_id_alone_is_not_current_evidence(self):
+        player = dict(id="npb:sa3063526", name="Takuya Kai")
+        self.assertIsNone(npb_identity(player, {}, {}, {}))
+        self.assertEqual(npb_identity(player, {}, {}, {"91595133": "Club"})["id"], "91595133")
+
     def test_age_at_performance_separates_namesakes(self):
         player = dict(performanceYear=2025, bio=dict(age=30))
         self.assertFalse(domestic_overlap(player, dict(bio=dict(birthDate="2003-08-09"))))

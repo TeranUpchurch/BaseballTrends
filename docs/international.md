@@ -6,6 +6,14 @@ The shortcut minimizes the average absolute gap across walk rate, strikeout rate
 
 **Example from December 16.** Yoshi Tsutsugo walked in 13.8% of plate appearances and Jake Bauers in 16.3%. Their respective walk percentiles were 97.0 and 98.4. The average gap across all three ranks was 1.5 points. High strikeout percentiles indicate more frequent strikeouts.
 
+## December 16 · Historical follow-up
+
+The [multi-year study](transition-study.md) expands the seven-player pilot below to 98 distinct next-year MLB players. It uses historical season lines independent of current roster status.
+
+All 24 older unmatched source IDs now have historical NPB links. The pinned Chadwick Register supplied 15. For the remaining nine we checked games and PA or BF on the official records for [Kitamura](https://npb.jp/bis/eng/players/21525136.html), [Ohta](https://npb.jp/bis/eng/players/81385130.html), [Okoye](https://npb.jp/bis/eng/players/01505132.html), [Kai](https://npb.jp/bis/eng/players/91595133.html), [Minei](https://npb.jp/bis/eng/players/71475139.html), [Hernandez](https://npb.jp/bis/eng/players/63765150.html), [Tamura](https://npb.jp/bis/eng/players/01205134.html), [Matsui](https://npb.jp/bis/eng/players/13115155.html) and [Dominguez](https://npb.jp/bis/eng/players/33735150.html).
+
+Only two had current reserve evidence in the December 16 cache. Kai had 250 PA in 2025 and now appears with Rakuten. Minei had 161 PA and appears with DeNA. Neither is marked free. The refreshed directory has **431 NPB and 334 KBO profiles**. The other 22 remain excluded.
+
 ## Identity evidence
 
 [Before review](coverage.md#npb-identity-audit), 424 of 523 qualifying NPB source IDs had standalone profiles. The [importer](../research/international.py) now pins five reviewed source IDs to official records and checks the current index, retirement and roster evidence again on every refresh. A spelling alone never creates a new free agent.
@@ -20,7 +28,7 @@ The shortcut minimizes the average absolute gap across walk rate, strikeout rate
 
 [Rowan Wick](https://npb.jp/bis/eng/players/03505159.html) had 161 BF in 2025 and a November 1992 birthday. Comparing his current age to season age incorrectly excluded the fallback. Compare birth year with performance year and allow for the birthday. Keep the domestic club and ID. [Kota Yazawa](https://npb.jp/bis/eng/players/73375157.html) has a legitimate 122 PA batting line despite a pitcher listing.
 
-The replay now has **429 NPB and 334 KBO profiles** with the same 13 pending international free agents. Eight additional NPB profiles supplied domestic statistics. Six previous NPB players already had qualifying MLB stats. One Luis Perdomo namesake has a different birth year and no confirmed NPB reserve spot. Of the remaining source IDs, 24 lacked an index match, 53 lacked reserve evidence and two were retired. The 24 unmatched rows all used 2025 data. Keep these records out of availability until dated evidence resolves them.
+The initial replay had **429 NPB and 334 KBO profiles** with the same 13 pending international free agents. Eight additional NPB profiles supplied domestic statistics. Six previous NPB players already had qualifying MLB stats. One Luis Perdomo namesake has a different birth year and no confirmed NPB reserve spot. Of the remaining source IDs, 24 lacked an index match, 53 lacked reserve evidence and two were retired. The 24 unmatched rows all used 2025 data. Keep these records out of availability until dated evidence resolves them.
 
 ## Does percentile similarity carry over?
 
@@ -32,7 +40,7 @@ The first replay compares 2025 source percentiles to 2026 MLB outcomes for seven
 | NPB starter | 4 | 27.01 / 24.65 | 25.68 / 20.87 | 31.58 / 11.91 |
 | KBO hitter | 1 | 19.14 / 39.14 | 15.05 / 15.27 | 89.25 / 47.31 |
 
-The midpoint beat carrying prior rank forward on all three starter metrics. This selected sample excludes players who failed to earn qualifying MLB playing time. It is too small to estimate translation factors. Next build a dated multi-year cohort, keep the latest transition season untouched for evaluation, and track role changes and attrition separately.
+The midpoint beat carrying prior rank forward on all three starter metrics. This selected sample excludes players who failed to earn qualifying MLB playing time. It is too small to estimate translation factors. See the [subsequent multi-year replay](transition-study.md) for role changes and attrition.
 
 Run the replay offline with matching local inputs. It prints aggregates and never saves player records. Run the browser check against the rebuilt December 16 fixture with local Chrome and Playwright.
 

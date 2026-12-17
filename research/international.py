@@ -39,7 +39,32 @@ NPB_LINKS = {
 }
 
 
-def npb_identity(player, identities, by_id):
+# Verified against 2025 games and PA/BF on official NPB career pages.
+# These players can leave the active index during offseason roster changes.
+NPB_HISTORICAL = {
+    "npb:sa3063129": ("Takumi Kitamura", "21525136"),
+    "npb:sa3063141": ("Kengo Ohta", "81385130"),
+    "npb:sa3063495": ("Louis Okoye", "01505132"),
+    "npb:sa3063526": ("Takuya Kai", "91595133"),
+    "npb:sa3063590": ("Hiroki Minei", "71475139"),
+    "npb:sa828281": ("Ramon Hernandez", "63765150"),
+    "npb:sa3063000": ("Ichiro Tamura", "01205134"),
+    "npb:sa3063892": ("Tomotaka Matsui", "13115155"),
+    "npb:sa916727": ("Johan Dominguez", "33735150"),
+}
+
+
+def npb_identity(player, identities, by_id, reserved=None):
+    historical = NPB_HISTORICAL.get(player["id"])
+    if historical:
+        expected, pid = historical
+        if expected != player["name"]:
+            return None
+        if pid in by_id:
+            return by_id[pid]
+        if reserved and pid in reserved:
+            return dict(id=pid, name=expected)
+        return None
     link = NPB_LINKS.get(player["id"])
     if link:
         expected, pid = link
@@ -323,7 +348,7 @@ def compile_players(stage,snapshot,stamp,*,transitions=None):
         proof=None
         evidence=None
         if league=="npb":
-            match=npb_identity(p,identities,by_id)
+            match=npb_identity(p,identities,by_id,npb_roster)
             if not match:
                 continue
             pid=match["id"]

@@ -18,6 +18,10 @@ Baseball Trends compares player tendencies across all 30 MLB organizations. Sear
 
 Development example · [Phone view](docs/images/player-phone.png) · [Trace a score, run the tests and see why a model stayed private](docs/engineering.md)
 
+## Research spotlight · Can overseas stats predict MLB performance?
+
+[Follow 98 international movers from data collection through evaluation](docs/transition-study.md). Seven methods competed on walk rate, strikeout rate and power. Regularized regression reduced average error by 5.3% on 20 later players but won only nine individual comparisons. The study explains why the public site still shows descriptive comparisons. Run the offline examples with `python -B -m unittest discover -s research -p test_transition_replay.py`.
+
 ## Inside the project
 
 - [Spending patterns and player ties](docs/preferences.md) evaluates contract terms, staff histories and competitive windows.

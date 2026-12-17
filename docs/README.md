@@ -4,6 +4,7 @@
 | --- | --- |
 | [Engineering walkthrough](engineering.md) | Score trace, architecture, buyer prediction case study and test evidence |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [International projection study](transition-study.md) | Eight MLB seasons, seven methods, chronological tests and uncertainty |
 | [International comparisons](international.md) | Identity evidence, MLB matches and a seven-player transition replay |
 | [Roster coverage and recovery](coverage.md) | Private coverage diagnostics, guardrails and offline rollback rehearsal |
 | [Reported interest](reported-interest.md) | Manual evidence review, cutoff controls and coverage limits |
