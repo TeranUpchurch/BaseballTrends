@@ -31,7 +31,7 @@ function profileContext(p,openBio){
   const age=p.bio?.age;
   const bits=[];
   if(current&&age!=null)bits.push("Age "+age);
-  if(p.sample!=null&&p.role!=="Unknown")bits.push(p.sample+(p.role==="Hitter"?" PA":" BF"));
+  if(p.sample!=null&&p.role!=="Unknown"&&seasonStatus(p)!=="empty")bits.push(p.sample+(p.role==="Hitter"?" PA":" BF"));
   if(current){
     const salary=p.salary?.find(s=>s.year===snapshot.season);
     if(p.free&&!p.international)bits.push("Availability checked "+snapshot.dates[latestDate]);
@@ -474,7 +474,7 @@ function linkedText(tag,text,subject,cls){
 // Keep selections within the open tab. No searches or profile history are sent.
 const views=new Map(),picked=new Map();
 let carry=null,restoreRow=null,finderReady=false;
-const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","seasonStatus","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
 function saveBoard(){
   views.set(view,{role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
     dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});

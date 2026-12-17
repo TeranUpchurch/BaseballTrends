@@ -35,6 +35,14 @@ def main():
         except Exception as exc:
             import sys
             print(f"WARNING: coverage report unavailable ({type(exc).__name__})", file=sys.stderr)
+        try:
+            from affiliate_audit import write_report
+            audit = write_report(snapshot, stage, ROOT/"data"/"affiliate-audits")
+            empty = sum(not team["season_ids"] for team in audit["teams"].values())
+            print("Affiliate audit",len(audit["teams"]),"teams,",empty,"empty,",audit["status"]["absent"],"missing IDs")
+        except Exception as exc:
+            import sys
+            print(f"WARNING: affiliate audit unavailable ({type(exc).__name__})", file=sys.stderr)
         # Optional private arrival ledger. No network requests or public fields.
         try:
             from track_arrivals import daily

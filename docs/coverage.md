@@ -17,6 +17,30 @@ December 13 → December 15 → December 13 rehearsal on December 15, 2026 used 
 
 The December 15 directory contained 8,428 discoverable profiles. The rookie group split into 1,835 DSL, 322 ACL, 306 FCL and three without a supported league label. Extension was present for 482 AAA and 522 MLB profiles. There were 968 earlier-season profiles across the directory. Two dated reports are insufficient to establish a trend.
 
+## Affiliate and season coverage
+
+Run `python -B research/affiliate_audit.py preview/current.js PATH_TO_MATCHING_REFRESH` for a local report. Daily publication also writes an aggregate JSON under ignored `data/affiliate-audits/` after validation. The report compares season participation with dated parent organizations. It does not claim that a player's last affiliate still holds his rights.
+
+**December 16 audit.** Season bios covered 30 affiliates each at Triple-A, Double-A, High-A and Single-A, plus 51 DSL, 15 ACL and 15 FCL teams. All 201 had at least one season participant. The 30 MLB full rosters contained 7,778 distinct IDs. Thirty-seven appeared under multiple clubs. All had a directory record. 7,703 were visible under a listed parent. The remaining 75 were classified after transaction checks as 61 free, six restricted, five signed elsewhere, two retired and one under another contract.
+
+| Performance level | Active profiles | Season percentiles | Raw line only | No season line |
+|---|---:|---:|---:|---:|
+| MLB | 933 | 925 | 8 | 0 |
+| AAA | 731 | 712 | 19 | 0 |
+| AA | 868 | 843 | 25 | 0 |
+| High-A | 960 | 872 | 88 | 0 |
+| Single-A | 1,226 | 909 | 315 | 2 |
+| DSL | 1,770 | 1,295 | 475 | 0 |
+| ACL | 316 | 273 | 43 | 0 |
+| FCL | 301 | 265 | 36 | 0 |
+| Rookie without a league label | 3 | 0 | 0 | 3 |
+| Unrated | 702 | 0 | 0 | 702 |
+| Overseas performance, domestic club | 9 | 9 | 0 | 0 |
+
+Counts here use active player-role profiles in the base preview with minor lines attached. A two-way player can contribute twice. Historical and unattached profiles are excluded. The table describes season ranks, separate from tracking. For example, 370 of 419 AAA pitchers had extension and 363 had fastball velocity. Only 300 of 312 AAA hitters had the decisions group. The selected tracking groups weren't present below AAA in this export. A missing group is never a zero.
+
+On **Organization roster**, choose **All levels → More filters → Season data**. The three filters partition the selected roster. Short samples retain recorded statistics, including real zero values. A current season line generally needs 100 PA or BF for percentiles. The provisional previous-season fallback uses a 25-opportunity threshold. Check the date before combining observations. Run `node research/check_affiliates.cjs` against a development export using `BT_TEST_BASE`.
+
 ## International roster replay
 
 The December 16 cache contained 424 discoverable NPB profiles and 334 KBO profiles including 13 pending KBO free agents. These counts refer to players with qualifying season lines and roster evidence. They do not measure complete league rosters or permission to sign in MLB. The one NPB overseas filing matched a domestic profile and was absent from the international free-agent list.
