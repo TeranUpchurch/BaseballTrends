@@ -97,14 +97,18 @@ const WideFit=(()=>{
   // Score all destinations with sufficient coverage once per set of weights.
   // Expand the winning row only, retaining full breakdowns on demand.
   function best(groups,p,weights,previous){
+    return bestDetail(groups,p,weights,previous)?.org??null;
+  }
+  function bestDetail(groups,p,weights,previous,filter){
     if(groups.nearest)return null;
     const config=JSON.stringify([weights,previous]);
     if(!groups.shared.results)groups.shared.results=new WeakMap();
     const saved=groups.shared.results.get(p);
-    if(saved?.config===config)return saved.club;
-    let club=null,score=-Infinity;
+    if(!filter&&saved?.config===config)return saved.result;
+    let club=null,score=-Infinity,metrics=0;
     for(const [org,team] of groups.shared){
-      let cost=0,mass=0;
+      if(filter?.clubs&&!filter.clubs.has(org))continue;
+      let cost=0,mass=0,shared=0;
       for(const c of groups.columns){
         const values=team.cell(c.key);
         let n=values.length,sum=values.total;
@@ -113,16 +117,18 @@ const WideFit=(()=>{
           if(self){sum-=self[1];n--;}
         }
         if(n<3)continue;
+        shared++;
         const w=weights[c.category]||1;
         cost+=Math.abs(c.rank-sum/n)*w;mass+=w;
       }
-      if(!mass)continue;
+      if(!mass||shared<(filter?.minimum||0))continue;
       const value=100-cost/mass;
-      if(org===previous){club=org;break;}
-      if(value>score||value===score&&orgs[org].localeCompare(orgs[club])<0){club=org;score=value;}
+      if(org===previous){club=org;score=value;metrics=shared;break;}
+      if(value>score||value===score&&orgs[org].localeCompare(orgs[club])<0){club=org;score=value;metrics=shared;}
     }
-    groups.shared.results.set(p,{config,club});
-    return club;
+    const result=club?{org:club,score,metrics}:null;
+    if(!filter)groups.shared.results.set(p,{config,result});
+    return result;
   }
   function forPlayer(shared,p,key,nearest){
     const columns=profile(p).filter(c=>key==="complete"||c.category===key);
@@ -214,7 +220,7 @@ const WideFit=(()=>{
     }
     panel.append(grid,button("Equal weights",()=>{adjustments={};controls();render();}));
   }
-  return {best,index,forPlayer,similar,build,match,labels,choices,profile,editor};
+  return {best,bestDetail,index,forPlayer,similar,build,match,labels,choices,profile,editor};
 })();
 
 function drawFitGraph(list,legend,start,size){
