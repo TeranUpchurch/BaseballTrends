@@ -26,7 +26,7 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 | Priority | Workstream | Starting point | Next deliverable | Prerequisite |
 |---|---|---|---|---|
-| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. A4 league feed on dev, scenario audit and user review remain | Comparable observations verified |
+| 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. A4 league feed and first scenario audit on dev, user review remains | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
 | 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Collect fresh outcomes | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
@@ -82,7 +82,9 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 
 - [x] **December 17 · dev.** Home → All teams now switches between seven-day moves and best available fits. Filter by followed clubs, saved players and MLB (default), MiLB or both. One destination per free agent, at least 100 PA or BF and ten shared metrics with three contributors each. Scores describe similarity, with no signing probabilities. Move filters use current level. Older moves without profiles remain in the combined view. Full lists are unchanged.
   - Verified a 189-file split build in Chrome across five widths. Covered empty filters, rapid switching, following Seattle, expanding results and keyboard return to the fourth card. The club, score and metric count matched the full market. Scoring runs in batches and cancels on filter changes. The 75-sort, 30-destination and 23-page replay passed.
-- [ ] Prototype signing effects from the [competition replay](docs/competition.md) privately. Compare an actual market with a single signing reversed, holding other events fixed. Label the result as a scenario. Publish only reviewed aggregate outputs after stability and privacy checks.
+- [x] **December 17 · dev.** Audited the existing [private signing scenario](docs/competition.md#december-16-scenario-audit). Reproduced 90 frozen forecasts in both models, reversed 75 agreements independently and measured 41,847 shifts. Only five reached 0.50 pp. No public change.
+- [x] Replayed all three archived dates (December 14–16), verifying 90 candidate distributions per model per date. All 875 comparable shifts ≥0.10 pp retained direction on each subsequent date, 859 still cleared 0.10 pp on December 16.
+- [ ] Evaluate eventual moves against frozen controls. Review stability across more active markets and privacy before considering aggregate publication.
 - [ ] Review the first screen with a new fan, a returning fan and an analyst. Ask each to find a relevant event and explain the number. Record confusion, clicks and elapsed time. Revise labels before adding more cards.
 
 ## B · Organizational fingerprints

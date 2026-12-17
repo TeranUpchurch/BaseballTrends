@@ -38,3 +38,32 @@ The transaction feed can miss declarations. Released players may never seek a de
 Run `python -B research/fit_competition.py` with NumPy and the private season and landing caches. Install the ignored `competition-2026.json` beside the vacancy parameters. The daily refresh captures `competition-v1` once in the private shadow database and scores later signings against the same frozen controls. Retry the current day with `python -B research/shadow.py --capture-today`.
 
 The private `data/competition-report.md` shows matched first-choice changes, the current Rolling + both forecasts and one replay per tracked November-onward signing with a comparable active candidate. Each replay replaces that signing with free agency and recomputes payroll, roster coverage and competition, keeping other transactions fixed. The largest absolute change in conditional probability is shown per signing. This sensitivity check does not establish causality. Public forecasts and their history remain unchanged.
+
+## December 16 scenario audit
+
+Replayed the December 16 snapshot and its checksum-verified private competition archive. Both model variants reproduced all 90 candidate distributions with the original events (absolute tolerance 1e-10). A missing baseline match or ambiguous signing now stops the scenario report.
+
+We reversed each of 75 signings separately, keeping other events fixed. Each comparable free agent contributed 29 conditional destinations, excluding his original club. This yields 1,443 signing/substitute pairs and 41,847 club comparisons. A player or club can appear repeatedly.
+
+| Absolute shift in Rolling + both | Cases | Same direction in Changes + both | Same direction and clears threshold in both |
+|---|---:|---:|---:|
+| ≥ 0.01 pp | 6,242 | 6,208 | 5,887 |
+| ≥ 0.05 pp | 1,456 | 1,456 | 1,421 |
+| ≥ 0.10 pp | 859 | 859 | 859 |
+| ≥ 0.25 pp | 48 | 48 | 48 |
+| ≥ 0.50 pp | 5 | 5 | 5 |
+
+The median absolute change was **0.00512 percentage points** in Rolling + both. Conditional first choices changed in 36 of 1,443 pairs (2.5%) and 42 (2.9%) respectively. Ranking changes can reflect near ties. The two specifications share training inputs and assumptions. Agreement doesn't demonstrate improved accuracy or identify a causal effect.
+
+**Decision.** Keep this private. Reporting only the largest change per signing overstates typical sensitivity. Check multiple dated snapshots and score eventual destinations against the frozen controls before considering any aggregate for publication. The new sensitivity table follows the existing private signing examples. No per-player scenario data enters the site.
+
+### Across archived dates
+
+Run `python -B research/scenario_audit.py --root data` on the archive host. The script opens the databases read-only, checks public and private payload digests and the parameter files, matches each refresh timestamp and reconstructs prices from the corresponding dated tracker. Reproducing the unchanged forecasts is mandatory. Only aggregate counts print.
+
+| Dates in December 2026 | Shared comparisons | Earlier shift ≥ 0.10 pp | Same direction | Still ≥ 0.10 pp in same direction |
+|---|---:|---:|---:|---:|
+| 14 → 15 | 40,890 | 875 | 875 | 875 |
+| 15 → 16 | 40,890 | 875 | 875 | 859 |
+
+Each comparison holds the signing identity, signing date, signing club, substitute and destination fixed. All three runs had 90 candidates. The first two days had identical counts of qualifying signing/substitute pairs. This short window has little market turnover. It cannot establish stability through an active signing period.
