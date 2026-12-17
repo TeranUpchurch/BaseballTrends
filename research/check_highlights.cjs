@@ -73,7 +73,14 @@ const assert=require("node:assert/strict");
   await team.selectOption("136");
   await p.evaluate(()=>{
    const k="bt.daily.v1.136",visit=JSON.parse(localStorage.getItem(k));
-   visit.current.date=new Date(Date.parse(visit.current.date)-86400000).toISOString().slice(0,10);
+   // Simulate an unchanged feed. Moving this observation back a day also
+   // moves the 30-day window back, so restore its oldest day's event IDs.
+   const prior=DailyBoard.daysBefore(visit.current.date,1);
+   const {teams,players:watched}=visit.current.scope;
+   const known=snapshot.transactions.filter(t=>teams.includes(t.fromOrg)||teams.includes(t.toOrg)||watched.includes(t.playerId));
+   const recent=DailyBoard.select(known,prior,"30").map(t=>t.id);
+   visit.current.recent=[...new Set([...visit.current.recent,...recent])];
+   visit.current.date=prior;
    localStorage.setItem(k,JSON.stringify(visit));
   });
   await p.waitForLoadState("networkidle");
@@ -152,6 +159,9 @@ const assert=require("node:assert/strict");
   await p.goBack();await p.waitForSelector(".briefStory:focus");
   await p.evaluate(({old,ids})=>{
     const date=snapshot.dates[latestDate],assets={};
+    // These synthetic histories predate the real publisher archive. Give both
+    // dates one synthetic model epoch so only the second player's market changes.
+    snapshot.prospective[7]=[[[old,[[20260100],[20260100],[0,20260100]]]],[]];
     const row=(day,id)=>[Number(day.replaceAll("-","")),[[id,800],[109,700],[110,500]],[[109,900]]];
     ids.forEach((id,i)=>{
       const path=snapshot.historyAssets[id%snapshot.historyAssets.length];

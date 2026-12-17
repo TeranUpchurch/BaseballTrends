@@ -79,6 +79,16 @@ const assert=require("node:assert/strict");
     assert.match(await contract.innerText(),/50% retained/);
     await p.getByText("Clear packages",{exact:true}).click();
     assert.equal(await p.locator(".returnBuilder").count(),0);
+    await p.evaluate(()=>{
+      const state=JSON.parse(localStorage.getItem("bt.fans.v1"));
+      state.deal.scenarios={[state.deal.players[0][0]]:{years:21,war:2,pay:12}};
+      localStorage.setItem("bt.fans.v1",JSON.stringify(state));
+    });
+    await p.reload();
+    await p.getByText("Saved trade unavailable",{exact:false}).waitFor();
+    assert.equal(await p.getByText("Load saved trade",{exact:false}).count(),0);
+    await p.getByRole("button",{name:"Forget trade"}).click();
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("bt.fans.v1")).deal),undefined);
     assert.deepEqual(errors,[]);
     console.log("Three packages, undo, four widths, retained salary, save and restore passed.");
   }finally{await browser.close()}
