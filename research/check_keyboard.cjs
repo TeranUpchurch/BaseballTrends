@@ -47,8 +47,15 @@ const launch=require("./qa_browser.cjs");
     await p.waitForFunction(route=>document.body.dataset.section===route,route);
     await p.locator(".skip").focus();
     await p.keyboard.press("Enter");
-    const focus=await p.evaluate(()=>document.activeElement.closest("main")&&document.activeElement.getClientRects().length);
-    if(!focus)errors.push(width+" skip "+route);
+    const focus=await p.evaluate(()=>{
+      const el=document.activeElement,box=el.getBoundingClientRect();
+      const top=Math.max(0,document.querySelector("header").getBoundingClientRect().bottom);
+      const y=Math.max(top,box.top)+Math.min(8,box.height/2);
+      const hit=document.elementFromPoint(box.x+box.width/2,y);
+      return el.closest("main")&&el.contains(hit)&&y<box.bottom?null:
+        [el.id||el.tagName,Math.round(box.top),Math.round(top),hit?.tagName];
+    });
+    if(focus)errors.push(width+" skip "+route+" "+focus.join(" "));
    }
    await p.keyboard.press("Tab");
    await p.fill("#search","NoSuchPlayer999");

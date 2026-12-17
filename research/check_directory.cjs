@@ -1,12 +1,15 @@
 "use strict";
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
-  const base=process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
-  const browser=await chromium.launch({channel:"chrome"});
+  const live=process.argv.includes("--live");
+  const base=live?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
+  const browser=await launch();
   try{
     const p=await browser.newPage({javaScriptEnabled:false});
     const urls=(await (await p.request.get(base+"sitemap.xml")).text()).match(/(?<=<loc>)[^<]+/g);
+    assert.equal(urls[0],"https://baseballtrends.pages.dev/");
+    assert(urls.every(u=>u.startsWith(urls[0])));
     assert.equal(urls.length,new Set(urls).size);
     assert.equal(urls.filter(u=>u.includes("/team-")).length,30);
     let bytes=0;
@@ -14,8 +17,12 @@ const assert=require("node:assert/strict");
       await p.setViewportSize({width:[320,390,768,1366][i%4],height:780});
       await p.emulateMedia({colorScheme:i%2?"light":"dark"});
       const path=new URL(url).pathname.slice(1);
-      const res=await p.goto(base+path+".html");
-      assert.equal(res.status(),200);
+      const target=live?url:base+path+".html";
+      const res=await p.goto(target);
+      assert.equal(res.status(),200,url);
+      assert.equal(p.url(),target);
+      assert(await p.locator("link[rel=stylesheet]").evaluate(e=>!!e.sheet),url);
+      assert.equal(await p.locator("meta[property='og:url']").getAttribute("content"),url);
       bytes+=(await res.body()).length;
       assert.equal(await p.locator("link[rel=canonical]").getAttribute("href"),url);
       assert.equal(await p.locator("h1").count(),1);

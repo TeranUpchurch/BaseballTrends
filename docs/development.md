@@ -93,7 +93,20 @@ node data/qa/node_modules/playwright-core/cli.js install firefox webkit
 python -B research/qa_site.py --browser chrome --browser firefox --browser webkit
 ```
 
-For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all seven checks. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all eight checks, including the script-free directory. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+
+### Accessibility and directory checks
+
+Run the directory suite locally, or use `node research/check_directory.cjs --live` for the production sitemap and clean URLs. The test disables JavaScript and verifies the stylesheet, canonical and sharing URLs, headings, first keyboard stop and viewport width.
+
+For a local accessibility scan install the optional scanner separately. The runner injects it on loopback only. Neither the dependency nor the diagnostic report is part of the deployed site.
+
+```powershell
+npm install --prefix data/qa/access --no-save --no-package-lock --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+python -B research/qa_site.py --suite keyboard --suite access
+```
+
+Review `data/qa/access/report.json` even on success. The review list identifies rules requiring human verification. The scanner checks WCAG 2.0 and 2.1 A and AA tags after proving that a deliberately unnamed test control is detected. It covers sample states, not every dialog or data combination. Repeat on physical devices with a screen reader before claiming accessibility conformance.
 
 ### Rehearse a completed publisher refresh
 
