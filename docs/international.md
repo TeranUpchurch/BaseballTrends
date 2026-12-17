@@ -1,6 +1,14 @@
 # Comparing international players
 
-Open **International**, choose a player and look for **Closest MLB season profile** in Fit. Compare opens head-to-head with the selected club. You can change either player, select another club, or adjust the weights. The separate league-relative table always shows the three season measures so the starting comparison stays visible.
+### December 17 · KBO availability
+
+The [KBO approval notice](https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12243) establishes eligibility for the 2027 market. The [market tracker](https://kbo-dashboard.co.kr/players/fa-2027/) supplies later agreements. The December 16 replay matched all 22 approved names and prior clubs, with nine signed and 13 pending. Bio & pay links the two checks separately. Pending means no agreement found in the checked source. There is no guarantee of availability or MLB interest.
+
+The refresh caches the season-specific attachment, validates the roster count and reconciles both sets before publication. A missing, extra or duplicated market identity or conflicting age or pitching role stops the build for review. Review the attachment, year and count at rollover. Older snapshots retain their original evidence.
+
+### Compare across leagues
+
+Open **International**, choose a player and look for **Closest season profile** in Fit. Select MLB, KBO or NPB when available. MLB profiles also have a cross-league shortcut under Similar. Compare opens head-to-head with the selected club. You can change either player, select another club, or adjust the weights. The separate league-relative table always shows the three season measures so the starting comparison stays visible.
 
 The shortcut minimizes the average absolute gap across walk rate, strikeout rate and isolated power for hitters or home run rate for pitchers. Each player is ranked against his own league, year and role. Candidates must be active MLB profiles in the same role and performance season, with at least 100 PA or BF. The shortcut is absent without a match. The score describes style. It doesn't adjust for parks, league quality or the probability of signing.
 

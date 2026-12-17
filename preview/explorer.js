@@ -124,7 +124,15 @@ function rawFmt(v, unit) {
 }
 
 function searchableName(p){
-  return clean([p.name,p.nativeName,p.officialName].filter(Boolean).join(" "));
+  const names=[p.name,p.nativeName,p.officialName].filter(Boolean);
+  if(p.international||p.sourceLeague){
+    for(const name of names.slice()){
+      const parts=name.split(" ");
+      if(parts.length>1)names.push([parts.pop(),...parts].join(" "));
+    }
+    return clean(names.flatMap(name=>[name,name.replaceAll("-"," "),name.replaceAll("-","")]).join(" "));
+  }
+  return clean(names.join(" "));
 }
 
 function seasonStatus(p){
@@ -1432,7 +1440,7 @@ function showDetail(){
 
   if(p.prospect) bio.append(element("p","MLB Pipeline · No. "+p.prospect[1]+" · "+orgs[p.prospect[0]]+" (2026 list)"));
 
-  if(p.free && dateIndex===latestDate){
+  if(p.free && !p.international && dateIndex===latestDate){
 
     const proof=element("p",p.marketEvent?p.marketEvent[1]+(p.marketEvent[0]?" · "+p.marketEvent[0]:"")+". No later signing recorded in the checked sources. ":"");
 
@@ -1441,7 +1449,15 @@ function showDetail(){
   }
 
   if(p.international){
-    const source=element("a",p.eligibility+" · checked "+p.statusChecked);source.href=p.marketSource||p.rosterSource;bio.append(element("p",p.officialName||p.nativeName||p.internationalTeam),source);
+    bio.append(element("p",p.officialName||p.nativeName||p.internationalTeam));
+    if(p.free&&p.level==="KBO"&&p.rosterSource&&p.rosterSource===snapshot.internationalCoverage?.kboApproval){
+      const approval=element("a","Official KBO free-agent approval");
+      approval.href=p.rosterSource;
+      bio.append(approval);
+    }
+    const source=element("a",p.free?"No signing found · checked "+p.statusChecked:p.eligibility+" · checked "+p.statusChecked);
+    source.href=p.marketSource||p.rosterSource;
+    bio.append(source);
     if(p.officialId){
       const record=element("a","Official NPB record");
       record.href="https://npb.jp/bis/eng/players/"+p.officialId+".html";

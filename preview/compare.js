@@ -305,27 +305,44 @@ const PairShare=(()=>{
 
 // Use a fixed, shared season profile for the shortcut, independent of board weights.
 function internationalMatch(p,club){
-  if(!p.ranks||p.ranks.length!==3||!p.ranks.every(Number.isFinite))return null;
-  let closest=null,gap=Infinity;
-  for(const q of snapshot.players){
-    if(q.level!=="MLB"||q.role!==p.role||q.id===p.id||q.discoverable===false||
-       !q.activeRoster||!(q.sample>=100)||q.performanceYear!==p.performanceYear||
-       q.ranks?.length!==3||!q.ranks.every(Number.isFinite))continue;
-    const distance=q.ranks.reduce((total,n,i)=>total+Math.abs(n-p.ranks[i]),0)/3;
-    if(distance<gap||(distance===gap&&q.id<closest.id)){closest=q;gap=distance;}
+  const complete=q=>q.ranks?.length===3&&q.ranks.every(Number.isFinite)&&q.sample>=100;
+  if(!complete(p))return null;
+  const leagues=new Map();
+  const source=p.sourceLeague||p.level;
+  for(const q of players){
+    const league=q.sourceLeague||q.level;
+    if(!["MLB","NPB","KBO"].includes(league)||league===source||
+       q.role!==p.role||q.id===p.id||q.discoverable===false||
+       (league==="MLB"&&!q.activeRoster)||q.performanceYear!==p.performanceYear||!complete(q))continue;
+    const gap=q.ranks.reduce((total,n,i)=>total+Math.abs(n-p.ranks[i]),0)/3;
+    const best=leagues.get(league);
+    if(!best)leagues.set(league,{closest:q,gap,count:1});
+    else{
+      best.count++;
+      if(gap<best.gap||(gap===best.gap&&q.id<best.closest.id))Object.assign(best,{closest:q,gap});
+    }
   }
-  if(!closest)return null;
-  const card=element("div",null,"leagueMatch");
-  const label=element("div");
-  label.append(element("small","Closest MLB season profile · "+p.performanceYear),
-    element("strong",closest.name),element("small",gap.toFixed(1)+" pt average percentile gap"));
+  if(!leagues.size)return null;
+  const card=element("div",null,"leagueMatch"),label=element("div"),select=element("select");
+  select.setAttribute("aria-label","Comparison league");
+  options(select,["MLB","NPB","KBO"].filter(l=>leagues.has(l)).map(l=>[l,l]),"MLB");
+  const result=element("div");
+  result.setAttribute("aria-live","polite");
+  label.append(element("small","Closest season profile · "+p.performanceYear),result);
   const action=button("Compare",()=>{
-    pair[1]=closest;
+    pair[1]=leagues.get(select.value).closest;
     preset="season";adjustments={};
     startPair(p,club);
   });
-  action.setAttribute("aria-label","Compare "+p.name+" with "+closest.name+" on season stats");
-  card.append(label,action);
+  function show(){
+    const {closest,gap,count}=leagues.get(select.value);
+    result.replaceChildren(element("strong",closest.name),
+      element("small",gap.toFixed(1)+" pt average percentile gap · "+count+" profiles searched"));
+    action.setAttribute("aria-label","Compare "+p.name+" with "+closest.name+" on season stats");
+  }
+  select.onchange=show;
+  show();
+  card.append(label,select,action);
   return card;
 }
 
@@ -336,7 +353,7 @@ function seasonComparison(){
     const labels=info("season",pair[0].role)[1].split("|");
     const units=info("season",pair[0].role)[2].split("|");
     const table=element("table"),head=table.createTHead().insertRow();
-    head.append(element("th","Season stat"),...pair.map(p=>element("th",p.level+" · "+p.performanceYear)));
+    head.append(element("th","Season stat"),...pair.map(p=>element("th",(p.sourceLeague||p.level)+" · "+p.performanceYear)));
     const body=table.createTBody();
     labels.forEach((name,i)=>{
       const row=body.insertRow();

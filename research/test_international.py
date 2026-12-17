@@ -6,6 +6,33 @@ from unittest.mock import patch
 from international import age_matches, domestic_overlap, npb_identity, compile_players, kbo_destination, kbo_evidence, kbo_position
 
 
+class ApprovalTests(unittest.TestCase):
+    @staticmethod
+    def rows(*rows):
+        def cells(row):
+            return "<tr>"+"".join(f"<tc><t>{v}</t></tc>" for v in row)+"</tr>"
+        return '<doc xmlns="urn:test">'+cells(["2027년 FA 승인 선수 명단"])+"".join(map(cells,rows))+"</doc>"
+
+    def test_merged_team_and_identity(self):
+        from international import parse_approvals, approval_matches
+        doc = self.rows(["LG","A","투수","1997.1.1","","","",""],
+                        ["","B","외야수","1996.1.1","","","",""])
+        results = parse_approvals(doc,2027,2)
+        self.assertEqual(results["B","Twins (KBO)"],(1996,False))
+        player = dict(performanceYear=2026,role="Starter",bio=dict(age=28))
+        self.assertTrue(approval_matches(results["A","Twins (KBO)"],player))
+        self.assertFalse(approval_matches((1997,False),player))
+        self.assertFalse(approval_matches((1995,True),player))
+        self.assertFalse(approval_matches(None,player))
+
+    def test_wrong_year_duplicates_and_incomplete_list(self):
+        from international import parse_approvals
+        row = ["LG","A","투수","1997.1.1","","","",""]
+        for doc,year in [(self.rows(row,row),2027),(self.rows(row),2027),(self.rows(row),2028)]:
+            with self.assertRaises(ValueError):
+                parse_approvals(doc,year,2)
+
+
 class NpbIdentityTests(unittest.TestCase):
     def test_league_errors_exclude_duplicate_destinations(self):
         from league_replay import summary

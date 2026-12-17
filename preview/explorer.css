@@ -241,7 +241,9 @@ h1{font-size:clamp(2rem,3.4vw,3.25rem);margin:4px 0 8px}
 .duelPanel th:first-child{text-align:left}
 .coverageNote{font-size:.87rem;line-height:1.55;color:var(--ink);background:var(--paper);border-left:3px solid var(--green);padding:12px 14px;border-radius:0 10px 10px 0}
 .leagueMatch{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--paper);padding:14px;border:1px solid var(--rule);border-radius:14px;margin-bottom:16px}
-.leagueMatch div{display:grid;gap:4px}
+.leagueMatch div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.leagueMatch select{width:auto;min-height:44px}
+.leagueMatch>div{flex:1 1 180px}
 .leagueMatch small,.leagueContext p{color:var(--muted)}
 .leagueMatch button{padding:0 14px;min-height:44px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);color:var(--ink)}
 .leagueMatch button:hover{border-color:var(--green)}

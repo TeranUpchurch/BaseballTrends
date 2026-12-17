@@ -258,11 +258,62 @@ def kbo_evidence(key, uid, identities, roster, pending, signed):
     return None
 
 
-def compile_players(stage,snapshot,stamp,*,transitions=None):
+# The KBO approval notice and the market tracker answer different questions.
+# Verify the season and expected count before changing this annual source.
+KBO_APPROVAL_URL = "https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12243"
+
+
+def parse_approvals(document, season, expected):
+    records = {}
+    team = None
+    rows = ET.fromstring(document).findall(".//{*}tr")
+    for row in rows:
+        cells = ["".join(node.text or "" for node in cell.findall(".//{*}t")).strip()
+                 for cell in row.findall("{*}tc")]
+        if len(cells)==1 and f"{season}년 FA 승인 선수 명단" in cells[0]:
+            team = ""
+            continue
+        if team is None or len(cells)!=8 or not cells[1] or cells[1]=="선수명":
+            continue
+        if cells[0]:
+            team = KBO_TEAMS[cells[0].split()[0]]
+        key = cells[1], team
+        if not team or key in records or not re.match(r"^\d{4}\.",cells[3]):
+            raise ValueError("Ambiguous KBO approval")
+        records[key] = (int(cells[3][:4]), cells[2]=="투수")
+    if len(records)!=expected:
+        raise ValueError("Check KBO approval season and row count")
+    return records
+
+
+def approvals(cache, season, download):
+    if season!=2027:
+        raise ValueError("Review the new season's official KBO approval list")
+    page = f"kbo-approval-{season}.html"
+    filename = f"kbo-approval-{season}.docx"
+    download(cache, [(page, KBO_APPROVAL_URL)])
+    links = re.findall(r"""href=['"](/Common/FileDownload\.ashx\?file=[^'"]+\.docx)['"]>별첨""",
+                       (cache/page).read_text(encoding="utf8"))
+    if len(links)!=1:
+        raise ValueError("Check KBO approval attachment")
+    download(cache, [(filename, "https://www.koreabaseball.com"+html.unescape(links[0]))])
+    with zipfile.ZipFile(cache/filename) as z:
+        return parse_approvals(z.read("word/document.xml"), season, 22)
+
+
+def approval_matches(record, player):
+    age = player["bio"].get("age")
+    return bool(record and age is not None and player["performanceYear"]-record[0]-age in (0,1)
+                and record[1]==(player["role"]!="Hitter"))
+
+
+def compile_players(stage,snapshot,stamp,*,transitions=None,approved=None):
     season=snapshot["season"]
     identities,npb_roster,npb_free,npb_retired=npb_status(stage,season,stamp)
     by_id={pid:m for group in identities.values() for pid,m in group.items()}
     kbo_roster,kbo_free,kbo_signed=kbo_status(stage,season)
+    if approved is not None and (set(kbo_free)&set(kbo_signed) or set(approved)!=set(kbo_free)|set(kbo_signed)):
+        raise ValueError("KBO tracker differs from the approved market")
     candidates={}
     kbo_ids=defaultdict(dict)
     all_profiles=[]
@@ -368,8 +419,12 @@ def compile_players(stage,snapshot,stamp,*,transitions=None):
             key=(r.get("KName"),r["Team"])
             p["rosterSource"]="https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12258"
             evidence=kbo_evidence(key,str(r["UPID"]),kbo_ids,kbo_roster,kbo_free,kbo_signed)
+            if evidence in ("signed","pending") and approved is not None and not approval_matches(approved.get(key),p):
+                raise ValueError("KBO approved player identity mismatch")
             if evidence=="pending":
                 proof=kbo_free[key]
+                if approved is not None:
+                    p["rosterSource"]=KBO_APPROVAL_URL
             elif evidence=="signed":
                 p["internationalTeam"]=kbo_signed[key]
                 p["rosterSource"]=f"https://kbo-dashboard.co.kr/players/fa-{season+1}/"
@@ -411,6 +466,7 @@ def enrich_international(snapshot,stage,download_all):
     if len(links)!=1:
         raise ValueError("Check the official KBO reserve workbook link")
     download_all(stage,[("kbo-reserved.xlsx","https://www.koreabaseball.com"+links[0])])
-    snapshot["internationalPlayers"]=compile_players(stage,snapshot,snapshot["dates"][-1])
+    approved=approvals(cache,season+1,download_all)
+    snapshot["internationalPlayers"]=compile_players(stage,snapshot,snapshot["dates"][-1],approved=approved)
     snapshot["internationalCoverage"]={"asOf":snapshot["dates"][-1],"percentiles":"League, season and role", "minimum":100,
-        "npbRoster":"https://npb.jp/announcement/2026/","kboRoster":"https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12258"}
+        "npbRoster":"https://npb.jp/announcement/2026/","kboApproval":KBO_APPROVAL_URL,"kboRoster":"https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12258"}

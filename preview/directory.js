@@ -207,7 +207,7 @@ function bindLookup(input,panel,teams){
       .sort((a,b)=>Number(!clean(a.name).startsWith(q))-Number(!clean(b.name).startsWith(q))||Number(!a.ranks)-Number(!b.ranks)||a.name.localeCompare(b.name));
     for(const p of matches.slice(0,8)){
       const club=teams?p.members[latestDate]:p.org;
-      add(p.name,[orgs[club]||p.internationalTeam||(p.free?"Free agent":""),p.role,p.level].filter(Boolean).join(" · "),()=>pickPlayer(p));
+      add(p.name,[p.free?"Free agent":orgs[club]||p.internationalTeam,p.role,p.level,p.performanceYear].filter(Boolean).join(" · "),()=>pickPlayer(p));
     }
     if(teams&&q.length>=2){
       const phrases={
@@ -387,6 +387,10 @@ function clubOverview(){
 
 function similarPlayers(p){
   const panel=element("div",null,"contributors");
+  if(p.level==="MLB"&&!p.sourceLeague&&dateIndex===latestDate){
+    const match=internationalMatch(p);
+    if(match)panel.append(match);
+  }
   if(WideFit.labels[preset]){
     const rows=WideFit.similar(p,preset,adjustments);
     panel.append(element("p",rows.length?"Closest profiles with at least 60% of the best available overlap.":"No comparable profiles."));
@@ -398,7 +402,7 @@ function similarPlayers(p){
     return panel;
   }
   const data=FitModel.profile(p,preset);
-  if(!data){panel.textContent="No measurements for this selection.";return panel;}
+  if(!data){panel.append(element("p","No measurements for this selection."));return panel;}
   const weights=profileWeights(p);
   const scores=players.filter(q=>q.id!==p.id&&q.role===p.role&&q.discoverable!==false&&FitModel.profile(q,preset))
     .map(q=>{
