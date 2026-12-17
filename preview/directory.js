@@ -302,7 +302,15 @@ function clubOverview(){
   for(const [tab,label] of [["depth","Depth & payroll"],["moves","Acquisitions"],["draft","Draft history"]]){
     links.append(button(label,()=>{ClubStudy.open(tab);FanDesk.goClub("strategy",id);}));
   }
-  tools.append(element("summary","Team tools · Needs, payroll, draft & trades"),links);
+  if(snapshot.lab?.development&&dateIndex===latestDate){
+    const development=button("Player development",()=>{
+      history.replaceState({...history.state,developmentFrom:id},"");
+      navigate("growth",false,true,"club-"+id);
+    });
+    development.dataset.clubDevelopment=id;
+    links.append(development);
+  }
+  tools.append(element("summary","Team tools · Needs, development, payroll & more"),links);
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");
@@ -358,7 +366,7 @@ function clubOverview(){
   roleMenu.onchange=menu;level.onchange=period.onchange=draw;
   panel.ontoggle=()=>{if(panel.open&&!choices.length)menu();};
   panel.append(heading,controls,caption,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". At least three players required. Higher means more of a stat, including strikeouts."));
-  const history=element("details",null,"clubRanks");
+  const priorStats=element("details",null,"clubRanks");
   const prior=snapshot.players.filter(p=>p.discoverable&&p.priorLine?.org===id).sort((a,b)=>a.name.localeCompare(b.name));
   const find=element("input"),list=element("div",null,"contributors");
   find.type="search";find.placeholder="Search 2025 players";find.setAttribute("aria-label",find.placeholder);
@@ -378,11 +386,11 @@ function clubOverview(){
     if(!filtered.length)list.append(element("p","No matching 2025 lines."));
   }
   find.oninput=()=>showPrior();
-  history.ontoggle=()=>{if(history.open)showPrior();};
-  history.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
+  priorStats.ontoggle=()=>{if(priorStats.open)showPrior();};
+  priorStats.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
   if(dateIndex===latestDate)hub.append(FanDesk.clubBrief(id));
   else hub.append(element("small","Roster as of "+snapshot.dates[dateIndex]+". Team tools use the latest snapshot."));
-  hub.append(nav,tools,panel,history);
+  hub.append(nav,tools,panel,priorStats);
 }
 
 function similarPlayers(p){

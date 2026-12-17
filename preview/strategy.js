@@ -17,7 +17,10 @@ const ClubStudy=(()=>{
     const fragment=searchFragment(index<7?"Pitchers":"Hitter","MLB","","closest",
       [{key,scale:"pct",op:"near",target}]);
     return button("Find players · "+(related||traits[index])+" near "+target+" %ile",
-      ()=>navigate("finder",false,true,fragment),"seeMetrics");
+      ()=>{
+        history.replaceState({...history.state,fromTrait:{role,years,market,focus,clubOrder}},"");
+        navigate("finder",false,true,fragment);
+      },"seeMetrics");
   }
   function evidenceNote(){
     const details=element("details",null,"traitEvidence");
@@ -61,6 +64,17 @@ const ClubStudy=(()=>{
   function draw(ui){
     const {box,team,card,row,select,identity,redraw,trade,save,money}=ui;
     const data=intel(),org=Number(team);
+    const restore=history.state?.fromTrait;
+    if(restore&&data){
+      ({role,years,market,focus,clubOrder}=restore);
+      tab="moves";
+      history.replaceState({...history.state,fromTrait:null},"");
+      requestAnimationFrame(()=>{
+        if(view!=="strategy")return;
+        const action=box.querySelector(".studyGrid .seeMetrics");
+        action?.focus({preventScroll:true});action?.scrollIntoView({block:"nearest"});
+      });
+    }
     if(!data){box.append(card("Waiting for the season research snapshot."));return;}
     const nav=element("div",null,"fanBar studyTabs");
     for(const [k,label] of Object.entries(pages)){

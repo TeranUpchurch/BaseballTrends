@@ -74,8 +74,32 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
       await p.goto(base.replace("#player/","#roster/")+id);
       await p.waitForFunction(id=>document.querySelector("#clubHub").dataset.club?.startsWith(id+"/"),id);
       const hub=p.locator("#clubHub");
-      await hub.locator(".clubTools summary").click();
+      if(!await hub.locator(".clubTools").evaluate(e=>e.open))await hub.locator(".clubTools summary").click();
       assert(await hub.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Club panel overflow "+id);
+      await hub.getByRole("button",{name:"Player development",exact:true}).click();
+      await p.waitForURL("**/#growth/club-"+id);
+      const detail=p.locator(".studyGrid .fanCard").last();
+      const clubName=await p.evaluate(id=>orgs[id],id);
+      assert((await detail.innerText()).includes(clubName));
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Development overflow "+id);
+      await p.selectOption('.labControls [aria-label="Player type"]',"0");
+      assert((await detail.innerText()).includes(clubName));
+      if(i===0){
+        await p.selectOption('.labControls [aria-label="Skill"]',"6");
+        await p.selectOption('.labControls [aria-label="Starting percentile"]',"2");
+        await p.waitForLoadState("networkidle");
+        await p.reload();
+        await p.waitForSelector(".labControls");
+        assert.equal(await p.inputValue('.labControls [aria-label="Skill"]'),"6");
+        assert((await detail.innerText()).includes(clubName));
+        if(await detail.getByText("Too few matched transitions").count()){
+          await detail.getByRole("button",{name:"All levels and players"}).click();
+          assert((await detail.innerText()).includes(clubName));
+        }
+      }
+      await p.goBack();
+      await p.waitForURL("**/#roster/"+id);
+      await p.waitForSelector("[data-club-development]:focus");
       const need=await hub.locator(".clubBrief strong").first().innerText();
       await hub.locator(".clubBrief button").first().click();
       assert(p.url().endsWith("#needs/"+id));
@@ -97,6 +121,6 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
       }
     }
     assert.deepEqual(errors,[]);
-    console.log("Five widths, profile actions, destination and development parity, history, two-way and fallback profiles, 30 club needs and free-agent links passed.");
+    console.log("Five widths, profile actions, destination and development parity, history, two-way and fallback profiles, 30 club needs, development and free-agent links passed.");
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

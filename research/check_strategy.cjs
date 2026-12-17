@@ -28,7 +28,7 @@ const assert=require("node:assert/strict");
       assert.equal(await p.inputValue("#queryRole"),role==="pit"?"Pitchers":"Hitter");
       assert.match(decodeURIComponent(p.url()),/pct,near,/);
       await p.goBack();
-      await p.waitForSelector(".studyTrait");
+      await p.waitForSelector(".studyGrid .seeMetrics:focus");
     }
   }
   await p.setViewportSize({width:1280,height:900});

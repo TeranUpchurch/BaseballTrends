@@ -10,6 +10,8 @@ Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select
 
 **On dev** · Choose **All teams** for recent moves or **Free-agent fits**. Narrow to followed clubs, saved players, MLB or MiLB. Fits require 100 PA or BF and ten shared metrics with at least three contributors each. Open a fit to see its calculation. Use Back to return to that card.
 
+**On dev** · From a current roster, open **Team tools → Player development**. Change player type, level, skill, starting percentile or history. The address includes your club and filters. Fewer than four matched transitions leave the estimate blank. Back returns to Team tools.
+
 **On dev** · In **Team tendencies → Acquisitions**, select a trait to compare clubs and find players near that percentile. The historical averages describe past moves. Expand the evidence note for limitations. In **International → Fit**, choose a league to find the closest same-season profile.
 
 **Daily briefing** opens on Highlights with up to three updates and a Show more button when there are additional stories. Saved player moves come first. Open a story to inspect the exact move, player fit, dated position need or Trade watch candidate. Choose **Try deal** to load the proposed swap. **Back to briefing** returns to the same story and filters. New listing means the player appeared in the available pool. An earlier transaction date may reflect a late report. Use [All teams](https://baseballtrends.pages.dev/#home/league) to return to the league overview even if you follow a club.
