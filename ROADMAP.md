@@ -2,7 +2,7 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-**C3 · Prospective review.** [C2 reported interest](docs/reported-interest.md) gained one first choice across 23 signings. July coverage insufficient. Keep public and daily models unchanged. [Private matched review](docs/prospective.md#c3-private-release-review) implemented. Verify the first paired daily capture after enrollment opens. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
+**C3 · Prospective review.** [C2 reported interest](docs/reported-interest.md) gained one first choice across 23 signings. July coverage insufficient. Keep public and daily models unchanged. [Private matched review](docs/prospective.md#c3-private-release-review) implemented. December 16 capture verified for 90 of 90 free agents. Keep collecting outcomes. [Directory pilot](docs/development.md#directory-pilot) validated locally. Next build a reproducible portfolio walkthrough. [Ranking methods](docs/ranking.md) · [Connections and acquisitions](docs/connections.md) · [Market competition](docs/market-competition.md) · [Affordability results](docs/affordability.md) · [Playing-time study](docs/playing-time.md) · [Preference results](docs/acquisition-preferences.md) · [Forecast versions](docs/prospective.md)
 
 This is the working plan for product, research and engineering. Use the [project guide](PROJECT.md) for implementation details, the [documentation index](docs/README.md) for studies and the [feature guide](docs/using-baseball-trends.md) for current user instructions. Everything described as planned or proposed below is future work.
 
@@ -28,11 +28,11 @@ Work in small releases. Sequence reflects dependencies and value, with no assume
 |---|---|---|---|---|
 | 1 · A | Offseason intelligence | My team, local visit history, watchlists and daily moves exist | A1–A3 complete. League expansion and user review remain in A4 | Comparable observations verified |
 | 2 · B | Organizational fingerprints | B2 complete · zero of 558 qualify | B3 · Explain limited evidence without ranking unsupported traits | Comparable pools and dated identities |
-| 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Verify dated capture · collect fresh outcomes | Frozen inputs and prior-only training |
+| 3 · C | Predictions | C3 private evaluator tested · public rankings unchanged | Collect fresh outcomes | Frozen inputs and prior-only training |
 | 4 · D | Player and team pages | Connected player and club overviews tested | Historical navigation and comparison round trips | A and B summaries, clear score labels |
 | 5 · E | Quality and reliability | Publication checks, QA and retry logic exist | Coverage and recovery drill complete · measure accessibility and performance | Start basic checks with A1 |
 | 6 · F | Trade simulator | Two-team suggestions, retention and proxy replay on dev | Verify first post-release package archive | D handoffs and E contract checks |
-| 7 · G | Discovery and sharing | Comparison, search and trade links plus SVG on dev | Static discovery pilot | Stable route and privacy contract |
+| 7 · G | Discovery and sharing | Sharing and 37 script-free pages tested | Verify routes after release | Stable route and privacy contract |
 | 8 · H | Portfolio | Repository guides, studies and CI exist | Demonstrable case study with verified numbers | Collect evidence with every release |
 | 9 · I | Additional leagues | Domestic minors, international players and partial tracking exist | Coverage-led expansion pilot | E audits, reuse rights and identity checks |
 
@@ -144,7 +144,7 @@ The four-winter replay covers **460 free agents who changed teams**. The rolling
 - [x] Set the prospective rule before new results. Start with dated openings versus rolling for free agents changing clubs. Lock model revisions before enrollment. Use the same last common forecast strictly before the first known agreement or transaction, external clubs only. Start after registration. Require at least 200 distinct switches across at least two completed winters, reviewed once at winter end. A scoring revision restarts enrollment.
 - [x] Implement a [private read-only report](research/release_review.py). Count all eligible baseline cases and require ≥95% paired coverage. Report missing inputs, role and winter splits. Require a positive lower bound for the paired 95% bootstrap interval on first-choice credit, positive gain in two winters, top-five decline ≤1 percentage point, log loss increase ≤0.01 and top-share calibration error increase ≤1 percentage point using existing bands. No automatic promotion. Register trade experiments separately by market and cluster by deal.
 - [x] Register and test [winter and deadline buyer comparisons](docs/prospective.md#c3-trade-buyer-trials). Beginning in 2027 freeze the exact November 1 and July 1 boards. Compare package to control, weight connected transactions equally and keep scores hidden until each market has 150 matched deal groups across at least two closed seasons. Verify official dates privately.
-- [ ] Verify the first paired daily capture from December 16 onward. The December 15 archive had 90 rolling forecasts and no saved dated batch. A read-only dry run produced 90 challenger records. No backfill. Registration 1 compares shared slots to rolling, including the partial first winter. Audit manually supplied agreement dates before review.
+- [x] Verify the first paired daily capture. December 16 had 90 matched free agents, all 30 clubs per ranking and identical return shares. Checksums passed. Zero eligible outcomes so far. The December 15 archive had 90 rolling forecasts and no saved dated batch. A read-only dry run produced 90 challenger records. No backfill. Registration 1 compares shared slots to rolling, including the partial first winter. Audit manually supplied agreement dates before review.
 - [ ] Keep a challenger private if the gain is driven by a single winter, uncertainty remains large, calibration worsens materially or a common missing field breaks coverage. Record negative results. Continue the existing private daily process without a second scheduler.
 - [ ] Before promotion, document matched prospective results, subgroup checks, changed player examples and a rollback version. Version any published score change and mark the break in history. Never rewrite older predictions.
 
@@ -196,7 +196,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 ## G · Discovery and sharing
 
 - [x] Define stable player, team, comparison, search and trade URLs. Preserve old hash links. Round-trip selected season, role, weights and filters. Handle missing IDs, changed clubs and unavailable dates explicitly.
-- [ ] Pilot indexable team pages and a small player sample. Verify canonical URLs, metadata, sitemap, keyboard access and deployment size before scaling. Keep [the existing free host](docs/launch.md) until a separate domain decision.
+- [x] Pilot indexable team pages and a small player sample. Verify canonical URLs, metadata, sitemap, keyboard access and deployment size before scaling. Keep [the existing free host](docs/launch.md) until a separate domain decision.
 - [x] Create accessible downloadable comparison cards with a date, sample, metric definitions, attribution and a link back. Make sharing explicit. Exclude private lists, browsing history and local identifiers.
 - [ ] Start with usability tests. If analytics are enabled later, measure aggregate briefing opens, evidence clicks, completed comparisons and failed loads. Do not infer individual retention from raw page views.
 
@@ -244,6 +244,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-16 | C3 first matched capture · G directory | Verified 90 pairs on publisher revision 0a7795a. 37 script-free pages passed local checks at four widths. No live deployment. | Continue collecting outcomes and start H |
 | 2026-12-16 | G · [explicit comparison and trade sharing](docs/using-baseball-trends.md#share-a-comparison-or-trade) | Clean Chrome contexts restored comparison scores, custom weights and retained pay. Invalid dates and settings failed safely. SVG parsed without scripts. Passed together with all 30 club handoffs on the split export. | Pilot static club and player pages |
 | 2026-12-16 | F · private offer archive | Matched 7,782 player-role estimates and 270 position summaries on December 13. Four synthetic checks cover prior-only replay, missing boards, privacy, revision and salary inputs. | G explicit comparison sharing while awaiting future captures |
 | 2026-12-16 | F · [two-team return builder](docs/trades.md#build-a-return) | Browser scenario, fan, exchange and lab checks passed. 145 historical packages, 206 covered directions. Weak return retrieval. | Archive reproducible package inputs before broadening |

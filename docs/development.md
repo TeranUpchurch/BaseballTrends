@@ -14,6 +14,12 @@ python -B -m http.server 53324 --bind 127.0.0.1 --directory preview
 
 Run `node research/check_profile.cjs` on loopback port 53325 for player profiles, linked club outlooks and team handoffs. It accepts the local preview or a temporary split export. Override the base URL with `BT_TEST_BASE` including the trailing slash. It uses a disposable browser profile.
 
+## Directory pilot
+
+The Pages export adds `/teams`, 30 club pages and up to six featured players. A two-way player gets one page with separate hitting and pitching links. IDs are stable across team changes. A profile without supported values is omitted. [Cloudflare Pages serves extensionless routes](https://developers.cloudflare.com/pages/configuration/serving-pages/) from these flat HTML files. The interactive app still uses its original hash URLs. The public allowlist, escaping and output scan apply before release.
+
+Run `node research/check_directory.cjs` against a split export on loopback port 53325. The optional `BT_TEST_BASE` environment variable overrides the URL. The test opens HTML files directly for a local server, disables JavaScript and checks canonical links, the sitemap, navigation, keyboard focus and overflow. The December 13 fixture generated 37 pages totaling 82,873 HTML bytes. They are separate from app startup. Verify extensionless paths and sitemap on the public host after a release. Local checks cannot establish search engine inclusion.
+
 ## Ballpark outlines
 
 The ballpark view samples the fair-territory wall of each [Statcast venue diagram](https://baseballsavant.mlb.com/site-core/images/fields/3.svg) by venue ID. The polar samples in `preview/lab.js` retain corners from a half-degree sweep simplified to about two feet of radial error. Interpolate scale corrections between five [season measurements](https://baseballsavant.mlb.com/leaderboard/statcast-park-factors?type=dimensions&year=2026) and the deepest point. These drawings are approximate. The [Fenway guide](https://www.mlb.com/redsox/ballpark/information/guide) lists 420 feet for the Triangle. The measured maximum rounds to 417. The chart does not change the underlying contact estimates.

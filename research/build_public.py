@@ -6,6 +6,7 @@ import re
 import argparse
 from pathlib import Path
 
+from discovery import HOST as PUBLIC_ORIGIN
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
@@ -250,7 +251,7 @@ def scan(output):
 def pages_export(snapshot):
     output=render(snapshot, cloudflare=True)
     output["index.html"]=output["index.html"].replace(
-        b"<head>", b'<head><link rel="canonical" href="https://baseballtrends.pages.dev/">', 1)
+        b"<head>", f'<head><link rel="canonical" href="{PUBLIC_ORIGIN}/">'.encode(), 1)
     # A daily data change should reuse unchanged UI assets. A code release
     # should fetch matching scripts even while the previous version is cached.
     for name,content in output.items():
@@ -261,6 +262,9 @@ def pages_export(snapshot):
             f'="{name}"'.encode(),f'="{name}?v={version}"'.encode())
     output["refresh.json"]=encoded(snapshot["refresh"]).encode()
     output["404.html"]=output["404.html"].replace(b'href="explorer.css"',b'href="/explorer.css"')
+    if snapshot.get("orgs"):
+        from discovery import attach
+        attach(snapshot, output)
     scan(output)
     return output
 

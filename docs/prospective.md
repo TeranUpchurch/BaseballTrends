@@ -53,6 +53,8 @@ Registration 1 starts December 16, 2026 Pacific. Run `python -B research/release
 - **Decision.** Require ≥95% paired coverage, first-choice gains in at least two winters and a positive lower endpoint of the paired 95% percentile bootstrap interval (10,000 draws resampling players with replacement, seed 20261216). Allow at most one percentage point worse top-five credit, 0.01 worse mean natural log loss and one percentage point worse calibration. Calibration sums absolute differences between total leading shares and first-choice credits within the existing four bands, divided by paired decisions. Player resampling does not capture all correlations across organizations or markets.
 - **Follow-up.** A failed check means hold. Passing means manual review of missing data, subgroup results, dates, individual examples and rollback readiness. Neither outcome authorizes publication or repeated testing on the same sample. Trade buyers require their own registration.
 
+**First capture audit, December 16, 2026.** The publisher recorded all 90 free agents with both private versions and matching rolling scores. All 30 clubs were present and all original-club shares matched. The public digest and private checksums passed. No eligible signing had resolved. December 15 had only the rolling version and is outside enrollment.
+
 ## C3 trade buyer trials
 
 Run `python -B research/trade_review.py --data PATH_TO_PUBLISHER_DATA`. This private read-only report registers two independent comparisons starting in 2027. It tests the existing full package model against the default control and payroll model, revision 1. It cannot validate an uncaptured historical challenger such as deadline pressure.
