@@ -11,7 +11,7 @@ import threading
 from build_public import pages_export
 
 ROOT = Path(__file__).resolve().parents[1]
-SUITES = ("navigation", "keyboard", "ui", "flows", "profile", "highlights", "layouts", "directory")
+SUITES = ("navigation", "keyboard", "ui", "flows", "profile", "highlights", "layouts", "directory", "share")
 CANDIDATE = ("affiliates","international","offers","history")
 
 

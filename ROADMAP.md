@@ -210,6 +210,7 @@ Start these controls with the first feature. Expand them into a private dashboar
 - [x] Define stable player, team, comparison, search and trade URLs. Preserve old hash links. Round-trip selected season, role, weights and filters. Handle missing IDs, changed clubs and unavailable dates explicitly.
 - [x] Pilot indexable team pages and a small player sample. Verify canonical URLs, metadata, sitemap, keyboard access and deployment size before scaling. Keep [the existing free host](docs/launch.md) until a separate domain decision.
 - [x] Create accessible downloadable comparison cards with a date, sample, metric definitions, attribution and a link back. Make sharing explicit. Exclude private lists, browsing history and local identifiers.
+- [x] December 17 · dev. Clean-browser comparison links reproduce the pair, historical date, club, weighted mix, custom metric and SVG destination in Chrome, Firefox and WebKit. Invalidate stale addresses on edit. Unavailable dates, IDs and invalid weights recover to a new comparison.
 - [ ] Start with usability tests. If analytics are enabled later, measure aggregate briefing opens, evidence clicks, completed comparisons and failed loads. Do not infer individual retention from raw page views.
 
 **Exit check.** Open a shared link in a clean browser and reproduce the intended public state. Confirm malformed links have safe fallbacks and private data never appears in the URL or preview.

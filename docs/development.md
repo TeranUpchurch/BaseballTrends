@@ -93,7 +93,7 @@ node data/qa/node_modules/playwright-core/cli.js install firefox webkit
 python -B research/qa_site.py --browser chrome --browser firefox --browser webkit
 ```
 
-For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all eight checks, including the script-free directory. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all nine checks, including the script-free directory. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
 
 ### Accessibility and directory checks
 

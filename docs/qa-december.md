@@ -52,3 +52,9 @@ Chrome, Firefox and WebKit each recorded 156 writes including setup across the t
 On December 16, the archived signing and trade histories each crossed from unversioned days to an explicitly versioned forecast. The page had compared a sentinel zero to a real version and announced a model change without evidence. It now labels the missing metadata and reserves the version-change message for two distinct recorded versions. Dashboard comparisons exclude mismatched markets and version codes, and report the skipped count. The browser test reads the actual archived days without inserting a synthetic day.
 
 The December 16 candidate passed the affiliate, international, offer and history suites in Chrome, Firefox and WebKit. The three-engine run exercised four archived dates for both James McCann and Eduardo Valencia. See [the local rehearsal](development.md#rehearse-a-completed-publisher-refresh).
+
+### Shared comparison edits
+
+Open a shared Cubs comparison and change the club or either player. The copy button generated the updated comparison but the address bar continued to describe the original. The render step now checks the shareable fields against the incoming fragment. It drops that fragment when the comparison changes, preserving the browser visit and keeping subsequent edits private. Use Copy comparison link to generate a new address.
+
+The share suite starts a Suzuki and Judge comparison at the first stored date, changes a weight, checks the SVG link, and opens the URL in an isolated 320-pixel browser. It checks the clipboard fallback, scores, a weighted blend, custom height, edits and invalid links. All three engines passed. The test never writes to the system clipboard.
