@@ -1,9 +1,9 @@
 "use strict";
 // Browser-only QA. The local checkout needs the preview fixture and optional Playwright driver.
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
   const p=await browser.newPage({viewport:{width:1440,height:360},reducedMotion:"reduce"});
   p.setDefaultTimeout(90000);
@@ -12,7 +12,7 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
   p.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
   p.on("response",r=>{if(r.status()>=400)errors.push(r.url())});
   p.on("requestfailed",r=>errors.push(r.url()+" "+r.failure().errorText));
-  await p.goto("http://127.0.0.1:53324/#market");
+  await p.goto((process.env.BT_TEST_BASE||"http://127.0.0.1:53324/")+"#market");
   await p.waitForSelector("body.ready");
   const nav=p.locator(".navGroup>button");
   for(const trigger of await nav.all()){
@@ -31,12 +31,12 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
    const hash=await link.getAttribute("href");
    await trigger.click();
    await link.click();
-   assert.equal(await p.evaluate(()=>document.body.dataset.section),hash.slice(1).split("/")[0]);
+   await p.waitForFunction(section=>document.body.dataset.section===section,hash.slice(1).split("/")[0],{timeout:20000});
   }
   await p.setViewportSize({width:390,height:844});
   for(const v of await p.locator("#mobileView option").evaluateAll(options=>options.map(o=>o.value))){
    await p.selectOption("#mobileView",v);
-   assert.equal(await p.evaluate(()=>document.body.dataset.section),["trades","signings"].includes(v)?"transactions":v);
+   await p.waitForFunction(section=>document.body.dataset.section===section,["trades","signings"].includes(v)?"transactions":v,{timeout:20000});
   }
   const routes=await p.evaluate(()=>Object.keys(labels));
   for(const width of [1440,320]){
@@ -80,7 +80,8 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
    await p.setViewportSize({width,height});
    assert(await p.evaluate(()=>{
     const dialog=document.querySelector("dialog[open]"),r=dialog.getBoundingClientRect();
-    return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&
+    // Firefox can round a bottom-aligned dialog outward by a fraction of a pixel.
+    return r.left> -1&&r.top> -1&&r.right<innerWidth+1&&r.bottom<innerHeight+1&&
      [...dialog.querySelectorAll(".pickerClose,input,.pickerOption:first-child")].every(e=>{
       const q=e.getBoundingClientRect();
       return e.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2));

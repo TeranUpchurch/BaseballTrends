@@ -273,9 +273,9 @@ const FanDesk=(()=>{
       const b=button(label,()=>{leagueTab=value;display();});
       b.dataset.tab=value;tabs.append(b);
     }
-    bar.append(tabs,select("League feed",[["all","Everyone"],["followed","Followed teams"],["saved","Saved players"]],
+    bar.append(tabs,select("League feed",[["all","Everyone"],["followed","Following"],["saved","Saved players"]],
       leagueScope,v=>{leagueScope=v;display();}),
-      select("Player level",[["all","MLB + MiLB"],["mlb","MLB"],["milb","MiLB"]],
+      select("Player level",[["all","Both"],["mlb","MLB"],["milb","MiLB"]],
         leagueLevel,v=>{leagueLevel=v;display();}));
     const list=node("div",null,"leagueStories"),info=node("div");
     list.setAttribute("aria-live","polite");
@@ -293,7 +293,11 @@ const FanDesk=(()=>{
       const level=p=>leagueLevel==="all"||p&&FitModel.inLevel(p,leagueLevel);
       let stories;
       if(fits){
-        info.append(node("small","Best eligible club per free agent · 100+ PA or BF · 10+ shared metrics with 3+ peers each · Fit out of 100"));
+        const guide=node("details",null,"coverageGuide");
+        guide.append(node("summary","How these fits are ranked"),
+          node("p","Each free agent appears once with the highest fit among the teams in this view. Fit measures similarity on a 100-point scale."),
+          node("p","Requires 100 plate appearances or batters faced and at least 10 shared metrics. Each metric needs three or more teammates in the same role."));
+        info.append(guide);
         const progress=node("p","Comparing free agents…");
         list.append(progress);
         stories=await leagueFits(pool.filter(p=>level(p)&&(!savedOnly||keys.has(profileKey(p)))),following?followed:null,progress);

@@ -1,9 +1,9 @@
 "use strict";
 // Dated December development export. No profile or preference data leaves the isolated browser.
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   try{
     const base=process.env.BT_TEST_BASE||"http://127.0.0.1:53328/";
     const p=await browser.newPage({viewport:{width:1280,height:850},reducedMotion:"reduce"});

@@ -489,13 +489,16 @@ let carry=null,restoreRow=null,finderReady=false;
 const remembered=["pageSize","filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","seasonStatus","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
 // Back and Forward refer to individual visits. Menu navigation uses the latest view.
 const boardVisits=new Map();
+function newVisit(){
+  return crypto.getRandomValues(new Uint32Array(3)).join("-");
+}
 function saveBoard(){
   const board={role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
     dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))};
   views.set(view,board);
   let token=history.state?.boardVisit;
-  if(!token||!boardVisits.has(token)){
-    token=crypto.getRandomValues(new Uint32Array(3)).join("-");
+  if(!token){
+    token=newVisit();
     history.replaceState({...history.state,boardVisit:token},"");
   }
   boardVisits.set(token,{board,view,hash:location.hash,active:view==="player"?active:null,

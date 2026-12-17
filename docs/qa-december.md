@@ -23,3 +23,20 @@
 ## Repeat
 
 Follow [local development](development.md). Run `node research/check_keyboard.cjs` for the added regression checks, `node research/check_flows.cjs` for filtering and section coverage and `node research/check_journey.cjs` for the split-data release. Browser runs remain optional and local to avoid increasing CI usage.
+
+## December 17 · cross-browser regression checks
+
+The local runner exports the December 13 development fixture into a temporary folder and serves it on loopback. WebKit upgrades HTTP subresources even on 127.0.0.1, so only the temporary HTML drops the HTTPS upgrade directive. Published content and security headers stay unchanged. This suite exercises client behavior. Check real hosting and transport separately.
+
+| Reproduce | Cause | Change and retest |
+|---|---|---|
+| In WebKit, start Compare from a player. Search Max Muncy and click the Athletics result. | The search input blurred before the button received a click. The results disappeared between pointer down and up. | Keep input focus during mouse down. Confirm the selected profile ID and team, then use Back and Forward. |
+| Open Players in WebKit, click a link or press Escape after using the pointer. | Pointer focus differed from keyboard focus. A focusout could close the panel before activation, or Escape never reached the trigger. | Focus the trigger on open, preserve it through pointer down on links and exercise every menu destination. |
+| Press Arrow Up on Players at 1440 × 360. | WebKit left the last focused link below the scrollable menu. | Scroll the active link into view. Verify its center receives pointer events. |
+| Open Predictions from a cold split build. | The keyboard test asserted the section before the optional model chunks finished. | Wait for the destination section rather than assuming synchronous navigation. |
+| Open the stat picker in Firefox at 320 × 568. | The browser rounded the dialog bottom to 568.43 CSS pixels. All tested targets were reachable. | Allow less than one pixel of rounding and retain hit testing for the close control, input and first option. |
+| Visit every club, opening development, needs and the market with repeated Back actions. | The automated tour exceeded WebKit’s per-page history write limit. | Skip redundant roster and player writes. Run the tour in three ten-club browser sessions. This does not certify the original uninterrupted stress sequence. |
+
+Touch emulation covers a 320 × 568 phone, 844 × 390 landscape, 768 × 1024 tablet and 1440 × 900 desktop. The four captures per viewport cover the all-club feed, duplicate-name search, a player profile and the stat picker. Dark and light system settings alternate. Reduced motion is enabled. The all-club feed now keeps its two mobile selectors on one line and exposes ranking coverage through a disclosure.
+
+Local Chrome, Firefox and Playwright WebKit on Windows are distinct test engines. These runs do not substitute for physical iPhone, Android or screen reader checks. The runner does not send reports to an external service.

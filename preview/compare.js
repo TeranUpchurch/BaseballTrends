@@ -55,6 +55,8 @@ function drawSlot(index){
     if(!matches.length&&query)list.append(element("p","No other active profile found."));
     list.hidden=!list.children.length;
   }
+  // WebKit blurs the input before a pointer click without focusing the button.
+  list.onmousedown=e=>{if(e.target.closest("button"))e.preventDefault();};
   search.onfocus=search.oninput=update;
   box.onfocusout=e=>{if(!box.contains(e.relatedTarget))list.hidden=true;};
   box.onkeydown=e=>{

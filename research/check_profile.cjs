@@ -1,17 +1,21 @@
 "use strict";
 // Browser integration against a local generated snapshot. No publisher writes.
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   const base=(process.env.BT_TEST_BASE||"http://127.0.0.1:53325/")+"#player/";
   try{
-    const p=await browser.newPage();
-    p.setDefaultTimeout(15000);
     const errors=[];
-    p.on("pageerror",e=>{errors.push(e.message);console.error(e.message)});
-    p.on("requestfailed",r=>console.error("Failed",new URL(r.url()).pathname,r.failure()?.errorText));
-    p.on("response",r=>{if(r.status()>=400)errors.push(r.url())});
+    async function session(){
+      const page=await browser.newPage();
+      page.setDefaultTimeout(20000);
+      page.on("pageerror",e=>{errors.push(e.message);console.error(e.message)});
+      page.on("requestfailed",r=>console.error("Failed",new URL(r.url()).pathname,r.failure()?.errorText));
+      page.on("response",r=>{if(r.status()>=400)errors.push(r.url())});
+      return page;
+    }
+    let p=await session();
     await p.goto(base+"592450");
     await p.waitForSelector(".clubSignals");
     assert.match(p.url(),/592450%2FHitter$/);
@@ -69,7 +73,10 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
     await p.locator(".profileContext").filter({hasText:"Using "}).waitFor();
     const teams=await p.evaluate(()=>Object.keys(orgs));
     assert.equal(teams.length,30);
+    // Each club has several history mutations. Use independent ten-club visits
+    // so this synthetic all-league tour stays within WebKit's per-page limit.
     for(const [i,id] of teams.entries()){
+      if(i%10===0){await p.close();p=await session();}
       await p.setViewportSize({width:[320,390,768,1081,1440][i%5],height:850});
       await p.goto(base.replace("#player/","#roster/")+id);
       await p.waitForFunction(id=>document.querySelector("#clubHub").dataset.club?.startsWith(id+"/"),id);

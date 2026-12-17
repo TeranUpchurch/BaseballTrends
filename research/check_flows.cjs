@@ -1,10 +1,10 @@
 "use strict";
 // Optional browser regression suite. Run after refreshing the 2026 preview.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53324/";
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
   const p=await browser.newPage({viewport:{width:1366,height:900}});
   const errors=[];

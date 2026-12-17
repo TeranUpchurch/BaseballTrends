@@ -81,3 +81,16 @@ Open **Team tools → Dashboard settings** to start on that club, switch back to
 - Rankings still run in the browser from the full statistical records. A market or dashboard visit needs no forecast payload. The first prediction, model ranking or team tendency request fetches the versioned model tables together. Verify each content hash before attaching the complete set. Forecast row offsets refer to the original domestic record order. Preserve that order.
 - Run `node research/check_packing.cjs` against a matching local preview and export under `data/qa/compact`. It reconstructs the entire export, including deferred studies, and compares it to the local source fixture. Run `node research/check_daily.cjs` with that folder served at loopback port 53325 or use `--live`. It uses an isolated browser with simulated previous visit data and aborts a forecast request to test recovery.
 - Measure fresh browser contexts separately from reloads. Distinguish encoded resource bytes, decoded bytes and elapsed time until the first ranked row. Recheck these against the same refresh date when changing packaging.
+
+## Local browser matrix
+
+Use the trusted December development fixture above and Node with Playwright Core under ignored `data/qa`. Chrome uses the installed browser. To add Firefox and WebKit to the local QA folder, run from the dev checkout in PowerShell.
+
+```powershell
+npm install --prefix data/qa playwright-core@1.66.0
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) 'data/qa/browsers'
+node data/qa/node_modules/playwright-core/cli.js install firefox webkit
+python -B research/qa_site.py --browser chrome --browser firefox --browser webkit
+```
+
+For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all seven checks. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.

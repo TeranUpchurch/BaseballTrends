@@ -1,9 +1,9 @@
 "use strict";
 // Optional browser replay using a disposable profile and the split export.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
   const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});

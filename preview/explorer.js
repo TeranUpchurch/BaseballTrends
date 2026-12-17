@@ -451,7 +451,7 @@ function navigate(next,keep=false,explicit=false,part="",setup){
   const route=part?next+"/"+part:next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
     next==="roster"&&$("source").value?"roster/"+$("source").value:
     next==="market"&&$("target").value?"market/"+$("target").value:next;
-  if(location.hash!=="#"+route)history.pushState(null,"","#"+route);
+  if(location.hash!=="#"+route)history.pushState({boardVisit:newVisit()},"","#"+route);
 
   if(next==="predictions"){
     if(part==="replay"&&snapshot.lab?.destinations)openTradeReplay();
@@ -1043,11 +1043,14 @@ function render(){
   if(view==="market"){
     const team=$("target").value;
     const route="#market"+(team?"/"+team:"");
-    if(location.hash!==route)history.replaceState(null,"",route);
+    if(location.hash!==route)history.replaceState(history.state,"",route);
     if(team)document.title="Free agents for "+orgs[team]+" · Baseball Trends";
     else document.title=labels.market[0]+" · Baseball Trends";
   }
-  if(view==="roster")history.replaceState(history.state,"","#roster"+($("source").value?"/"+$("source").value:""));
+  if(view==="roster"){
+    const route="#roster"+($("source").value?"/"+$("source").value:"");
+    if(location.hash!==route)history.replaceState(history.state,"",route);
+  }
   if(view!=="compare")saveBoard();
   if(view==="roster"&&!$("source").value){
     $("title").textContent=labels.roster[0];$("subtitle").textContent=labels.roster[1];
@@ -1427,7 +1430,8 @@ function showDetail(){
 
   document.querySelectorAll("#fitGraph [data-point]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.point===chosen)));
   profileScore(row);
-  if(view==="player"&&row?.org&&p){
+  const priorChoice=history.state?.playerChoice;
+  if(view==="player"&&row?.org&&p&&(priorChoice?.key!==profileKey(p)||priorChoice.club!==row.org)){
     history.replaceState({...history.state,playerChoice:{key:profileKey(p),club:row.org}},"");
   }
   savedButton(p);
