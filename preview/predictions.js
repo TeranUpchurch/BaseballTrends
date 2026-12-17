@@ -96,6 +96,9 @@ function forecastRanks(p,include,model=$("forecastModel").value){
 
 const forecastHistoryRequests=new Map();
 const forecastDate=value=>String(value).replace(/(....)(..)(..)/,"$1-$2-$3");
+function forecastVersionLabel(v,boost=false){
+  return v?Math.floor(v/10000)+" v"+(Math.floor(v/100)%100)+(boost?" + bonus "+v%100:""):"Unversioned";
+}
 function forecastVersion(row,boost=false){
   const day=forecastDate(row[0]),market=row.length===3?(boost?1:0):2;
   const epoch=snapshot.prospective?.[7]?.[0].findLast(([start])=>start<=day);
@@ -139,7 +142,9 @@ function forecastHistoryPanel(p,since){
     const line=r=>boost.checked&&r[2]?r[2]:r[1];
     function draw(){
       const latest=rows[0],prior=since?rows.find(r=>day(r[0])===since):rows[1],top=line(latest);
-      const caption=r=>r.length===3?"Free agent · Combined":"Trade · Control & payroll";
+      const version=r=>forecastVersion(r,boost.checked);
+      const caption=r=>(r.length===3?"Free agent · Combined":"Trade · Control & payroll")+" · "+
+        forecastVersionLabel(version(r),r.length===3&&boost.checked);
       body.replaceChildren(element("p",day(latest[0])+" · "+caption(latest)));
       for(const [club,share] of top){
         const row=element("div",null,"historyPick"),rail=element("span"),fill=element("i");
@@ -155,7 +160,8 @@ function forecastHistoryPanel(p,since){
       const before=line(prior);
       const delta=top[0][1]-before[0][1];
       const update=latest.length!==prior.length?"Market changed from "+caption(prior)+".":
-        forecastVersion(latest,boost.checked)!==forecastVersion(prior,boost.checked)?"Forecast version changed.":
+        version(latest)!==version(prior)?
+          (version(latest)&&version(prior)?"Forecast version changed.":"One forecast has no recorded model version."):
         top[0][0]!==before[0][0]?"First pick changed from "+orgs[before[0][0]]+" to "+orgs[top[0][0]]+".":
         "Same first pick · "+(delta?((delta>0?"+":"")+(delta/100).toFixed(2)+" percentage points"):"unchanged share");
       body.append(element("p",update+" Compared with "+day(prior[0])+"."));

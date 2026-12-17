@@ -40,3 +40,9 @@ The local runner exports the December 13 development fixture into a temporary fo
 Touch emulation covers a 320 × 568 phone, 844 × 390 landscape, 768 × 1024 tablet and 1440 × 900 desktop. The four captures per viewport cover the all-club feed, duplicate-name search, a player profile and the stat picker. Dark and light system settings alternate. Reduced motion is enabled. The all-club feed now keeps its two mobile selectors on one line and exposes ranking coverage through a disclosure.
 
 Local Chrome, Firefox and Playwright WebKit on Windows are distinct test engines. These runs do not substitute for physical iPhone, Android or screen reader checks. The runner does not send reports to an external service.
+
+### Prediction history on the release candidate
+
+On December 16, the archived signing and trade histories each crossed from unversioned days to an explicitly versioned forecast. The page had compared a sentinel zero to a real version and announced a model change without evidence. It now labels the missing metadata and reserves the version-change message for two distinct recorded versions. Dashboard comparisons exclude mismatched markets and version codes, and report the skipped count. The browser test reads the actual archived days without inserting a synthetic day.
+
+The December 16 candidate passed the affiliate, international, offer and history suites in Chrome, Firefox and WebKit. The three-engine run exercised four archived dates for both James McCann and Eduardo Valencia. See [the local rehearsal](development.md#rehearse-a-completed-publisher-refresh).

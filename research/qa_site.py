@@ -12,6 +12,7 @@ from build_public import pages_export
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("navigation", "keyboard", "ui", "flows", "profile", "highlights", "layouts")
+CANDIDATE = ("affiliates","international","offers","history")
 
 
 class Preview(ThreadingHTTPServer):
@@ -26,9 +27,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
 
 
-def export(folder):
-    source = (ROOT/"preview/current.js").read_text(encoding="utf8")
-    snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
+def export(folder, checkout, cache):
+    if checkout:
+        from qa_release import candidate
+        snapshot = candidate(checkout, cache)
+    else:
+        source = (ROOT/"preview/current.js").read_text(encoding="utf8")
+        snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
     files = pages_export(snapshot)
     # WebKit upgrades even loopback HTTP subresources. Leave the release export untouched.
     for name, raw in files.items():
@@ -45,11 +50,13 @@ def export(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES, action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE, action="append")
+    parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
+    parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     args = parser.parse_args()
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
-        export(Path(tmp).resolve())
+        export(Path(tmp).resolve(), args.candidate, args.approvals)
         def serve(*args):
             return Handler(*args, directory=tmp)
         with Preview(("127.0.0.1", 0), serve) as server:
@@ -59,7 +66,7 @@ def main():
             try:
                 for browser in args.browser or ["chrome"]:
                     env = dict(os.environ, BT_TEST_BROWSER=browser, BT_TEST_BASE=url)
-                    for suite in args.suite or SUITES:
+                    for suite in args.suite or (CANDIDATE if args.candidate else SUITES):
                         print(browser, suite, flush=True)
                         result = subprocess.run(["node", f"research/check_{suite}.cjs"], cwd=ROOT, env=env)
                         if result.returncode:

@@ -150,7 +150,7 @@ function drawVersions(history,market,keys,measure,fmt){
   function show(){
     const i=picker.selectedIndex;
     const version=epoch=>epochs[epoch][1][market][i];
-    const label=v=>v?Math.floor(v/10000)+" v"+(Math.floor(v/100)%100)+(market===1?" + bonus "+v%100:""):"Unversioned";
+    const label=v=>forecastVersionLabel(v,market===1);
     let start=epochs.length-1;
     while(start&&version(start-1)===version(start))start--;
     body.replaceChildren(element("p",label(version(start))+" · Tracked since "+epochs[start][0]));

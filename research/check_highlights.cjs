@@ -164,6 +164,7 @@ const assert=require("node:assert/strict");
   await p.getByText("Check prediction changes").click();
   const movers=p.locator(".forecastChanges .briefStory");
   assert.equal(await movers.count(),1);
+  assert.match(await p.innerText(".forecastChanges"),/Market or model version differs/);
   await movers.first().click();
   assert.equal(await p.evaluate(()=>active.id),replay.ids[0]);
   assert((await p.innerText(".forecastHistory")).includes("Compared with "+replay.old));

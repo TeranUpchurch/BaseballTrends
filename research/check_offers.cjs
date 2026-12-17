@@ -1,9 +1,9 @@
 "use strict";
 // Exercise full trade state with generated, role-qualified profiles in a local Chrome context.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   try{
     const p=await browser.newPage({viewport:{width:390,height:850},colorScheme:"dark"});
     p.setDefaultTimeout(15000);

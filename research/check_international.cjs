@@ -1,9 +1,9 @@
 "use strict";
 // December 2026 development fixture, including reviewed NPB identities.
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   try{
     const p=await browser.newPage();
     p.setDefaultTimeout(6500);

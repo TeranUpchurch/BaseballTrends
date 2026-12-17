@@ -94,3 +94,17 @@ python -B research/qa_site.py --browser chrome --browser firefox --browser webki
 ```
 
 For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all seven checks. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+
+### Rehearse a completed publisher refresh
+
+From the development checkout run the following with a trusted checkout that has a completed 2026 refresh, matching databases and source caches. Use the KBO approval cache with the season-specific notice and attachment (`kbo-approval-2027.html` and `kbo-approval-2027.docx`). The dev checkout also needs the season statistics cache used by the destination model.
+
+```powershell
+python -B research/qa_site.py --candidate PATH_TO_PUBLISHER --approvals data/qa --browser chrome --browser firefox --browser webkit
+```
+
+The runner checks the preview, completion marker and database against each other. It opens both SQLite databases in read-only mode, audits the existing forecast digest, rebuilds the international directory against the cached approval list and regenerates model history in temporary storage. It attaches the latest club studies and validates an in-memory offer board. It then uses the normal allowlisted public export. It does not refresh feeds, capture forecasts, write the publisher's study archive or deploy the site.
+
+The candidate suite defaults to `affiliates`, `international`, `offers` and `history`. The December 16 run had 198 assets. It covered 765 international profiles, a trade board with 7,819 role-qualified rows, 90 archived signing forecasts and 662 archived trade forecasts. The earlier December 13 fixture remains useful for fixed historical navigation checks. Run both before release.
+
+**Limits.** Rebuilding from an existing snapshot cannot prove that upstream downloads will succeed or that the host deployed the same build. The offer check validates inputs for a future capture. It cannot convert historical boards to prospective observations. Confirm the first actual archive after release.

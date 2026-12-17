@@ -1,9 +1,9 @@
 "use strict";
 // Optional Chrome test using the December 2026 development fixture.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   try{
     const p=await browser.newPage();
     p.setDefaultTimeout(12000);

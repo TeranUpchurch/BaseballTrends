@@ -541,13 +541,16 @@ const FanDesk=(()=>{
       results.replaceChildren(node("small","Checking saved forecasts…"));
       const forecasts=await Promise.allSettled(eligible.map(readForecastHistory));
       results.replaceChildren();
-      let compared=0,failed=0;
+      let compared=0,failed=0,incompatible=0;
       forecasts.forEach((result,i)=>{
         if(result.status==="rejected"){failed++;return;}
         const rows=result.value;
         const current=rows?.[0],before=rows?.find(r=>forecastDate(r[0])===prior.date);
-        if(!before||forecastDate(current[0])!==date||before.length!==current.length||
-           forecastVersion(before)!==forecastVersion(current))return;
+        if(!before||forecastDate(current[0])!==date)return;
+        if(before.length!==current.length||forecastVersion(before)!==forecastVersion(current)){
+          incompatible++;
+          return;
+        }
         const from=before[1][0]?.[0],to=current[1][0]?.[0];
         if(!clubs(from)||!clubs(to))return;
         compared++;
@@ -565,7 +568,9 @@ const FanDesk=(()=>{
           node("strong",p.name+" · "+clubCodes[from][0]+" → "+clubCodes[to][0]));
         action.append(text,node("span","→"));results.append(action);
       });
-      if(!results.childElementCount)results.append(node("small",compared?"No first picks changed since "+prior.date+".":"No matching forecasts for both visits."));
+      if(!results.childElementCount&&compared)results.append(node("small","No first picks changed since "+prior.date+"."));
+      if(incompatible)results.append(node("small","Skipped "+incompatible+" · Market or model version differs between visits. Check the player’s prediction history for details."));
+      if(!compared&&!incompatible&&!failed)results.append(node("small","No matching forecasts for both visits."));
       if(failed){
         results.append(node("small",failed+" histories unavailable."));
         check.textContent="Retry prediction changes";check.disabled=false;
