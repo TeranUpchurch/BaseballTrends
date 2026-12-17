@@ -22,6 +22,8 @@ Development example · [Phone view](docs/images/player-phone.png) · [Trace a sc
 
 [Follow 98 international movers from data collection through evaluation](docs/transition-study.md). Seven methods competed on walk rate, strikeout rate and power. Regularized regression reduced average error by 5.3% on 20 later players but won only nine individual comparisons. The study explains why the public site still shows descriptive comparisons. Run the offline examples with `python -B -m unittest discover -s research -p test_transition_replay.py`.
 
+[The follow-up study](docs/arrival-study.md) starts with signings and keeps players who never appeared. See why the choice of denominator changed the results.
+
 ## Inside the project
 
 - [Spending patterns and player ties](docs/preferences.md) evaluates contract terms, staff histories and competitive windows.

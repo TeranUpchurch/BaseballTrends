@@ -23,7 +23,8 @@ def main():
     if not args.reuse_current or args.archive_today:
         from office import matching_stage
         from prospective import capture, attach
-        capture(snapshot, ROOT/"data", matching_stage(snapshot, ROOT/"data"))
+        stage = matching_stage(snapshot, ROOT/"data")
+        capture(snapshot, ROOT/"data", stage)
         attach(snapshot, ROOT/"data")
     pages_export(snapshot)
     if not args.reuse_current or args.archive_today:
@@ -34,6 +35,13 @@ def main():
         except Exception as exc:
             import sys
             print(f"WARNING: coverage report unavailable ({type(exc).__name__})", file=sys.stderr)
+        # Optional private arrival ledger. No network requests or public fields.
+        try:
+            from track_arrivals import daily
+            daily(stage, ROOT/"data"/"transition-study")
+        except Exception as exc:
+            import sys
+            print(f"WARNING: arrival ledger unavailable ({type(exc).__name__})", file=sys.stderr)
         # Shadow research must never prevent publication of a valid public snapshot.
         try:
             from shadow import run
