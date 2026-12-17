@@ -81,3 +81,30 @@ python -B research/check.py
 The reference private outputs are `evidence-v2-494f1ed9a2a2.json` and `preference-test-v1-6e5c6c456adc.json`. The latter includes per-year scores, coverage, calibration, concentration, paired results and fitted slopes. The destination run took about 14 seconds locally with one OpenBLAS thread. No deployment assets, daily runtime or production model weights were added.
 
 **Next test.** Evaluate roster openings using only charts frozen before the forecast. Report coverage first. Keep the historical workload proxy separate from real projections. For trades, prioritize the 182 winter cases without differentiating trait evidence before considering finer splits.
+
+## Persistence and transaction sensitivity
+
+On December 17 we reconstructed all 558 estimates for 30 clubs using the reviewed acquisition cohort. Run these commands with the same ignored inputs used above.
+
+```sh
+python -B research/trace_trait.py --club 111 --market signing --trait fastball_extension
+python -B research/trace_trait.py --club 110 --market signing --trait angle
+python -B research/trait_persistence.py
+```
+
+The trace verifies the frozen artifact and every rebuilt count, gap, season and uncertainty estimate before printing the selected MLB IDs and references. It averages repeat acquisitions within player before pooling players. The live Team tendencies view uses a broader historical comparison with recency weights. Its numbers can differ from this matched study.
+
+### Would the direction repeat?
+
+Compare adjacent two-winter periods. Remove players appearing in the later period from the earlier period before building either the acquiring club or its peer references. Require observations from both winters on each side. Each row counts club, market and trait combinations. The windows overlap across rows and related traits can share players.
+
+| Earlier → later winters (start years) | Same direction with ≥2 players per period | With ≥4 | With ≥8 |
+|---|---:|---:|---:|
+| 2021–22 → 2023–24 | 15/37 | 5/9 | No cases |
+| 2022–23 → 2024–25 | 46/88 | 16/32 | No cases |
+
+In the second comparison, Boston’s matched signing gap for fastball extension fell from +17.45 to +0.71 percentile points. Baltimore's signing gap for arm angle was −7.16 then −32.42 points with just three players in the smaller window. Neither trade comparison had enough observations across the two periods. These are small descriptive samples. Neither team preference is established.
+
+### Does one deal matter?
+
+The 734 move rows represent 674 distinct transaction ID and date pairs. Omit one transaction at a time, removing all its players and rebuilding affected references for every club. Of the 95 estimates initially meeting the eight-player, three-season minimum, 35 lost their original direction under at least one omission and 23 fell below minimum coverage. The union contained 47, including seven that had survived the earlier direction checks. None cleared the original multiple-testing screen. Retain the evidence requirement and repeat when additional winters are available.

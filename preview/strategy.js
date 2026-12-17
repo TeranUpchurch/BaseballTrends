@@ -4,8 +4,31 @@
 const ClubStudy=(()=>{
   const traits=["Fastball extension","Arm angle","Fastball velocity","Fastball spin","Whiffs","Chase induced","Strikeouts",
     "Peak exit velocity","Hard-hit rate","Barrel rate","Expected wOBA","Expected ISO","Walk rate","Sprint speed","Pitchers selected","High school picks"];
+  // Finder percentiles are computed within role and level. Label related measurements explicitly.
+  const searches=[
+    ["track:extension_FF:0","Four-seam extension"],["track:arm:0"],["track:fastball:0"],
+    ["track:spin_FF:0","Four-seam spin"],["track:misses:0"],["track:command:1"],["track:season:1","Strikeout rate"],
+    ["track:peakEV:0"],["track:quality:1"],["track:quality:2"],["track:expected:2"],
+    ["track:season:2","Actual ISO"],["track:season:0"],["track:speed:0"]
+  ];
+  function traitSearch(index,measurement){
+    const [key,related]=searches[index];
+    const target=measurement?Number(measurement[1].toFixed(1)):50;
+    const fragment=searchFragment(index<7?"Pitchers":"Hitter","MLB","","closest",
+      [{key,scale:"pct",op:"near",target}]);
+    return button("Find players · "+(related||traits[index])+" near "+target+" %ile",
+      ()=>navigate("finder",false,true,fragment),"seeMetrics");
+  }
+  function evidenceNote(){
+    const details=element("details",null,"traitEvidence");
+    details.append(element("summary","No confirmed acquisition preferences"),
+      element("p","A separate 2021–25 study checked 558 team, market and trait combinations. It matched similar players who moved, separating trades from signings."),
+      element("p","463 had too few players or seasons. 53 were unstable. The remaining 42 could not be distinguished from chance after testing many traits."),
+      element("p","The broader comparisons here describe past moves. Budget, player availability and roster openings can all influence these gaps."));
+    return details;
+  }
   const pages={moves:"Acquisitions",field:"Defense",draft:"Draft",grades:"Scouting grades",pressure:"Roster pressure",watch:"Trade watch",depth:"Depth & pay"};
-  let field=0;
+  let field=0,clubOrder="name";
   let regime="all";
   let tab="moves",years="5",market="-1",role="pit",type="prospects",level="all",focus="",region="team",query="";
   const intel=()=>snapshot.strategy;
@@ -128,15 +151,20 @@ const ClubStudy=(()=>{
       const k=draft?"-1":market;
       const group=years==="office"?snapshot.lab.operations.office[k]:data.groups[years+"/"+k];
       const rows=group[org].map((r,i)=>({r,i})).filter(({i})=>draft?i>=14:role==="pit"?i<7:i>=7&&i<14);
-      const panel=card(draft?"First 300 selections":"What stands out");
-      const aside=card(draft?"Compare draft classes":"Potential matches");
+      const panel=card(draft?"First 300 selections":"Acquisition history");
+      const aside=card(draft?"Compare draft classes":"Similar player profiles");
       const fmt=n=>n.toFixed(1)+(draft?"%":"");
       const signed=v=>(v>0?"+":"")+v.toFixed(1);
       panel.append(note(draft?"Pick share vs other teams in the same 30-pick bands. School type uses known entries only.":"Acquired players vs other movers of the same role, winter and move type. Values are pre-move percentiles."));
+      if(!draft)panel.append(evidenceNote());
       if(years==="office")panel.append(note(windowLabel(team,"tenure")+" · up to five completed winters. Other clubs use their respective handoffs."));
-      rows.sort((a,b)=>Math.abs(b.r?.[3]||0)-Math.abs(a.r?.[3]||0));
+      if(draft)rows.sort((a,b)=>Math.abs(b.r?.[3]||0)-Math.abs(a.r?.[3]||0));
       for(const {i,r} of rows){
-        const btn=button("",()=>{focus=focus===String(i)?"":String(i);redraw();},"studyTrait");
+        const btn=button("",()=>{
+          focus=focus===String(i)?"":String(i);redraw();
+          box.querySelector('[data-trait="'+i+'"]')?.focus({preventScroll:true});
+        },"studyTrait");
+        btn.dataset.trait=i;
         btn.setAttribute("aria-pressed",String(focus===String(i)));
         const title=element("span",traits[i]);
         const enough=r&&r[0]>=3;
@@ -146,6 +174,12 @@ const ClubStudy=(()=>{
         fill.style.width=width+"%";fill.style.left=(enough&&r[3]<0?50-width:50)+"%";rail.append(fill);
         btn.append(title,rail,element("strong",enough?signed(r[3]):"—"));
         panel.append(btn);
+        if(!draft&&focus===String(i)){
+          const explanation=enough?"Search near the acquired group’s average.":"Small sample. Search near the league midpoint.";
+          const proxy={0:"Four-seam extension only.",3:"Four-seam spin only.",11:"Uses actual ISO because expected ISO is unavailable."};
+          panel.append(note(explanation+" Uses role percentiles. "+(proxy[i]||"")),
+            traitSearch(i,enough?r:null));
+        }
       }
       panel.append(note("Bars show adjusted gaps. Each older season gets 80% of the next season’s weight. Eight neutral observations temper small samples. Fewer than three observations receive no score."));
       if(focus!==""||draft){
@@ -153,8 +187,16 @@ const ClubStudy=(()=>{
         aside.replaceChildren(element("h2",traits[i]),note("Adjusted gap · "+(draft?"percentage points":"percentile points")+" vs peers. Choose a club to compare."));
         const ranked=entries.map(([id])=>[id,group[id][i]]).filter(([,r])=>r&&r[0]>=3).sort((a,b)=>b[1][3]-a[1][3]);
         const list=element("div",null,"studyClubs");
+        if(!draft){
+          const sort=select("Club comparison order",[["name","Club name"],["gap","Adjusted gap · high to low"]],clubOrder,value=>{
+            clubOrder=value;redraw();
+            box.querySelector('[aria-label="Club comparison order"]')?.focus({preventScroll:true});
+          });
+          aside.append(sort);
+          if(clubOrder==="name")ranked.sort(([a],[b])=>orgs[a].localeCompare(orgs[b]));
+        }
         for(const [j,[id,r]] of ranked.entries()){
-          const b=button((j+1)+" · "+orgs[id],()=>ui.club(id));
+          const b=button((draft?(j+1)+" · ":"")+orgs[id],()=>ui.club(id));
           b.setAttribute("aria-current",String(id===team));
           list.append(row(b,element("strong",signed(r[3]))));
         }
@@ -162,7 +204,7 @@ const ClubStudy=(()=>{
         aside.append(list,button("Back to "+(draft?"draft overview":"matches"),()=>{focus="";redraw();},"seeMetrics"));
         if(draft)aside.lastChild.remove();
       }else{
-        aside.append(note("Other organizations and free agents · strongest alignment with measured tendencies. Select a trait for league ranks."));
+        aside.append(note("MLB players and free agents who resemble past acquisitions. Select a trait to compare clubs or search for players."));
         const matches=snapshot.players.filter(p=>p.discoverable&&p.org!==org&&(p.free||p.activeRoster)&&
           (p.role==="Hitter")===(role==="bat")&&p.level==="MLB"&&(!p.performanceYear||p.performanceYear===2026))
           .map(p=>[p,signal(p,org,years,market)]).filter(([,m])=>m&&m.score>0&&m.matched.length>=2).sort((a,b)=>b[1].score-a[1].score);

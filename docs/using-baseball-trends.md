@@ -8,6 +8,10 @@ Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select
 
 **On your radar** offers **Check prediction changes** after a saved player appears on two visits to the same team's dashboard. It compares first picks on those two dates with the return bonus off. Missing dates and changes between trade and signing forecasts are skipped. Open a result to see the player's prediction history.
 
+**On dev** · Choose **All teams** for recent moves or **Free-agent fits**. Narrow to followed clubs, saved players, MLB or MiLB. Fits require 100 PA or BF and ten shared metrics with at least three contributors each. Open a fit to see its calculation. Use Back to return to that card.
+
+**On dev** · In **Team tendencies → Acquisitions**, select a trait to compare clubs and find players near that percentile. The historical averages describe past moves. Expand the evidence note for limitations. In **International → Fit**, choose a league to find the closest same-season profile.
+
 **Daily briefing** opens on Highlights with up to three updates and a Show more button when there are additional stories. Saved player moves come first. Open a story to inspect the exact move, player fit, dated position need or Trade watch candidate. Choose **Try deal** to load the proposed swap. **Back to briefing** returns to the same story and filters. New listing means the player appeared in the available pool. An earlier transaction date may reflect a late report. Use [All teams](https://baseballtrends.pages.dev/#home/league) to return to the league overview even if you follow a club.
 
 Moves shows transactions for the selected feed. Free agents ranks new domestic listings by all-metric fit and offers MLB and MiLB filters. Trade ideas highlights players who entered or climbed the top ten since the last visit. Needs compares rounded scores across the nine positions, ordered by the size of the change. Open a position for its roster or try a proposed swap in the simulator.

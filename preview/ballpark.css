@@ -503,6 +503,10 @@ main{padding-top:20px;padding-bottom:48px}
 .studyGrid .fanCard h2{font-size:1.15rem}
 #fanDesk button.studyTrait{display:grid;width:100%;grid-template-columns:minmax(115px,1.3fr) 1fr 48px;align-items:center;gap:9px;text-align:left;border:0;border-top:1px solid var(--rule);padding:16px 6px;border-radius:0;white-space:normal;font-size:.92rem;background:transparent;color:inherit}
 #fanDesk button.studyTrait:is(:hover,[aria-pressed=true]){background:#7591d41a;border-radius:10px}
+.traitEvidence{margin:12px 0 18px;border:1px solid var(--rule);border-radius:12px;padding:0 14px;font-size:.9rem}
+.traitEvidence summary{padding:13px 0;cursor:pointer;font-weight:600}
+.traitEvidence p{color:var(--muted);line-height:1.5}
+.studyGrid .seeMetrics{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .studyTrait strong,.studyClubs strong{font-variant-numeric:tabular-nums;text-align:right}
 .studyRail{background:#909abc30;border-radius:5px;height:9px;position:relative}
 .studyRail:after{content:"";position:absolute;width:1px;left:50%;top:-4px;bottom:-4px;background:currentColor;opacity:.54}
