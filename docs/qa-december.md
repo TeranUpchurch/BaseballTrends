@@ -35,11 +35,17 @@ The local runner exports the December 13 development fixture into a temporary fo
 | Press Arrow Up on Players at 1440 × 360. | WebKit left the last focused link below the scrollable menu. | Scroll the active link into view. Verify its center receives pointer events. |
 | Open Predictions from a cold split build. | The keyboard test asserted the section before the optional model chunks finished. | Wait for the destination section rather than assuming synchronous navigation. |
 | Open the stat picker in Firefox at 320 × 568. | The browser rounded the dialog bottom to 568.43 CSS pixels. All tested targets were reachable. | Allow less than one pixel of rounding and retain hit testing for the close control, input and first option. |
-| Visit every club, opening development, needs and the market with repeated Back actions. | The automated tour exceeded WebKit’s per-page history write limit. | Skip redundant roster and player writes. Run the tour in three ten-club browser sessions. This does not certify the original uninterrupted stress sequence. |
+| Visit every club, opening development, needs and the market with repeated Back actions. | The automated tour exceeded WebKit’s per-page history write limit. | Store the roster visit token on the development entry. Verify the return button receives focus after reload, Back, Forward and Back again. Measure writes in a single tab. |
 
 Touch emulation covers a 320 × 568 phone, 844 × 390 landscape, 768 × 1024 tablet and 1440 × 900 desktop. The four captures per viewport cover the all-club feed, duplicate-name search, a player profile and the stat picker. Dark and light system settings alternate. Reduced motion is enabled. The all-club feed now keeps its two mobile selectors on one line and exposes ranking coverage through a disclosure.
 
 Local Chrome, Firefox and Playwright WebKit on Windows are distinct test engines. These runs do not substitute for physical iPhone, Android or screen reader checks. The runner does not send reports to an external service.
+
+### Club navigation budget
+
+The original workaround split 30 clubs across three tabs. Measuring a single tab revealed seven writes per standard visit. Marking the roster before departure and clearing it on return cost two of those. Carrying the roster token on the new development entry instead brings a standard visit down to five writes. The first club gets a larger budget for extra filters and strategy tabs.
+
+Chrome, Firefox and WebKit each recorded 156 writes including setup across the tour. The local test counts successful History API calls across document reloads. In WebKit only, the runner budgets 380 ms per write including elapsed interaction time. This tests sustained use across the league. Unpaced bursts may still exceed browser limits. No delay or logging was added to the site.
 
 ### Prediction history on the release candidate
 

@@ -403,7 +403,7 @@ function pickPlayer(p) {
 
 }
 
-let pendingSearch="";
+let pendingSearch="",developmentOrigin=null;
 function navigate(next,keep=false,explicit=false,part="",setup){
   document.querySelector(".briefBack")?.remove();
   pendingNavigation?.remove();
@@ -431,6 +431,7 @@ function navigate(next,keep=false,explicit=false,part="",setup){
   $("target").options[0].textContent=next==="market"?"All teams · best fit":["international","shortlist"].includes(next)?"Best organization":"Choose organization";
   $("targetLabel").textContent=next==="market"?"Rank free agents for":"Target organization";
   hideSearch();
+  const previous=view;
   view=next; page=0; chosen=null; $("filter").value="";
 
   if(["market","international","transactions","shortlist"].includes(next) || (next==="target" && $("pool").value==="free")) setDate(latestDate);
@@ -451,7 +452,17 @@ function navigate(next,keep=false,explicit=false,part="",setup){
   const route=part?next+"/"+part:next==="player"&&active?"player/"+encodeURIComponent(profileKey(active)):
     next==="roster"&&$("source").value?"roster/"+$("source").value:
     next==="market"&&$("target").value?"market/"+$("target").value:next;
-  if(location.hash!=="#"+route)history.pushState({boardVisit:newVisit()},"","#"+route);
+  // Keep the return target on the development entry, including across reload.
+  // Back and Forward can then restore focus without rewriting the roster entry.
+  if(location.hash!=="#"+route){
+    const entry={boardVisit:newVisit()};
+    if(previous==="roster"&&next==="growth"&&part.startsWith("club-")){
+      entry.rosterVisit=history.state?.boardVisit;
+    }
+    history.pushState(entry,"","#"+route);
+  }
+  const focusDevelopment=next==="roster"&&developmentOrigin&&developmentOrigin===history.state?.boardVisit;
+  developmentOrigin=next==="growth"?history.state?.rosterVisit:null;
 
   if(next==="predictions"){
     if(part==="replay"&&snapshot.lab?.destinations)openTradeReplay();
@@ -461,8 +472,7 @@ function navigate(next,keep=false,explicit=false,part="",setup){
   if(!keep&&!explicit&&views.has(next)&&[...$("sort").options].some(o=>o.value===views.get(next).values.sort))$("sort").value=views.get(next).values.sort;
   render();
   window.scrollTo({top:0,behavior:"instant"});
-  if(next==="roster"&&history.state?.developmentFrom===Number($("source").value)){
-    history.replaceState({...history.state,developmentFrom:null},"");
+  if(focusDevelopment){
     const action=$("clubHub").querySelector("[data-club-development]");
     if(action){
       action.closest("details").open=true;

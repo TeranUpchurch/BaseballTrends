@@ -15,7 +15,7 @@ const launch=require("./qa_browser.cjs");
       page.on("response",r=>{if(r.status()>=400)errors.push(r.url())});
       return page;
     }
-    let p=await session();
+    const p=await session();
     await p.goto(base+"592450");
     await p.waitForSelector(".clubSignals");
     assert.match(p.url(),/592450%2FHitter$/);
@@ -73,10 +73,23 @@ const launch=require("./qa_browser.cjs");
     await p.locator(".profileContext").filter({hasText:"Using "}).waitFor();
     const teams=await p.evaluate(()=>Object.keys(orgs));
     assert.equal(teams.length,30);
-    // Each club has several history mutations. Use independent ten-club visits
-    // so this synthetic all-league tour stays within WebKit's per-page limit.
+    // Tour every club in one tab. Measure actual writes, including after reload.
+    let writes=0;
+    await p.exposeFunction("recordHistoryWrite",()=>{writes++});
+    await p.addInitScript(()=>{
+      for(const method of ["pushState","replaceState"]){
+        const write=history[method];
+        history[method]=function(...args){
+          const result=write.apply(this,args);
+          void window.recordHistoryWrite();
+          return result;
+        };
+      }
+    });
+    await p.reload();
+    await p.waitForSelector(".profileContext");
     for(const [i,id] of teams.entries()){
-      if(i%10===0){await p.close();p=await session();}
+      const start=Date.now(),before=writes;
       await p.setViewportSize({width:[320,390,768,1081,1440][i%5],height:850});
       await p.goto(base.replace("#player/","#roster/")+id);
       await p.waitForFunction(id=>document.querySelector("#clubHub").dataset.club?.startsWith(id+"/"),id);
@@ -107,6 +120,12 @@ const launch=require("./qa_browser.cjs");
       await p.goBack();
       await p.waitForURL("**/#roster/"+id);
       await p.waitForSelector("[data-club-development]:focus");
+      if(i===0){
+        await p.goForward();
+        await p.waitForSelector(".labControls");
+        await p.goBack();
+        await p.waitForSelector("[data-club-development]:focus");
+      }
       const need=await hub.locator(".clubBrief strong").first().innerText();
       await hub.locator(".clubBrief button").first().click();
       assert(p.url().endsWith("#needs/"+id));
@@ -126,7 +145,13 @@ const launch=require("./qa_browser.cjs");
           await p.goBack();
         }
       }
+      const count=writes-before;
+      assert(count>0&&count<=(i===0?12:5),id+": "+count+" history writes");
+      if(process.env.BT_TEST_BROWSER==="webkit"){
+        await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+count*380-Date.now())));
+      }
     }
+    console.log("History writes including setup:",writes);
     assert.deepEqual(errors,[]);
     console.log("Five widths, profile actions, destination and development parity, history, two-way and fallback profiles, 30 club needs, development and free-agent links passed.");
   }finally{await browser.close()}

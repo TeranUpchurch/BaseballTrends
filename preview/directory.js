@@ -304,7 +304,6 @@ function clubOverview(){
   }
   if(snapshot.lab?.development&&dateIndex===latestDate){
     const development=button("Player development",()=>{
-      history.replaceState({...history.state,developmentFrom:id},"");
       navigate("growth",false,true,"club-"+id);
     });
     development.dataset.clubDevelopment=id;
