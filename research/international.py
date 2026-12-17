@@ -28,6 +28,42 @@ def plain(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>","",value)).split())
 
 
+# Reviewed leaderboard IDs -> official NPB index IDs. A match identifies the
+# person only. Always recheck the active index, reserve list and transactions.
+NPB_LINKS = {
+    "npb:27459": ("Yoshi Tsutsugo", "41945131"),
+    "npb:sa3063594": ("Yuudai Yamamoto", "23125136"),
+    "npb:sa3076179": ("Shohta Masui", "01805152"),
+    "npb:sa3063705": ("Taiki Hamada", "91495138"),
+    "npb:14416": ("Yunior Marte", "13015150"),
+}
+
+
+def npb_identity(player, identities, by_id):
+    link = NPB_LINKS.get(player["id"])
+    if link:
+        expected, pid = link
+        return by_id.get(pid) if player["name"] == expected else None
+    group = identities.get(name_key(player["name"]), {})
+    return next(iter(group.values())) if len(group) == 1 else None
+
+
+def age_matches(player, domestic):
+    """Stats use season age. Never compare a fallback year directly to today's age."""
+    age = player["bio"].get("age")
+    birth = domestic["bio"].get("birthDate")
+    if not age:
+        return None
+    if birth:
+        return player["performanceYear"] - int(birth[:4]) - age in (0, 1)
+    return None
+
+
+def domestic_overlap(player, domestic):
+    """Compare both ages in the performance season, tolerating birthday offsets."""
+    return age_matches(player, domestic) is not False
+
+
 def name_key(value):
     value=unicodedata.normalize("NFKD",value).lower()
     value="".join(c for c in value if not unicodedata.combining(c))
@@ -197,9 +233,10 @@ def kbo_evidence(key, uid, identities, roster, pending, signed):
     return None
 
 
-def compile_players(stage,snapshot,stamp):
+def compile_players(stage,snapshot,stamp,*,transitions=None):
     season=snapshot["season"]
     identities,npb_roster,npb_free,npb_retired=npb_status(stage,season,stamp)
+    by_id={pid:m for group in identities.values() for pid,m in group.items()}
     kbo_roster,kbo_free,kbo_signed=kbo_status(stage,season)
     candidates={}
     kbo_ids=defaultdict(dict)
@@ -263,11 +300,16 @@ def compile_players(stage,snapshot,stamp):
         # A newly signed MLB player can carry a source-league performance profile.
         # Keep the MLB identity and current affiliation; require unique name,
         # matching player family and compatible age before joining sources.
-        domestic=[d for d in domestic_names.get(name_key(p["name"]),[])
+        overlaps=[d for d in domestic_names.get(name_key(p["name"]),[]) if domestic_overlap(p,d)]
+        domestic=[d for d in overlaps
                   if (d["role"]=="Hitter")== (p["role"]=="Hitter")]
         if len(domestic)==1:
             d=domestic[0]
-            if d["bio"].get("age") and p["bio"].get("age") and abs(d["bio"]["age"]-p["bio"]["age"])<=1:
+            if age_matches(p,d):
+                if (transitions is not None and p["performanceYear"] == season-1
+                        and d.get("performanceYear") == season and d["level"] == "MLB"
+                        and d["role"] == p["role"] and d.get("ranks") and d["sample"] >= 100):
+                    transitions.append((p,d))
                 if not d.get("ranks") or (d.get("sourceLeague") and (p["performanceYear"],p["sample"])>=(d["performanceYear"],d["sample"])):
                     for field in ("role","level","performanceYear","sample","values","ranks","tracking","fg","stats","customRanks","cohortSize","statSource"):
                         d[field]=p[field]
@@ -281,10 +323,12 @@ def compile_players(stage,snapshot,stamp):
         proof=None
         evidence=None
         if league=="npb":
-            matches=list(identities.get(name_key(p["name"]),{}).values())
-            if len(matches)!=1:
+            match=npb_identity(p,identities,by_id)
+            if not match:
                 continue
-            match=matches[0];pid=match["id"]
+            pid=match["id"]
+            if p["id"] in NPB_LINKS:
+                p["officialName"]=" ".join(reversed(match["name"].split(", ")))
             if pid in npb_retired:
                 continue
             p["officialId"]=pid
@@ -306,7 +350,7 @@ def compile_players(stage,snapshot,stamp):
                 p["rosterSource"]=f"https://kbo-dashboard.co.kr/players/fa-{season+1}/"
             elif not evidence:
                 continue
-        if name_key(p["name"]) in domestic_names:
+        if overlaps or (domestic_names.get(name_key(p["name"])) and p["id"] not in NPB_LINKS):
             continue
         p["free"]=bool(proof)
         p["discoverable"]=True

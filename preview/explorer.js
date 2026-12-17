@@ -123,6 +123,10 @@ function rawFmt(v, unit) {
 
 }
 
+function searchableName(p){
+  return clean([p.name,p.nativeName,p.officialName].filter(Boolean).join(" "));
+}
+
 function metadata(p) {
 
   const membership=p.international?(p.free?"International free agent":p.internationalTeam):p.org?orgs[p.org]:(p.free && dateIndex===latestDate?"Free agent":"Historical record");
@@ -593,7 +597,7 @@ function controls(){
   $("allMoves").setAttribute("aria-pressed",String(!tradesOnly&&!signingsOnly));
   if(moves)$("subtitle").textContent=signingsOnly?"See where each signing club ranked before the deal.":tradesOnly?"Compare each destination with the best fits before the trade.":"See how each acquisition matched its new club.";
   $("internationalNote").hidden=!(international||(!$("marketRegionBox").hidden&&$("marketRegion").value==="international")||(playerView&&(active?.international||active?.sourceLeague)));
-  $("internationalNote").textContent="Percentiles use qualifying players in the same league, season and role. Cross-league fit compares statistical tendencies. League strength, park factors and MLB performance translation are not modeled. Roster and overseas free-agency sources are linked on each profile.";
+  $("internationalNote").textContent="Ranks use each league’s own season and role. Compare a player with his closest MLB season profile, or open Bio & pay for roster evidence. Fit measures similarity, not projected MLB production.";
 
 
   options($("rolePick"),[...roles,"Pitchers"].map(r=>[r,r==="Pitchers"?"All pitchers":r==="All roles"?r:r+"s"]),role);
@@ -946,7 +950,7 @@ function buildRows(){
       &&(!market||!["mlb","milb"].includes($("marketRegion").value)||FitModel.inLevel(p,$("marketRegion").value))
       &&passesFilters(p,cap)&&(!market||p.free||(signedMarket()&&signing(p)))&&hasSkill(p,skill)&&(!["system","roster"].includes(view)||p.org===source)
 
-      &&(view!=="target"||p.org!==target)&&(!query||clean(p.name+" "+(p.nativeName||"")+" "+p.bio.position+" "+displayRole(p)+" "+p.role+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
+      &&(view!=="target"||p.org!==target)&&(!query||clean(searchableName(p)+" "+p.bio.position+" "+displayRole(p)+" "+p.role+" "+Object.keys(p.positions||{}).join(" ")).includes(query)));
 
   if(view==="roster") return pool.map(player=>({player})).sort(sortRows);
 
@@ -1416,7 +1420,12 @@ function showDetail(){
   }
 
   if(p.international){
-    const source=element("a",p.eligibility+" · checked "+p.statusChecked);source.href=p.marketSource||p.rosterSource;bio.append(element("p",p.nativeName||p.internationalTeam),source);
+    const source=element("a",p.eligibility+" · checked "+p.statusChecked);source.href=p.marketSource||p.rosterSource;bio.append(element("p",p.officialName||p.nativeName||p.internationalTeam),source);
+    if(p.officialId){
+      const record=element("a","Official NPB record");
+      record.href="https://npb.jp/bis/eng/players/"+p.officialId+".html";
+      bio.append(record);
+    }
     const league=element("p","Percentile cohort · "+p.level+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players");bio.append(league);
     const statsLink=element("a","Source league statistics");statsLink.href=p.statSource;bio.append(statsLink);
   }
@@ -1607,6 +1616,10 @@ function showDetail(){
     }else fit.prepend(element("p","No current MLB prediction. Showing available fit data."));
   }
   const tabs=$("detailTabs");
+  if((p.international||p.sourceLeague)&&dateIndex===latestDate){
+    const match=internationalMatch(p,row?.org);
+    if(match)fit.prepend(match);
+  }
   const panes=[["Fit",fit],["Stats",statistics],["All metrics",null]];
   const seeAll=button("Compare all metrics →",()=>{choose(2);$("inspect").scrollTop=0;tabs.scrollIntoView({block:"nearest"});},"seeMetrics");
   const summary=fit.querySelector(".fitOverview");

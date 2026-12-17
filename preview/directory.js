@@ -203,7 +203,7 @@ function bindLookup(input,panel,teams){
           ()=>openSearch(item.slug+(free?"-free":"")));
       }
     }
-    const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
+    const matches=players.filter(p=>p.discoverable!==false&&searchableName(p).includes(q))
       .sort((a,b)=>Number(!clean(a.name).startsWith(q))-Number(!clean(b.name).startsWith(q))||Number(!a.ranks)-Number(!b.ranks)||a.name.localeCompare(b.name));
     for(const p of matches.slice(0,8)){
       const club=teams?p.members[latestDate]:p.org;

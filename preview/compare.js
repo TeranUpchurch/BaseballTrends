@@ -45,7 +45,7 @@ function drawSlot(index){
     const other=pair[1-index];
     const matches=players.filter(q=>q.discoverable!==false&&q.role!=="Unknown"&&
       (!other||profileKey(other)!==profileKey(q))&&
-      (query?clean(q.name+" "+(q.nativeName||"")).includes(query):saved.has(profileKey(q))))
+      (query?searchableName(q).includes(query):saved.has(profileKey(q))))
       .sort((a,b)=>Number(b.role===other?.role)-Number(a.role===other?.role)||a.name.localeCompare(b.name));
     list.replaceChildren();
     for(const q of matches.slice(0,12)){
@@ -303,6 +303,58 @@ const PairShare=(()=>{
   return {open,actions};
 })();
 
+// Use a fixed, shared season profile for the shortcut, independent of board weights.
+function internationalMatch(p,club){
+  if(!p.ranks||p.ranks.length!==3||!p.ranks.every(Number.isFinite))return null;
+  let closest=null,gap=Infinity;
+  for(const q of snapshot.players){
+    if(q.level!=="MLB"||q.role!==p.role||q.id===p.id||q.discoverable===false||
+       !q.activeRoster||!(q.sample>=100)||q.performanceYear!==p.performanceYear||
+       q.ranks?.length!==3||!q.ranks.every(Number.isFinite))continue;
+    const distance=q.ranks.reduce((total,n,i)=>total+Math.abs(n-p.ranks[i]),0)/3;
+    if(distance<gap||(distance===gap&&q.id<closest.id)){closest=q;gap=distance;}
+  }
+  if(!closest)return null;
+  const card=element("div",null,"leagueMatch");
+  const label=element("div");
+  label.append(element("small","Closest MLB season profile · "+p.performanceYear),
+    element("strong",closest.name),element("small",gap.toFixed(1)+" pt average percentile gap"));
+  const action=button("Compare",()=>{
+    pair[1]=closest;
+    preset="season";adjustments={};
+    startPair(p,club);
+  });
+  action.setAttribute("aria-label","Compare "+p.name+" with "+closest.name+" on season stats");
+  card.append(label,action);
+  return card;
+}
+
+function seasonComparison(){
+  const panel=element("section",null,"leagueContext");
+  panel.append(element("h3","League-relative percentiles"));
+  if(pairRole()!=="All roles"&&pair.every(p=>p.ranks?.length===3)){
+    const labels=info("season",pair[0].role)[1].split("|");
+    const units=info("season",pair[0].role)[2].split("|");
+    const table=element("table"),head=table.createTHead().insertRow();
+    head.append(element("th","Season stat"),...pair.map(p=>element("th",p.level+" · "+p.performanceYear)));
+    const body=table.createTBody();
+    labels.forEach((name,i)=>{
+      const row=body.insertRow();
+      row.append(element("th",name));
+      for(const p of pair){
+        const cell=row.insertCell(),value=p.ranks[i];
+        const bar=element("span",null,"leagueMeter");
+        bar.setAttribute("aria-hidden","true");
+        bar.append(element("i"));bar.firstChild.style.width=value+"%";
+        cell.append(element("strong",value.toFixed(1)),bar,element("small",rawFmt(p.values[i],units[i])));
+      }
+    });
+    panel.append(table);
+  }
+  panel.append(element("p","Season ranks compare each player with peers in his league and role. Higher means more of the stat, including strikeouts. These ranks don’t project MLB production."));
+  return panel;
+}
+
 function renderPair(){
   const board=$("pairBoard");
   board.replaceChildren();
@@ -310,6 +362,7 @@ function renderPair(){
     board.append(element("p","Choose two players above. Pick the same role to compare advanced stat groups, or compare season fits across roles.","empty"));
     return;
   }
+  const international=pair.some(p=>p.international||p.sourceLeague);
   const results=entries.map(([id])=>{
     const matches=pair.map(p=>compare(p,Number(id)));
     return {id,matches,mean:matches.every(Boolean)?(matches[0].score+matches[1].score)/2:null};
@@ -326,7 +379,9 @@ function renderPair(){
   for(const [i,p] of pair.entries()){
     const row=matches[i],card=element("article",null,i?"second":"first");
     const ranked=results.map(r=>r.matches[i]).filter(Boolean);
-    card.append(linkedText("h3",p.name,p),element("strong",row?row.score.toFixed(1):"—"),
+    card.append(linkedText("h3",p.name,p));
+    if(international)card.append(element("small",[p.level,p.performanceYear,p.sample!=null?p.sample+(p.role==="Hitter"?" PA":" BF"):"",p.cohortSize?p.cohortSize+" in cohort":""].filter(Boolean).join(" · ")));
+    card.append(element("strong",row?row.score.toFixed(1):"—"),
       element("small",row?"#"+(1+ranked.filter(r=>r.score>row.score+1e-8).length)+" of "+ranked.length+" · "+row.size+" peers":"Insufficient data"),
       button("Player profile",()=>pickPlayer(p)));
     cards.append(card);
@@ -350,6 +405,7 @@ function renderPair(){
     });
   });
   left.append(table,element("p","Below each stat, player percentile / club average. Fit measures similarity on a 0–100 scale."));
+  if(international)right.append(seasonComparison());
   right.append(historyPanel(pair,Number(id)));
   const clubs=element("div",null,"clubRanks");
   for(const r of results){

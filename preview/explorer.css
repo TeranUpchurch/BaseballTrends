@@ -239,6 +239,15 @@ h1{font-size:clamp(2rem,3.4vw,3.25rem);margin:4px 0 8px}
 .duelPanel :is(th,td){padding:11px 3px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
 .duelPanel th{font-weight:550}
 .duelPanel th:first-child{text-align:left}
+.leagueMatch{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--paper);padding:14px;border:1px solid var(--rule);border-radius:14px;margin-bottom:16px}
+.leagueMatch div{display:grid;gap:4px}
+.leagueMatch small,.leagueContext p{color:var(--muted)}
+.leagueMatch button{padding:0 14px;min-height:44px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);color:var(--ink)}
+.leagueMatch button:hover{border-color:var(--green)}
+.leagueContext{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--rule)}
+.leagueMeter{display:block;margin:6px 0;background:var(--rule);height:6px;border-radius:4px}
+.leagueMeter i{display:block;height:100%;background:var(--green);border-radius:inherit}
+.leagueContext td:nth-child(3) i{background:#688cce}
 .duelPanel table small{display:block;font-size:.77rem}
 .duelPanel details,.historyPanel h3,.duelPanel table+p{margin-top:18px}
 .historyPanel h3:first-child{margin:0 0 10px}

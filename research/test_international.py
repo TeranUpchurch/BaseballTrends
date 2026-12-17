@@ -3,7 +3,35 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from international import compile_players, kbo_destination, kbo_evidence, kbo_position
+from international import age_matches, domestic_overlap, npb_identity, compile_players, kbo_destination, kbo_evidence, kbo_position
+
+
+class NpbIdentityTests(unittest.TestCase):
+    def test_league_errors_exclude_duplicate_destinations(self):
+        from league_replay import summary
+        a = dict(level="NPB", role="Hitter", ranks=[10, 60, 100])
+        b = dict(id=1, ranks=[30, 60, 90])
+        self.assertEqual(summary([(a,b), (a,b)]), {})
+        self.assertEqual(summary([(a,b)])["NPB Hitter"],
+                         dict(players=1, carry=[20,0,10], midpoint=[20,10,40]))
+
+    def test_reviewed_link_requires_current_index_and_expected_name(self):
+        player = dict(id="npb:sa3063705", name="Taiki Hamada")
+        record = dict(id="91495138")
+        people = {"hamada taiki": {"91495138": record, "other": dict(id="other")}}
+        self.assertIs(npb_identity(player, people, people["hamada taiki"]), record)
+        self.assertIsNone(npb_identity(player, people, {}))
+        self.assertIsNone(npb_identity(dict(player, name="Different"), people, people["hamada taiki"]))
+        self.assertIsNone(npb_identity(dict(player, id="unknown"), people, people["hamada taiki"]))
+
+    def test_age_at_performance_separates_namesakes(self):
+        player = dict(performanceYear=2025, bio=dict(age=30))
+        self.assertFalse(domestic_overlap(player, dict(bio=dict(birthDate="2003-08-09"))))
+        self.assertTrue(domestic_overlap(player, dict(bio=dict(birthDate="1995-02-02"))))
+        self.assertTrue(domestic_overlap(player, dict(bio={})))
+        self.assertIsNone(age_matches(player, dict(bio={})))
+        previous = dict(performanceYear=2025, bio=dict(age=32))
+        self.assertTrue(age_matches(previous, dict(bio=dict(age=34, birthDate="1992-11-09"))))
 
 
 class KboIdentityTests(unittest.TestCase):
