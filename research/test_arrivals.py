@@ -32,6 +32,36 @@ def example(year=2025):
 
 
 class ArrivalTests(unittest.TestCase):
+    def test_private_transfer_is_read_only_by_default_and_rejects_conflicts(self):
+        from stage_arrivals import stage, read_verified
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "study"
+            files = {"ledger/example.json": b"example", BUNDLE: b"bundle"}
+            self.assertEqual(stage(files, target), list(files))
+            self.assertFalse(target.exists())
+            self.assertEqual(stage(files, target, True), list(files))
+            self.assertEqual(stage(files, target, True), [])
+            with self.assertRaises(ValueError):
+                stage({"extra.json": b"data", BUNDLE: b"different"}, target, True)
+            self.assertFalse((target / "extra.json").exists())
+            self.assertEqual(read_verified(target, BUNDLE, sha256(b"bundle").hexdigest()), b"bundle")
+            with self.assertRaises(ValueError):
+                read_verified(target, BUNDLE, "bad")
+            with self.assertRaises(ValueError):
+                stage({"../outside": b""}, target, True)
+
+    def test_inactive_arrival_warning_only_during_capture(self):
+        from contextlib import redirect_stderr
+        import io
+        from track_arrivals import daily
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            for day, expected in [("2026-12-16", True), ("2027-03-24", True), ("2027-03-25", False)]:
+                (folder / "completed.json").write_text(json.dumps(dict(asOf=day)))
+                with redirect_stderr(io.StringIO()) as error:
+                    daily(folder, folder)
+                self.assertEqual("tracking inactive" in error.getvalue(), expected)
+
     def test_transaction_window(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

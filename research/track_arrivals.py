@@ -44,7 +44,7 @@ def prepare(folder, sources, rows):
 
 def capture(stage, folder):
     day = json.loads((stage / "completed.json").read_bytes())["asOf"]
-    if not "2026-10-01" <= day <= "2027-03-24":
+    if not "2026-10-01" <= day <= OPEN[2027].isoformat():
         return None
     bundle = (folder / BUNDLE).read_bytes()
     if sha256(bundle).hexdigest() != COMMITMENT:
@@ -150,20 +150,26 @@ def report(path):
 
 
 def daily(stage, folder):
-    if (folder / BUNDLE).is_file():
-        path = capture(stage, folder)
-        if path:
-            pending, missing = audit(path)
-            print(
-                "International review",
-                path.name,
-                "pending",
-                len(pending),
-                "removed",
-                len(missing),
-                "unresolved",
-                sum(checked(path)["rejected"].values()),
-            )
+    if not (folder / BUNDLE).is_file():
+        day = json.loads((stage / "completed.json").read_bytes())["asOf"]
+        if "2026-10-01" <= day <= OPEN[2027].isoformat():
+            import sys
+            print("WARNING: International arrival tracking inactive. Verify private inputs with "
+                  "research/stage_arrivals.py before installing.", file=sys.stderr)
+        return
+    path = capture(stage, folder)
+    if path:
+        pending, missing = audit(path)
+        print(
+            "International review",
+            path.name,
+            "pending",
+            len(pending),
+            "removed",
+            len(missing),
+            "unresolved",
+            sum(checked(path)["rejected"].values()),
+        )
 
 
 def grade(path):

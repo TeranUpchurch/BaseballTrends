@@ -236,6 +236,8 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 - [x] Freeze 2027 projections before outcomes. [Version 1](docs/transition-study.md#forward-check--2027) verified 718 profiles, including 387 NPB and 331 KBO. Tested overwrite prevention, checksum rejection, duplicate identity safeguards and zero-appearance accounting with synthetic records. Private archive only.
 - [x] **December 17 · dev.** [Signing ledger and opportunity study](docs/arrival-study.md). Verified ten December 16 entries against MLB records, including three minor league deals. One overlap excluded. Rebuilt the checked forecast bundle twice with identical hashes. Of 51 evaluation signings, 18 never appeared. The full model reduced qualification Brier error from .2334 to .1680. Conditional role accuracy of 18/26 beat always guessing relief by one. Keep private. Daily capture requires release and the private archives.
+- [x] **December 17 · dev.** [Private publisher handoff](docs/arrival-study.md#publisher-handoff) verified six frozen inputs and replayed December 14–16 twice per day. Ten earlier entries stayed pending until their December 16 review. Added a missing-input warning and conflict tests.
+- [ ] Provision the baseline after release and verify the first private publisher capture. The main checkout currently lacks the private study folder.
 - [ ] Review later signings and corrections, audit missed arrivals, and score the reviewed March 24 ledger against final 2027 regular-season data. No 2027 results yet.
 
 **Exit check.** New cohorts can be searched and filtered without duplicate players, false availability or misleading cross-league precision.
