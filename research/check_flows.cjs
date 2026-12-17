@@ -1,10 +1,10 @@
 "use strict";
 // Optional browser regression suite. Run after refreshing the 2026 preview.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
-const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53324/";
+const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53324/";
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
   const p=await browser.newPage({viewport:{width:1366,height:900}});
   const errors=[];
@@ -66,7 +66,7 @@ const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"h
     await choose("internationalLeague",league);await results();
     for(const id of await p.locator("#internationalClub option").evaluateAll(opts=>opts.map(o=>o.value))){
       await choose("internationalClub",id);await results();
-      assert(await p.evaluate(l=>lastRows.every(r=>r.player.level===l),league));
+      assert(await p.evaluate(([l,c])=>lastRows.every(r=>r.player.level===l&&(!c||r.player.internationalTeam===c)),[league,id]));
     }
   }
   await choose("internationalLeague","");await choose("internationalClub","");await checkSorts();

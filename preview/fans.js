@@ -80,14 +80,14 @@ const FanDesk=(()=>{
   }
   let dailyScope="team",dailyRange="";
   const dailyKey=id=>"bt.daily.v1."+id;
-  function briefingDate(panel,date,prior){
+  function briefingDate(panel,date,prior,fits=false){
     const updated=snapshot.refresh?.asOf||date;
-    const label=prior?"Since "+prior.date:"Recent highlights · 7 days";
+    const label=fits?"Available at publication":prior?"Since "+prior.date:"Recent highlights · 7 days";
     panel.append(node("small","Published "+updated+" · "+label,"briefDate"));
     if(DailyBoard.stale(snapshot.refresh?.completedAt)){
       panel.append(node("small","Refresh overdue. These updates reflect the last published roster.","briefWarning"));
     }
-    if(!snapshot.transactions?.length){
+    if(!fits&&!snapshot.transactions?.length){
       panel.append(node("small","Transaction data unavailable for this snapshot.","briefWarning"));
     }
   }
@@ -101,7 +101,7 @@ const FanDesk=(()=>{
     action.dataset.briefKey=key;
     function leave(){
       if(!action.isConnected||view!=="home")return;
-      const brief={team,need,briefingTab,freshLevel,dailyScope,dailyRange,key,y:scrollY,
+      const brief={team,need,briefingTab,freshLevel,dailyScope,dailyRange,leagueTab,leagueScope,leagueLevel,key,y:scrollY,
         shown:box().querySelectorAll(".briefStory,.briefLine").length};
       history.replaceState({...history.state,brief},"");
       const panel=open();
@@ -133,8 +133,8 @@ const FanDesk=(()=>{
     line?.scrollIntoView({block:"nearest",behavior:"instant"});
     return $("inspect");
   }
-  function showMove(move){
-    const club=[move.fromOrg,move.toOrg].find(id=>id==team)||move.toOrg||move.fromOrg;
+  function showMove(move,selectedTeam=team){
+    const club=[move.fromOrg,move.toOrg].find(id=>id==selectedTeam)||move.toOrg||move.fromOrg;
     openClubView(club,"transactions","",{move:move.id});
     if(lastRows[chosen]?.transaction?.id!==move.id){
       chosen=null;showDetail();
@@ -143,13 +143,13 @@ const FanDesk=(()=>{
     }
     return revealRow();
   }
-  function showFit(p){
+  function showFit(p,club=team){
     if(!p.free||p.org||p.discoverable===false){
       const move=moves().find(m=>m.playerId===p.id);
       if(move)return showMove(move);
       return null;
     }
-    openClubView(team,"market",p.role,{key:profileKey(p),market:FitModel.inLevel(p,"mlb")?"mlb":"milb"});
+    openClubView(club,"market",p.role,{key:profileKey(p),market:FitModel.inLevel(p,"mlb")?"mlb":"milb"});
     if(!lastRows[chosen]||profileKey(lastRows[chosen].player)!==profileKey(p)){
       chosen=null;showDetail();
       $("detail").replaceChildren(node("p",p.name+" is unavailable in this market."));
@@ -199,6 +199,11 @@ const FanDesk=(()=>{
         title=change.pos+" need "+(change.delta>0?"rose":"fell")+" by "+Math.abs(change.delta);
         detail=change.then.score+" → "+change.now.score+" / 100";
         open=()=>showNeed(change,since,date);
+      }else if(kind==="fit"&&story.org){
+        tag="Best fit · "+story.player.level;
+        title=story.player.name+" → "+code(story.org);
+        detail=story.score.toFixed(1)+" fit · "+story.metrics+" shared metrics";
+        open=()=>showFit(story.player,story.org);
       }else if(kind==="fit"){
         tag=story.verified?"Free agent":"New listing";
         title=story.player.name+" "+story.verb;
@@ -231,17 +236,84 @@ const FanDesk=(()=>{
     }
     expand();
   }
-  function leagueBrief(){
+  let leagueTab="moves",leagueScope="all",leagueLevel="mlb";
+  const trackedPlayers=()=>new Set([...saved,...state.lists.flatMap(list=>list.keys)]);
+  const leagueCache=new WeakMap();
+  async function leagueFits(pool,clubs,progress){
+    const rows=[],scope=clubs?[...clubs].sort().join(","):"all";
+    let start=performance.now();
+    for(const player of pool){
+      if(!player.free||player.org||!(player.sample>=100)||!player.ranks?.length)continue;
+      if(performance.now()-start>16){
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(!progress.isConnected)return null;
+        start=performance.now();
+      }
+      const cached=leagueCache.get(player);
+      let match=cached?.match;
+      if(cached?.scope!==scope){
+        const groups=getGroups(player,"system",latestDate,"complete","all");
+        match=WideFit.bestDetail(groups,player,{},null,{clubs,minimum:10});
+        leagueCache.set(player,{scope,match});
+      }
+      if(match)rows.push({...match,kind:"fit",player,date:snapshot.dates[latestDate],id:profileKey(player)});
+    }
+    return rows.sort((a,b)=>b.score-a.score||b.metrics-a.metrics||a.player.name.localeCompare(b.player.name));
+  }
+  function leagueBrief(brief){
     const date=snapshot.dates[latestDate];
     const panel=card("Around the league","leagueBrief");
-    briefingDate(panel,date);
-    const byId=new Map(known().filter(p=>!p.international).map(p=>[p.id,p]));
-    const stories=DailyBoard.highlights({events:moves(),date});
-    for(const story of stories)story.player=byId.get(story.id);
-    const list=node("div",null,"leagueStories");
-    if(stories.length)storyList(list,stories);
-    else if(moves().length)list.append(node("p","No major moves reported in the last seven days."));
-    panel.append(list,node("small","Choose a team for its needs, available fits and trade ideas."));
+    const pool=known().filter(p=>!p.international);
+    const byId=new Map(pool.map(p=>[p.id,p]));
+    const followed=new Set(state.teams.filter(clubs).map(Number));
+    const keys=trackedPlayers(),watched=new Set([...keys].map(key=>Number(key.split("/")[0])));
+    const bar=node("div",null,"fanBar"),tabs=node("div",null,"briefTabs");
+    tabs.setAttribute("role","group");tabs.setAttribute("aria-label","League briefing");
+    for(const [value,label] of [["moves","Recent moves"],["fits","Free-agent fits"]]){
+      const b=button(label,()=>{leagueTab=value;display();});
+      b.dataset.tab=value;tabs.append(b);
+    }
+    bar.append(tabs,select("League feed",[["all","Everyone"],["followed","Following"],["saved","Saved players"]],
+      leagueScope,v=>{leagueScope=v;display();}),
+      select("Player level",[["all","Both"],["mlb","MLB"],["milb","MiLB"]],
+        leagueLevel,v=>{leagueLevel=v;display();}));
+    const list=node("div",null,"leagueStories"),info=node("div");
+    list.setAttribute("aria-live","polite");
+    panel.append(bar,info,list);
+    async function display(){
+      const fits=leagueTab==="fits";
+      for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===leagueTab));
+      info.replaceChildren();list.replaceChildren();
+      briefingDate(info,date,null,fits);
+      const following=leagueScope==="followed",savedOnly=leagueScope==="saved";
+      if(following&&!followed.size||savedOnly&&!keys.size){
+        list.append(node("p",following?"Choose a team below and follow it to fill this feed.":"Save a player or add one to a watchlist to fill this feed."));
+        return;
+      }
+      const level=p=>leagueLevel==="all"||p&&FitModel.inLevel(p,leagueLevel);
+      let stories;
+      if(fits){
+        const guide=node("details",null,"coverageGuide");
+        guide.append(node("summary","How these fits are ranked"),
+          node("p","Each free agent appears once with the highest fit among the teams in this view. Fit measures similarity on a 100-point scale."),
+          node("p","Requires 100 plate appearances or batters faced and at least 10 shared metrics. Each metric needs three or more teammates in the same role."));
+        info.append(guide);
+        const progress=node("p","Comparing free agents…");
+        list.append(progress);
+        stories=await leagueFits(pool.filter(p=>level(p)&&(!savedOnly||keys.has(profileKey(p)))),following?followed:null,progress);
+        if(!stories||!list.contains(progress))return;
+        progress.remove();
+      }else{
+        const events=moves().filter(t=>level(byId.get(t.playerId))&&(!savedOnly||watched.has(t.playerId))&&
+          (!following||followed.has(t.fromOrg)||followed.has(t.toOrg)));
+        stories=DailyBoard.highlights({events,date,watched});
+        for(const story of stories)story.player=byId.get(story.id);
+        if(leagueLevel!=="all")info.append(node("small","Filtered by current player level. Moves without a player profile are excluded."));
+      }
+      if(stories.length)storyList(list,stories);
+      else list.append(node("p",fits?"No available players meet these filters and coverage requirements.":"No matching major moves in the last seven days."));
+    }
+    display().then(()=>{if(brief&&panel.isConnected)restoreBrief(brief);});
     return panel;
   }
   let briefingTab="highlights",freshLevel="all";
@@ -469,13 +541,16 @@ const FanDesk=(()=>{
       results.replaceChildren(node("small","Checking saved forecasts…"));
       const forecasts=await Promise.allSettled(eligible.map(readForecastHistory));
       results.replaceChildren();
-      let compared=0,failed=0;
+      let compared=0,failed=0,incompatible=0;
       forecasts.forEach((result,i)=>{
         if(result.status==="rejected"){failed++;return;}
         const rows=result.value;
         const current=rows?.[0],before=rows?.find(r=>forecastDate(r[0])===prior.date);
-        if(!before||forecastDate(current[0])!==date||before.length!==current.length||
-           forecastVersion(before)!==forecastVersion(current))return;
+        if(!before||forecastDate(current[0])!==date)return;
+        if(before.length!==current.length||forecastVersion(before)!==forecastVersion(current)){
+          incompatible++;
+          return;
+        }
         const from=before[1][0]?.[0],to=current[1][0]?.[0];
         if(!clubs(from)||!clubs(to))return;
         compared++;
@@ -493,7 +568,9 @@ const FanDesk=(()=>{
           node("strong",p.name+" · "+clubCodes[from][0]+" → "+clubCodes[to][0]));
         action.append(text,node("span","→"));results.append(action);
       });
-      if(!results.childElementCount)results.append(node("small",compared?"No first picks changed since "+prior.date+".":"No matching forecasts for both visits."));
+      if(!results.childElementCount&&compared)results.append(node("small","No first picks changed since "+prior.date+"."));
+      if(incompatible)results.append(node("small","Skipped "+incompatible+" · Market or model version differs between visits. Check the player’s prediction history for details."));
+      if(!compared&&!incompatible&&!failed)results.append(node("small","No matching forecasts for both visits."));
       if(failed){
         results.append(node("small",failed+" histories unavailable."));
         check.textContent="Retry prediction changes";check.disabled=false;
@@ -503,9 +580,9 @@ const FanDesk=(()=>{
   function home(){
     const brief=history.state?.brief;
     if(brief){
-      ({team,need,briefingTab,freshLevel,dailyScope,dailyRange}=brief);
+      ({team,need,briefingTab,freshLevel,dailyScope,dailyRange,leagueTab,leagueScope,leagueLevel}=brief);
       history.replaceState({...history.state,brief:null},"");
-      if(!brief.key.startsWith("forecast/"))queueMicrotask(()=>restoreBrief(brief));
+      if(team&&!brief.key.startsWith("forecast/"))queueMicrotask(()=>restoreBrief(brief));
     }
     const route=location.hash.split("/")[1];
     const activeTeam=clubs(route)?route:route==="league"?"":team||state.teams[0]||"";
@@ -527,7 +604,7 @@ const FanDesk=(()=>{
     }
     box().append(bar);
     if(!team){
-      box().append(leagueBrief());
+      box().append(leagueBrief(brief));
       const grid=node("div",null,"fanClubs");
       for(const [id,name] of entries){
         const b=button(name,()=>openClub(id));b.prepend(clubMark(id));grid.append(b);
@@ -552,7 +629,7 @@ const FanDesk=(()=>{
     const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),watch=card("On your radar");
     targets.append(select("Target role",[["","All roles"],["Pitchers","All pitchers"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
     const board=known().filter(p=>p.free&&!p.international&&FitModel.inLevel(p,"mlb")).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name));
-    const tracked=new Set([...saved,...state.lists.flatMap(list=>list.keys)]);
+    const tracked=trackedPlayers();
     const {panel,changes,prior}=briefing(events,tracked,board);
     const top=board.filter(([p])=>fitsRole(p,need||"All roles")).slice(0,5);
     if(!need&&prior)targets.append(node("small","Compared with "+prior.date+(changes.size?"":" · Top five unchanged")));
@@ -662,6 +739,22 @@ const FanDesk=(()=>{
   function depths(){
     return depthCache??=Office.depth(snapshot.players,Object.keys(orgs),season);
   }
+  function clubBrief(id){
+    const panel=node("div",null,"clubBrief");
+    const need=Object.values(depths()[id]).sort((a,b)=>b.score-a.score)[0];
+    const recent=moves().find(t=>(t.toOrg===id||t.fromOrg===id)&&t.name&&t.date<=snapshot.dates[latestDate]);
+    if(need){
+      const pick=button("",()=>goClub("needs",id,need.pos));
+      pick.append(node("small","Top roster need"),node("strong",need.pos+" · #"+need.rank+" of 30"),node("small","View depth ›"));
+      panel.append(pick);
+    }
+    if(recent){
+      const item=button("",()=>showMove(recent,id));
+      item.append(node("small","Latest move · "+recent.date),node("strong",recent.name),node("small",recent.type+" ›"));
+      panel.append(item);
+    }
+    return panel;
+  }
   function goClub(next,id,pos=""){
     team=String(id);roleNeed=pos;navigate(next,false,true,team);
   }
@@ -687,7 +780,7 @@ const FanDesk=(()=>{
     }
     box().append(bar);
     if(!team){
-      box().append(leagueBrief());
+      box().append(node('p','Choose a team to continue.'));
       const grid=node("div",null,"fanClubs");
       for(const [id,name] of entries){
         const b=button(name,()=>goClub(next,id));b.prepend(clubMark(id));grid.append(b);
@@ -736,7 +829,7 @@ const FanDesk=(()=>{
     return panel;
   }
   function startTarget(p){
-    sides=[team,String(p.org)];packages=[[],[p]];edits={};scenarios={};navigate("trade");
+    sides=[team,String(p.org)];packages=[[],[p]];edits={};scenarios={};assumptions={season};navigate("trade");
   }
   let partnerPosition="";
   function swapIdeas(team,position=""){
@@ -903,7 +996,7 @@ const FanDesk=(()=>{
       const cost=pay*factor,production=war*(assumptions.price??9)*factor,value=production-cost;
       return {years,production,cost,value,low:value,high:value,label:"Custom contract"};
     }
-    return Office.asset(p,terms,assumptions);
+    return Office.retained(Office.asset(p,terms,assumptions),terms[p.id],assumptions.retained?.[profileKey(p)]);
   }
   function adjustment(p){
     const v=estimate(p),details=node("details",null,"officeBreak");
@@ -923,6 +1016,16 @@ const FanDesk=(()=>{
     }
     if(v&&v.low!==v.high)details.append(node("small","Scenario range "+money(v.low)+" to "+money(v.high)));
     const key=profileKey(p),edit=scenarios[key];
+    if(terms[p.id]?.pv>0&&v?.years&&!edit&&edits[key]==null){
+      const rate=assumptions.retained?.[key]||0;
+      const choices=retentionRates.map(n=>[n,n+"%"]);
+      const menu=select("Retain base pay for "+p.name,choices,rate,n=>{
+        assumptions.retained={...assumptions.retained,[key]:Number(n)};
+        draw();
+      });
+      details.append(field("Seller keeps · fixed base only",menu));
+      if(v.retained)details.append(node("small",money(v.retained)+" paid by "+clubCodes[p.org][0]+" in present dollars."));
+    }
     const form=node("details",null,"scenarioInputs");
     form.append(node("summary","Model different terms"),node("small","Use flat WAR and annual pay across the chosen term. Replaces the base projection."));
     const inputs=[];
@@ -936,6 +1039,7 @@ const FanDesk=(()=>{
     form.append(button("Use terms",()=>{
       if(!inputs.every(i=>i.reportValidity()))return;
       const [years,war,pay]=inputs.map(i=>i.valueAsNumber);
+      if(assumptions.retained)delete assumptions.retained[key];
       delete edits[key];scenarios[key]={years,war,pay};draw();
     }));
     if(edit)form.append(button("Restore model",()=>{delete scenarios[key];draw();}));
@@ -945,6 +1049,7 @@ const FanDesk=(()=>{
     details.append(field("Override net value ($M)",input),button("Apply",()=>{
       if(!input.reportValidity())return;
       delete scenarios[key];
+      if(assumptions.retained)delete assumptions.retained[key];
       if(input.value==="")delete edits[profileKey(p)];else edits[profileKey(p)]=input.valueAsNumber;
       draw();
     }));
@@ -962,7 +1067,7 @@ const FanDesk=(()=>{
       button("Reset estimates",()=>{assumptions={season};edits={};scenarios={};draw();}));
     panel.append(bar);
     const about=node("details",null,"officeBreak");
-    about.append(node("summary","How values work"),node("p","In millions of dollars. For MLB players, 78% of current WAR plus 22% of a role baseline, with age adjustments, priced over listed control seasons. Pay and output are discounted 8% annually. Non-guaranteed pay is modeled. Options stop the horizon. No buyouts, deferrals or retained cash adjustments."),
+    about.append(node("summary","How values work"),node("p","In millions of dollars. For MLB players, 78% of current WAR plus 22% of a role baseline, with age adjustments, priced over listed control seasons. Pay and output are discounted 8% annually. Non-guaranteed pay is modeled. Options stop the horizon. Seller retention reduces the buyer’s guaranteed base cost only. No buyouts or deferrals."),
       node("p","Minor-league values start at $24M, $11M, $5M, $3M or $1M for organization ranks 1–3, 4–10, 11–20, 21–30 or unranked. Level, age and pitcher risk adjust the result. These are editable assumptions, not scouting grades. Ranges are stress tests, not confidence intervals."));
     panel.append(about);return panel;
   }
@@ -980,6 +1085,8 @@ const FanDesk=(()=>{
       const stance=net < -threshold?"Seek more value":net>threshold?"Favorable on value":"Within negotiating range";
       box.dataset.stance=net < -threshold?"down":net>threshold?"up":"flat";
       box.append(node("strong",stance+" · "+amount(net)),node("small","In "+money(received)+" · Out "+money(sent)+" · Stress range "+amount(total(a,"low")-total(b,"high"))+" to "+amount(total(a,"high")-total(b,"low"))));
+      const retainedOut=Office.sum(b.map(v=>v.retained||0)),retainedIn=Office.sum(a.map(v=>v.retained||0));
+      if(retainedOut||retainedIn)box.append(node("small","Fixed pay retained · pays "+money(retainedOut)+" · receives "+money(retainedIn)+" in present dollars. Included in net value."));
       const examples=auditCache??=Office.audit(snapshot.office?.deals||[],snapshot.players,terms,season);
       const margins=[];
       for(const q of examples.rows){
@@ -1033,11 +1140,106 @@ const FanDesk=(()=>{
   }
   let sides=["",""],packages=[[],[]],levels=["MLB","MLB"];
   function start(id){
-    edits={};scenarios={};sides=[String(id),""];packages=[[],[]];navigate("trade");
+    assumptions={season};edits={};scenarios={};sides=[String(id),""];packages=[[],[]];navigate("trade");
   }
   function storeDeal(){
-    state.deal={scenarios:structuredClone(scenarios),estimates:structuredClone(edits),settings:{...assumptions},teams:[...sides],players:packages.map(side=>side.map(profileKey))};
+    state.deal={scenarios:structuredClone(scenarios),estimates:structuredClone(edits),settings:structuredClone(assumptions),teams:[...sides],players:packages.map(side=>side.map(profileKey))};
     persist();draw();
+  }
+  let offerUndo=null;
+  const packageKey=()=>JSON.stringify([sides,packages.map(side=>side.map(profileKey)),assumptions,edits,scenarios]);
+  function returnBuilder(){
+    const panel=card("Build a return","returnBuilder");
+    if(offerUndo&&offerUndo.key===packageKey()){
+      panel.append(button("Undo suggested return",()=>{
+        packages=offerUndo.before;offerUndo=null;draw();
+      }));
+    }else offerUndo=null;
+    const details=node("details",null,"officeBreak");
+    details.append(node("summary","Suggest packages · keep selected players"));
+    details.ontoggle=()=>{
+      if(!details.open||details.childElementCount>1)return;
+      const result=Office.proposals(sides,packages,sides.flatMap(roster),estimate,terms,depths());
+      if(result.reason){details.append(node("p",result.reason));return;}
+      const {side,recipient,target,options}=result;
+      const sender=clubCodes[sides[side]][0],receiver=clubCodes[sides[recipient]][0];
+      details.append(node("p",sender+" adds players to close a "+money(target)+" gap. All levels · illustrative scenarios only."));
+      function apply(additions){
+        const before=packages.map(side=>side.slice());
+        packages[side].push(...additions);
+        offerUndo={key:packageKey(),before};draw();
+        box().querySelector(".returnBuilder button")?.focus();
+      }
+      const singles=node("details",null,"officeBreak");
+      singles.append(node("summary","Narrow the gap · closest individual values"));
+      for(const {p,gap} of result.nearest){
+        singles.append(row(identity(p),node("strong",money(gap)+" gap"),button("Add to deal",()=>apply([p]))));
+      }
+      if(!options.length){
+        singles.open=true;
+        details.append(node("p","No close package found. These additions still reduce the gap."));
+      }
+      details.append(singles);
+      for(const option of options){
+        const entry=node("section",null,"returnOption");
+        entry.append(node("strong",option.style+" · "+money(option.gap)+" gap"),
+          node("small",option.players.map(p=>p.name+" ("+p.level+")").join(" + ")),
+          node("small","Added value "+money(option.total)+" · range "+money(option.low)+" to "+money(option.high)));
+        if(option.priorities.length)entry.append(node("small","Targets "+receiver+" needs at "+option.priorities.join(", ")));
+        entry.append(button("Use "+option.style.toLowerCase(),()=>apply(option.players)));
+        details.append(entry);
+      }
+      details.append(node("small","Up to three additions from a shortlist of 36. Excludes unknown values and flagged restrictions. Verify eligibility separately."));
+    };
+    panel.append(details);
+    return panel;
+  }
+  const retentionRates=[0,10,25,50,75,100];
+  function tradeLink(){
+    const q=new URLSearchParams({day:snapshot.dates[latestDate],season:String(season),a:sides[0],b:sides[1],
+      price:String(assumptions.price??9),outlook:String(assumptions.prospects??1)});
+    for(const i of [0,1])for(const p of packages[i]){
+      const key=profileKey(p);
+      q.append("side"+i,key+"~"+(assumptions.retained?.[key]||0));
+    }
+    return location.origin+location.pathname+"#trade/v1?"+q;
+  }
+  function openTradeLink(part){
+    const fail=message=>{
+      history.replaceState(null,"","#trade");
+      navigate("trade",false,true);
+      const alert=node("p",message+" No shared trade was loaded.","officeNote");
+      alert.setAttribute("role","alert");box().prepend(alert);
+    };
+    if(!part.startsWith("v1?")||part.length>4096)return fail("Invalid trade link.");
+    const q=new URLSearchParams(part.slice(3));
+    const teams=[q.get("a"),q.get("b")],price=Number(q.get("price")),prospects=Number(q.get("outlook"));
+    if(!teams.every(clubs)||teams[0]===teams[1]||![7,9,11].includes(price)||![.6,1,1.4].includes(prospects))
+      return fail("Invalid clubs or trade assumptions.");
+    const day=q.get("day");
+    if(!snapshot.dates.includes(day)||q.get("season")!==String(season))
+      return fail("This trade’s source date is no longer available.");
+    const draft=[[],[]],ids=new Set(),retained={};
+    for(const i of [0,1]){
+      const items=q.getAll("side"+i);
+      if(!items.length||items.length>12)return fail("A trade needs 1–12 players per team.");
+      for(const item of items){
+        const [key,percent,...extra]=item.split("~");
+        const p=players.find(x=>profileKey(x)===key&&x.discoverable!==false);
+        if(!p||p.free||!p.activeRoster||p.members[latestDate]!==Number(teams[i])||ids.has(p.id))
+          return fail("A player changed clubs, is unavailable or appears twice.");
+        if(extra.length||!retentionRates.map(String).includes(percent)||
+           (+percent&&(!terms[p.id]?.pv||!Office.asset(p,terms,{season})?.years)))
+          return fail("Invalid or unavailable salary retention.");
+        ids.add(p.id);draft[i].push(p);
+        if(+percent)retained[key]=+percent;
+      }
+    }
+    sides=teams;packages=draft;levels=["MLB","MLB"];assumptions={season,price,prospects,retained};
+    edits={};scenarios={};offerUndo=null;
+    navigate("trade",false,true,part);
+    const notice=node("p","Shared proposal · "+day+". Values use the current "+snapshot.dates[latestDate]+" snapshot. Your saved trade is unchanged.","officeNote");
+    box().prepend(notice);
   }
   function trade(){
     const deal=state.deal;
@@ -1047,10 +1249,11 @@ const FanDesk=(()=>{
         const pool=roster(id);
         return deal.players[i].map(key=>pool.find(p=>profileKey(p)===key)).filter(Boolean);
       });
-      const unavailable=lineup.some((side,i)=>side.length!==deal.players[i].length);
+      const unavailable=lineup.some((side,i)=>side.length!==deal.players[i].length)||deal.teams[0]===deal.teams[1]||
+        new Set(lineup.flat().map(p=>p.id)).size!==lineup.flat().length;
       const label=deal.teams.map(id=>clubCodes[id][0]).join(" / ");
       const load=button("Load saved trade · "+label,()=>{
-        sides=[...deal.teams];packages=lineup;assumptions={...deal.settings,season};edits={...deal.estimates};scenarios={...deal.scenarios};draw();
+        sides=[...deal.teams];packages=lineup;assumptions={...structuredClone(deal.settings),season};edits={...deal.estimates};scenarios={...deal.scenarios};draw();
       });
       load.disabled=unavailable;
       restore.append(row(load,button("Forget trade",()=>{delete state.deal;persist();draw();})));
@@ -1094,6 +1297,8 @@ const FanDesk=(()=>{
       grid.append(panel);
     }
     box().append(grid);
+    if(sides.every(Boolean)&&packages.flat().length)box().append(returnBuilder());
+    else offerUndo=null;
     const result=card("Trade impact");
     result.setAttribute("aria-live","polite");
     if(packages.every(side=>side.length)){
@@ -1107,6 +1312,10 @@ const FanDesk=(()=>{
         result.append(legend,meter);
       }
       result.append(button(state.deal?"Replace saved trade":"Save trade",storeDeal,"fanPrimary"));
+      if(packages.flat().some(p=>edits[profileKey(p)]!=null||scenarios[profileKey(p)]))
+        result.append(node("small","Custom contracts and values stay private. Reset estimates to share a link."));
+      else if(packages.some(side=>side.length>12))result.append(node("small","Links support up to 12 players per team."));
+      else result.append(shareActions("trade",tradeLink,"Link copied · players, teams, outlook, price and retention only."));
       for(const i of [0,1]){
         const id=sides[i],incoming=packages[1-i],outgoing=packages[i];
         const stats=node("div",null,"fanStats");
@@ -1123,22 +1332,7 @@ const FanDesk=(()=>{
         const heading=node("h3",orgs[id]+" receives "+incoming.map(p=>p.name).join(", "));heading.prepend(clubMark(id));result.append(heading,incentive(id,incoming,outgoing),stats);
       }
     }else result.append(node("p","Select two teams and add at least one player from each side."));
-    if(packages.every(side=>side.length)&&packages.flat().every(estimate)){
-      const totals=packages.map(side=>Office.sum(side.map(p=>estimate(p).value)));
-      const diff=Math.abs(totals[0]-totals[1]),i=totals[0]<totals[1]?0:1;
-      if(diff>2){
-        const picks=roster(sides[i]).filter(p=>!packages.flat().some(q=>q.id===p.id))
-          .map(p=>({p,v:estimate(p)?.value})).filter(x=>x.v>0&&Math.abs(x.v-diff)<diff)
-          .sort((a,b)=>Math.abs(a.v-diff)-Math.abs(b.v-diff)).slice(0,3);
-        if(picks.length){
-          const suggestions=node("details",null,"officeBreak");
-          suggestions.append(node("summary","Narrow the gap · "+clubCodes[sides[i]][0]+" adds a player"));
-          for(const {p,v} of picks)suggestions.append(row(identity(p),node("strong",money(Math.abs(diff-v))+" gap"),button("Add to deal",()=>{packages[i].push(p);draw();})));
-          result.append(suggestions);
-        }
-      }
-    }
-    result.append(node("p","Incoming fit averages season scores against the current system. Changes use "+snapshot.season+" WAR and base salaries, received minus sent. Missing inputs stay unknown. Net values use future seasons. Eligibility and cash transfers are not modeled."),button("Clear packages",()=>{packages=[[],[]];edits={};scenarios={};draw();}));
+    result.append(node("p","Incoming fit averages season scores against the current system. Changes use "+snapshot.season+" WAR and base salaries, received minus sent. Missing inputs stay unknown. Net values use future seasons. Base pay changes exclude future retention. Verify eligibility separately."),button("Clear packages",()=>{packages=[[],[]];edits={};scenarios={};delete assumptions.retained;draw();}));
     box().append(result,auditPanel());
   }
   function draw(){
@@ -1165,5 +1359,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,start,openClub,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

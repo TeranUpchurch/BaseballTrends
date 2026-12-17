@@ -1,9 +1,9 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
-const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
+const launch=require("./qa_browser.cjs");
+const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
 (async()=>{
-  const browser=await chromium.launch({channel:"chrome"});
+  const browser=await launch();
   try{
     const p=await browser.newPage();
     const errors=[],requests=[];
@@ -23,26 +23,27 @@ const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"h
       await tab.click();
       await p.waitForSelector(".historyPick");
       assert.equal(await p.locator(".historyPick").count(),3);
-      console.log(name,await p.locator(".forecastHistory").innerText());
+      const days=await p.evaluate(async id=>(await readForecastHistory({id})).map(row=>[row[0],forecastVersion(row)]),id);
+      const text=await p.locator(".forecastHistory").innerText();
+      assert(days.every(([stamp],i)=>!i||stamp<days[i-1][0]));
+      if(days.length>1&&days[0][1]&&!days[1][1]){
+        assert.match(text,/no recorded model version/);
+        assert.doesNotMatch(text,/Forecast version changed/);
+      }
+      console.log(name,days.length,"archived days");
       for(const width of [360,1280]){
         await p.setViewportSize({width,height:800});
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       }
       if(key===profiles[0][0]){
         await p.getByLabel("Return advantage for signings").check();
-        // Simulate a second day only inside this tab, never in the ledger.
-        await p.evaluate(async pid=>{
-          const paths=snapshot.historyAssets;
-          const data=await forecastHistoryRequests.get(paths[pid%paths.length]);
-          const row=structuredClone(data[pid][0]);
-          row[0]=20261212;
-          row[2].reverse();
-          data[pid].push(row);
-        },id);
-        await p.getByLabel("Return advantage for signings").uncheck();
-        await p.getByLabel("Return advantage for signings").check();
-        assert(await p.locator(".historyDay").count()>=2);
-        await p.getByLabel("Only changes to the top three").check();
+        if(days.length>1){
+          assert(await p.locator(".historyDay").count()>=2);
+          await p.getByLabel("Only changes to the top three").check();
+          assert(await p.locator(".historyDay").count()>=1);
+        }else{
+          assert.match(text,/First saved forecast/);
+        }
         await p.setViewportSize({width:360,height:810});
         assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       }

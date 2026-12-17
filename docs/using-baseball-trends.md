@@ -8,6 +8,16 @@ Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select
 
 **On your radar** offers **Check prediction changes** after a saved player appears on two visits to the same team's dashboard. It compares first picks on those two dates with the return bonus off. Missing dates and changes between trade and signing forecasts are skipped. Open a result to see the player's prediction history.
 
+**On dev** · Choose **All teams** for recent moves or **Free-agent fits**. Narrow to followed clubs, saved players, MLB or MiLB. Fits require 100 PA or BF and ten shared metrics with at least three contributors each. Open a fit to see its calculation. Use Back to return to that card.
+
+**On dev** · To compare historical rosters, select a **Roster date**, filter the list and open a player. **Compare** keeps that roster date. With two players selected you can change the date or club and inspect the results. The date changes team membership and comparison groups. Performance lines still show their own seasons. The top search always opens the latest roster.
+
+Back and Forward restore up to 60 recent boards in the open tab, including the selected player, filters and comparison. Reloading clears this temporary history. Use Copy link in Compare to share a specific comparison.
+
+**On dev** · From a current roster, open **Team tools → Player development**. Change player type, level, skill, starting percentile or history. The address includes your club and filters. Fewer than four matched transitions leave the estimate blank. Back returns to Team tools.
+
+**On dev** · In **Team tendencies → Acquisitions**, select a trait to compare clubs and find players near that percentile. The historical averages describe past moves. Expand the evidence note for limitations. In **International → Fit**, choose a league to find the closest same-season profile.
+
 **Daily briefing** opens on Highlights with up to three updates and a Show more button when there are additional stories. Saved player moves come first. Open a story to inspect the exact move, player fit, dated position need or Trade watch candidate. Choose **Try deal** to load the proposed swap. **Back to briefing** returns to the same story and filters. New listing means the player appeared in the available pool. An earlier transaction date may reflect a late report. Use [All teams](https://baseballtrends.pages.dev/#home/league) to return to the league overview even if you follow a club.
 
 Moves shows transactions for the selected feed. Free agents ranks new domestic listings by all-metric fit and offers MLB and MiLB filters. Trade ideas highlights players who entered or climbed the top ten since the last visit. Needs compares rounded scores across the nine positions, ordered by the size of the change. Open a position for its roster or try a proposed swap in the simulator.
@@ -47,6 +57,12 @@ Preferences, player IDs, list names and trade selections stay in browser storage
 Try **Mariners free agents**, **OPS**, **WAR**, **95 mph** or **free agent power bats** in the top search. On the MLB market, combine a position, a skill and a team. **More filters** includes a projected annual pay cap. Players with missing projections are excluded when you set a cap.
 
 [Stat search](https://baseballtrends.pages.dev/#finder) offers editable quick searches and MLB leaderboards. Select **Copy search link** to share a live query. See [fan workflows, research and sample rules](fan-search.md).
+
+## Share a comparison or trade
+
+Choose two players in Head-to-head, select the comparison club and adjust **Rank by**. **Copy comparison link** includes the displayed club, player roles, roster date, scope, acquisition window and weights. **Download card** saves an accessible SVG with the two scores, performance seasons, samples and a link to reopen the comparison. The link uses the latest available performance data. Past roster dates only change the comparison rosters. An unavailable date, profile or metric requires a new comparison.
+
+In Trade simulator, **Copy trade link** shares up to 12 players per team, the price per WAR, prospect outlook and retention percentages. Manual values and custom contract terms stay private and disable sharing. A viewer uses current valuations and must explicitly save the trade to keep it. Changed ownership, missing players and invalid settings prevent loading. A link can be read by anyone who receives it. It excludes browser preferences, watchlists, search history and private edits.
 
 ## Compare and rank
 

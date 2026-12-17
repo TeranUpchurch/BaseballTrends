@@ -6,13 +6,14 @@ import re
 import argparse
 from pathlib import Path
 
+from discovery import HOST as PUBLIC_ORIGIN
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE=ROOT/"preview"
 SITE=ROOT/"sites/baseball-trends"
 DIST=SITE/"dist"
 ASSETS=("explorer.css","ballpark.css","explorer.js","model.js","transactions.js","sections.js","picker.js","metrics.js","wide.js","scouting.js","compare.js","directory.js","finder.js","predictions.js","dashboard.js","office.js","strategy.js","lab.js","daily.js","fans.js","experience.js","data.js","brand.svg","field.svg","refresh.json")
 TOP_FIELDS=set("prospective exchange landing lab strategy office leadership accuracy orgs dates season coverage marketSource refresh marketCoverage extendedMetricsVersion eligibilityCoverage membershipEvents transactionCoverage internationalCoverage transactionBaseline".split())
-PLAYER_FIELDS=set("minorHistory rookieLeague tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
+PLAYER_FIELDS=set("minorHistory rookieLeague tenureMoves statcastSplits forecast previousMLB priorLine provisional injuryHistory projection acquisitions activeRoster bio cohortSize customRanks discoverable eligibility fallbackReason fg free id international internationalId internationalTeam level marketClass marketEvent marketSource marketStatus members name nativeName officialName officialId org performanceYear positions prospect ranks role rosterSource salary sample sourceLeague statSource stats statusChecked tracking values".split())
 BIO_FIELDS=set("age ageSeason position height weight bats throws birthDate".split())
 TRANSACTION_FIELDS=set("id playerId name date type fromOrg toOrg arrival majorLeague description source".split())
 CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests"
@@ -51,6 +52,8 @@ def reviewed_player(player):
 
 
 def validate_snapshot(s):
+    from coverage_report import check_rosters
+    check_rosters(s)
     if "prospective" in s:
         from prospective import validate as validate_record
         validate_record(s["prospective"])
@@ -248,7 +251,7 @@ def scan(output):
 def pages_export(snapshot):
     output=render(snapshot, cloudflare=True)
     output["index.html"]=output["index.html"].replace(
-        b"<head>", b'<head><link rel="canonical" href="https://baseballtrends.pages.dev/">', 1)
+        b"<head>", f'<head><link rel="canonical" href="{PUBLIC_ORIGIN}/">'.encode(), 1)
     # A daily data change should reuse unchanged UI assets. A code release
     # should fetch matching scripts even while the previous version is cached.
     for name,content in output.items():
@@ -259,6 +262,9 @@ def pages_export(snapshot):
             f'="{name}"'.encode(),f'="{name}?v={version}"'.encode())
     output["refresh.json"]=encoded(snapshot["refresh"]).encode()
     output["404.html"]=output["404.html"].replace(b'href="explorer.css"',b'href="/explorer.css"')
+    if snapshot.get("orgs"):
+        from discovery import attach
+        attach(snapshot, output)
     scan(output)
     return output
 

@@ -1,5 +1,103 @@
 "use strict";
 
+// Copy only an explicitly constructed public URL. Fall back to a selected field.
+function shareActions(label,makeURL,success,extra){
+  const bar=element("div",null,"pairShare"),status=element("small");
+  status.setAttribute("role","status");
+  const copy=button("Copy "+label+" link",async()=>{
+    const url=makeURL();
+    bar.querySelector("input")?.remove();
+    try{
+      await navigator.clipboard.writeText(url);
+      status.textContent=success;
+    }catch{
+      const input=element("input");
+      input.readOnly=true;input.value=url;
+      input.setAttribute("aria-label",label[0].toUpperCase()+label.slice(1)+" link");
+      status.textContent="Select and copy this link.";
+      bar.append(input);input.focus();input.select();
+    }
+  });
+  bar.append(copy);
+  if(extra)bar.append(extra);
+  bar.append(status);
+  return bar;
+}
+
+// Current-only signals must never be presented as historical roster facts.
+function profileContext(p,openBio){
+  const line=element("div",null,"profileContext");
+  const current=dateIndex===latestDate;
+  const age=p.bio?.age;
+  const bits=[];
+  if(current&&age!=null)bits.push("Age "+age);
+  if(p.sample!=null&&p.role!=="Unknown"&&seasonStatus(p)!=="empty")bits.push(p.sample+(p.role==="Hitter"?" PA":" BF"));
+  if(current){
+    const salary=p.salary?.find(s=>s.year===snapshot.season);
+    if(p.free&&!p.international)bits.push("Availability checked "+snapshot.dates[latestDate]);
+    else if(Number.isFinite(salary?.base))bits.push(snapshot.season+" base "+moneyShort(salary.base)+(salary.estimated?" est.":""));
+  }else bits.push("Roster "+snapshot.dates[dateIndex]);
+  if(bits.length)line.append(button(bits.join(" · ")+" ›",openBio));
+  if(p.fallbackReason)line.append(element("small","Using "+(p.performanceYear||"prior season")+" stats. "+p.fallbackReason));
+  if(current&&p.injuryHistory)line.append(element("small","Last IL or rehab move · "+p.injuryHistory));
+  return line;
+}
+
+function clubSignals(p,row,openMetrics){
+  const club=Number(row?.org);
+  const bar=element("section",null,"clubSignals");
+  const code=clubCodes[club]?.[0];
+  bar.setAttribute("aria-label",(orgs[club]||"Player")+" outlook");
+  function tile(title,value,caption,go){
+    const item=button("",go);
+    item.append(element("small",title),element("strong",value),element("small",caption));
+    return item;
+  }
+  if(code&&row.score!=null)bar.append(tile(code+" fit",row.score.toFixed(1)+" / 100","Compare stats ›",openMetrics));
+  if(canForecast(p)){
+    const title=p.free?"Free agency":"If traded";
+    function prediction(){
+      if(!p.forecast){
+        const load=tile(title,"Load share","Predictions ›",()=>withModels(()=>{
+          if(!load.isConnected)return;
+          const ready=prediction();
+          load.replaceWith(ready);ready.focus({preventScroll:true});
+        },()=>load.focus({preventScroll:true})));
+        return load;
+      }
+      const model=p.free||!snapshot.exchange?"combined":"control";
+      const boost=p.free&&$("forecastReturn").checked;
+      const ranked=forecastRanks(p,boost,model);
+      const match=ranked.find(r=>r.org===club);
+      const show=()=>{
+        modelChosen=true;$("forecastModel").value=model;
+        forecastPick=p;forecastJump=true;navigate("predictions");
+        if(!match)return;
+        const detail=$("forecastDetail");
+        const at=ranked.indexOf(match);
+        detail.querySelector(".forecastMore").open=at>=10;
+        const control=detail.querySelectorAll(".forecastRank button")[at];
+        control.click();control.focus({preventScroll:true});
+        control.scrollIntoView({block:"center"});
+      };
+      if(!match)return tile(title,"All clubs","Predictions ›",show);
+      if(!p.free&&match.original)return tile(code+" stay benchmark",shareLabel(match.share),"Compare clubs ›",show);
+      return tile(code+" model share",shareLabel(match.share),p.free?(boost?"Return boost on ›":"Free agency ›"):"Trade model ›",show);
+    }
+    bar.append(prediction());
+  }
+  const growth=code&&PlayerLab.developmentEdge(p,club);
+  if(growth)bar.append(tile(code+" development",growth.label,"New arrivals ›",growth.open));
+  if(!bar.childElementCount)return null;
+  const wrap=element("div",null,"playerOutlook");
+  wrap.append(bar);
+  const notes=[];
+  if(canForecast(p))notes.push("Model shares compare destinations"+(p.free?".":", including a stay benchmark."));
+  if(growth)notes.push("Development estimates the edge over similar players in percentile points.");
+  if(notes.length)wrap.append(element("small",notes.join(" ")));
+  return wrap;
+}
+
 function playerQueryText(value){
   return clean(value.trim()).replace(/^(aj )?puck$/,"$1puk");
 }
@@ -105,11 +203,11 @@ function bindLookup(input,panel,teams){
           ()=>openSearch(item.slug+(free?"-free":"")));
       }
     }
-    const matches=players.filter(p=>p.discoverable!==false&&clean(p.name+" "+(p.nativeName||"")).includes(q))
+    const matches=players.filter(p=>p.discoverable!==false&&searchableName(p).includes(q))
       .sort((a,b)=>Number(!clean(a.name).startsWith(q))-Number(!clean(b.name).startsWith(q))||Number(!a.ranks)-Number(!b.ranks)||a.name.localeCompare(b.name));
     for(const p of matches.slice(0,8)){
       const club=teams?p.members[latestDate]:p.org;
-      add(p.name,[orgs[club]||p.internationalTeam||(p.free?"Free agent":""),p.role,p.level].filter(Boolean).join(" · "),()=>pickPlayer(p));
+      add(p.name,[p.free?"Free agent":orgs[club]||p.internationalTeam,p.role,p.level,p.performanceYear].filter(Boolean).join(" · "),()=>pickPlayer(p));
     }
     if(teams&&q.length>=2){
       const phrases={
@@ -197,7 +295,21 @@ function clubOverview(){
       else openClubView(id,next);
     }));
   }
-  nav.append(button("Team needs",()=>FanDesk.goClub("needs",id)),button("Dashboard",()=>FanDesk.openClub(id)),button("Simulate trade",()=>FanDesk.start(id)));
+  const tools=element("details",null,"clubTools");
+  const links=element("div",null,"clubActions");
+  links.append(button("Team needs",()=>FanDesk.goClub("needs",id)),button("Dashboard",()=>FanDesk.openClub(id)),
+    button("Years of control",()=>FanDesk.goClub("control",id)),button("Simulate trade",()=>FanDesk.start(id)));
+  for(const [tab,label] of [["depth","Depth & payroll"],["moves","Acquisitions"],["draft","Draft history"]]){
+    links.append(button(label,()=>{ClubStudy.open(tab);FanDesk.goClub("strategy",id);}));
+  }
+  if(snapshot.lab?.development&&dateIndex===latestDate){
+    const development=button("Player development",()=>{
+      navigate("growth",false,true,"club-"+id);
+    });
+    development.dataset.clubDevelopment=id;
+    links.append(development);
+  }
+  tools.append(element("summary","Team tools · Needs, development, payroll & more"),links);
   const panel=element("details",null,"clubRanks");
   const heading=element("summary","League ranks & trends");
   const controls=element("div",null,"clubActions");
@@ -253,13 +365,13 @@ function clubOverview(){
   roleMenu.onchange=menu;level.onchange=period.onchange=draw;
   panel.ontoggle=()=>{if(panel.open&&!choices.length)menu();};
   panel.append(heading,controls,caption,table,element("p","Club percentile averages ranked highest first. Change tracks roster differences since "+snapshot.dates[0]+". At least three players required. Higher means more of a stat, including strikeouts."));
-  const history=element("details",null,"clubRanks");
+  const priorStats=element("details",null,"clubRanks");
   const prior=snapshot.players.filter(p=>p.discoverable&&p.priorLine?.org===id).sort((a,b)=>a.name.localeCompare(b.name));
   const find=element("input"),list=element("div",null,"contributors");
   find.type="search";find.placeholder="Search 2025 players";find.setAttribute("aria-label",find.placeholder);
   function showPrior(limit=6){
     const q=playerQueryText(find.value);
-    const filtered=prior.filter(p=>clean(p.name).includes(q));
+    const filtered=prior.filter(p=>searchableName(p).includes(q));
     list.replaceChildren();
     for(const p of filtered.slice(0,limit)){
       const line=p.priorLine;
@@ -273,13 +385,19 @@ function clubOverview(){
     if(!filtered.length)list.append(element("p","No matching 2025 lines."));
   }
   find.oninput=()=>showPrior();
-  history.ontoggle=()=>{if(history.open)showPrior();};
-  history.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
-  hub.append(nav,panel,history);
+  priorStats.ontoggle=()=>{if(priorStats.open)showPrior();};
+  priorStats.append(element("summary","2025 stats by club"),element("p","Current players with a known 2025 club. Select a line to open that player’s stats."),find,list);
+  if(dateIndex===latestDate)hub.append(FanDesk.clubBrief(id));
+  else hub.append(element("small","Roster as of "+snapshot.dates[dateIndex]+". Team tools use the latest snapshot."));
+  hub.append(nav,tools,panel,priorStats);
 }
 
 function similarPlayers(p){
   const panel=element("div",null,"contributors");
+  if(p.level==="MLB"&&!p.sourceLeague&&dateIndex===latestDate){
+    const match=internationalMatch(p);
+    if(match)panel.append(match);
+  }
   if(WideFit.labels[preset]){
     const rows=WideFit.similar(p,preset,adjustments);
     panel.append(element("p",rows.length?"Closest profiles with at least 60% of the best available overlap.":"No comparable profiles."));
@@ -291,7 +409,7 @@ function similarPlayers(p){
     return panel;
   }
   const data=FitModel.profile(p,preset);
-  if(!data){panel.textContent="No measurements for this selection.";return panel;}
+  if(!data){panel.append(element("p","No measurements for this selection."));return panel;}
   const weights=profileWeights(p);
   const scores=players.filter(q=>q.id!==p.id&&q.role===p.role&&q.discoverable!==false&&FitModel.profile(q,preset))
     .map(q=>{
@@ -367,10 +485,56 @@ function linkedText(tag,text,subject,cls){
 // Keep selections within the open tab. No searches or profile history are sent.
 const views=new Map(),picked=new Map();
 let carry=null,restoreRow=null,finderReady=false;
-const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+const remembered=["pageSize","filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","seasonStatus","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+// Back and Forward refer to individual visits. Menu navigation uses the latest view.
+const boardVisits=new Map();
+function newVisit(){
+  return crypto.getRandomValues(new Uint32Array(3)).join("-");
+}
 function saveBoard(){
-  views.set(view,{role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
-    dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});
+  const board={role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
+    dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))};
+  views.set(view,board);
+  let token=history.state?.boardVisit;
+  if(!token){
+    token=newVisit();
+    history.replaceState({...history.state,boardVisit:token},"");
+  }
+  boardVisits.set(token,{board,view,hash:location.hash,active:view==="player"?active:null,
+    pair:view==="compare"?pair.slice():null,club:$("pairClub").value,
+    signed:$("includeSigned").checked,returnFirst:$("returnFirst").checked,tradesOnly,signingsOnly});
+  if(boardVisits.size>60)boardVisits.delete(boardVisits.keys().next().value);
+}
+function rememberSelection(row){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(!visit||visit.view!==view)return;
+  visit.row=row?{key:profileKey(row.player),club:row.org,move:row.transaction?.id}:null;
+}
+function rememberPanel(label){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(visit&&visit.view===view)visit.panel=label;
+}
+function revisitBoard(){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(!visit||visit.hash!==location.hash)return false;
+  const {board,view:next}=visit;
+  if(visit.pair)pair.splice(0,2,...visit.pair);
+  if(next==="player")active=visit.active;
+  views.set(next,board);
+  const part=visit.hash.slice(1).split("/").slice(1).join("/");
+  navigate(next,false,false,part,()=>{
+    if(dateIndex!==board.dateIndex)setDate(board.dateIndex);
+    if(visit.pair)$("pairClub").value=visit.club;
+    $("includeSigned").checked=visit.signed;
+    $("returnFirst").checked=visit.returnFirst;
+    tradesOnly=visit.tradesOnly;signingsOnly=visit.signingsOnly;
+    page=board.page;restoreRow=visit.row;
+  });
+  if(visit.row&&visit.panel&&view===next&&lastRows[chosen]?.player&&profileKey(lastRows[chosen].player)===visit.row.key){
+    const tab=[...$("detailTabs").children].find(b=>b.textContent===visit.panel);
+    if(tab?.getAttribute("aria-pressed")==="false")tab.click();
+  }
+  return true;
 }
 function rememberPick(row){
   if(!row)return;
@@ -429,12 +593,22 @@ function startBrowser(prompt){
   const choosingSource=view==="roster"||(view==="system"&&!$("source").value);
   const select=choosingSource?$("source"):$("target");
   const other=view==="system"?(choosingSource?$("target"):$("source")).value:"";
-  const key=[view,dateIndex,choosingSource,other].join("/");
+  const playerId=view==="player"?location.hash.split("/")[1]:"";
+  const key=[view,dateIndex,choosingSource,other,playerId].join("/");
   if(panel.dataset.key===key)return;
   panel.dataset.key=key;
   const grid=element("div",null,"browseGrid");
   panel.replaceChildren(grid);
   if(view==="player"){
+    if(playerId){
+      const options=players.filter(p=>p.discoverable!==false&&String(p.id)===playerId);
+      if(options.length){
+        panel.prepend(element("h2",options[0].name+" · Choose a profile"));
+        for(const p of options)grid.append(button(p.role,()=>pickPlayer(p),"jump"));
+        return;
+      }
+      panel.prepend(element("p","This player is unavailable in the current roster. Try another name."));
+    }
     const eligible=players.filter(p=>p.discoverable!==false&&p.performanceYear===snapshot.season&&p.level==="MLB"&&p.ranks&&p.sample>=100);
     const heading=element("h2","Explore "+snapshot.season+" MLB profiles");
     panel.prepend(heading);

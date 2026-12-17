@@ -4,6 +4,37 @@
 
 Start with [Team needs](https://baseballtrends.pages.dev/#needs) to see which positions have the least recent workload and production relative to other clubs. Open a position to compare all 30 teams or find a free agent, upper-minors option or external target. [Team control](https://baseballtrends.pages.dev/#control) shows where a club faces decisions. [Trade partners](https://baseballtrends.pages.dev/#partners) proposes scenarios to explore in the [simulator](https://baseballtrends.pages.dev/#trade).
 
+### Build a return
+
+Pick two clubs in Trade simulator, add one or more players, then open **Suggest packages**. Current picks are locked. The lighter side can add up to three players from all levels. Choose **Narrow the gap** for up to six individual alternatives. Try a package, edit it manually or undo the suggestion immediately. A new edit ends the undo window. Saving a trade stores the players and settings in the current browser.
+
+On the player value line, choose the share of remaining guaranteed base pay kept by the sender. This scenario shifts the discounted fixed pay from buyer to seller exactly once. It does not affect arbitration estimates, past base salary, or the site's contract records. Applying custom terms or a manual net value replaces the retention scenario. Check trade restrictions and eligibility independently.
+
+The [search](../preview/office.js) filters unavailable players, flagged restrictions, missing estimates, duplicate player IDs and wrong ownership. It shortlists up to 18 MLB players and 18 minor leaguers near 100%, 60% and 30% of the gap, with a preference for positions of measured need. It tries at most 7,806 nonempty subsets of one to three. Keep the best value gap in each composition with small adjustments for size and distinct needs. The package gap must be at most 30% of the starting gap with a $1M floor, capped at 65% of that starting gap. Single additions need only reduce the gap. Negative-value targets alone require restructuring.
+
+**Coverage audit, December 13 fixture.** Of 931 rostered MLB profiles, 644 had automatic estimates, 302 had some fixed pay and 54 carried a restriction flag. The groups overlap. AAA had 700 of 708 estimates, AA 858 of 860, High-A 961 of 961, Single-A 1,223 of 1,223 and Rookie 2,387 of 2,390. Many minor-league estimates use a broad unranked tier. Precision is limited. No acceptance probabilities.
+
+### Historical return retrieval
+
+Run `python -B research/offer_replay.py` with the 2021–25 historical caches, then `node research/check_offers.cjs` for a separate local browser check. The replay passes pre-winter proxy values into the actual package search. It excludes three identified multi-club events among 433 trade IDs. After the two-sided player package filters below, 145 packages give 290 directions. Reversing a deal does not create an independent observation.
+
+| Candidate reconstruction | Both sides covered | Any real player in suggestions | Exact package | Nearest-value list hit | Random expected hits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| October roster with MLB line + ranked prospects | 38 | 7 | 3 | 9 | 4.29 |
+| Add single-parent affiliate lines | 206 | 9 | 3 | 16 | 3.39 |
+
+The expanded pool misses 47 targets and another 37 returns. Among the 206 covered directions, average best intersection over union was 2.58%. Actual sides fell within the simulator's negotiating threshold on the proxy scale in 72 directions. Generated returns passed ownership, uniqueness and size checks. The nearest comparator and uniform expectation use as many distinct names as the generator offered per case. Nearest value did better here, so keep it easy to reach.
+
+This is an exploratory retrieval test. MLB proxies use square root workload and regressed OPS or negative ERA. Prospect proxies use rank and level, with an unranked tier for affiliate lines with at least 30 PA or BF. A season affiliation does not establish winter ownership. Historical ranks may have been edited. The replay omits need bonuses, contract terms, restrictions, retention and full age adjustments. Ties among unranked prospects are common. No dollar calibration or offer acceptance inference is possible. Collect dated package inputs before extending to multi-club scenarios.
+
+### Prospective offer replay
+
+After release, future successful captures can include a small offer board in the private, checksummed daily context. This freezes the inputs to the default package search, including club, position, level, age, performance season, WAR, workload, prospect tier and next salary, with the existing terms. The board omits names, browser state, custom trades and user settings. Its hash pins the normalized Office source. A missing board does not block publication.
+
+Run `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA` to check the archive read-only. The replay deduplicates observed two-sided packages and scores both directions on the most recent capture strictly before the recorded transaction date. Missing prior boards stay missing. Wrong clubs, ambiguous two-way IDs, restrictions and incomplete estimates are separate exclusions. Verify earlier agreement dates manually before interpreting results. Nearest reports up to six individual suggestions, while package overlap uses all proposed names. They have different list sizes. No user scenario, retained pay or override enters this evaluation. No automatic promotion.
+
+The December 13 local fixture reproduced 7,782 eligible asset estimates (including unknowns) and 270 positional depth summaries after serialization. The extra board used 80,323 bytes with standalone gzip compression. The first three publisher captures predate this feature. Never reconstruct them as prospective evidence.
+
 ### What informed the design
 
 - [Roster Memo](https://www.rostermemo.com/model/) separates projected production, market prices and actual compensation. [Baseball Trade Values](https://www.baseballtradevalues.com/history) tracks completed trades against model estimates. The explorer separates fit from surplus and tests recorded packages against alternate returns.

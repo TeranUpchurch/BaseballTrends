@@ -2,7 +2,15 @@
 
 | Guide | Contents |
 | --- | --- |
+| [Engineering walkthrough](engineering.md) | Score trace, architecture, buyer prediction case study and test evidence |
 | [Roadmap](../ROADMAP.md) | Delivery order, research criteria, acceptance tests and next task |
+| [Signing and playing-time study](arrival-study.md) | Verified signings, zero appearances, pitching roles and private tracking |
+| [International projection study](transition-study.md) | Eight MLB seasons, seven methods, chronological tests and uncertainty |
+| [International comparisons](international.md) | Identity evidence, MLB matches and a seven-player transition replay |
+| [Roster coverage and recovery](coverage.md) | Private coverage diagnostics, guardrails and offline rollback rehearsal |
+| [Reported interest](reported-interest.md) | Manual evidence review, cutoff controls and coverage limits |
+| [Machine learning rankings](ranking.md) | Conditional and pairwise models, boosted trees, calibrated blends and chronological evaluation |
+| [Connections and repeat acquisitions](connections.md) | Former clubs, nearest acquisitions, roster overlap and deal-level evaluation |
 | [Market competition](market-competition.md) | Earlier signings, remaining substitutes, team needs and historical scores |
 | [Minor league spray charts](minor-spray.md) | Triple-A and Florida State League coverage, filtering and park comparisons |
 | [Affordability](affordability.md) | Payroll flexibility, contract projections and spending tendencies |

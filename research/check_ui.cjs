@@ -1,8 +1,8 @@
 // Optional local smoke test. Run with the development preview on port 53324.
 const assert = require("node:assert/strict");
-const {chromium} = require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async () => {
-  const browser = await chromium.launch({channel:"chrome", headless:true});
+  const browser = await launch();
   try {
     const page = await browser.newPage({viewport:{width:1395,height:960}, colorScheme:"dark", reducedMotion:"reduce"});
     async function visit(view){
@@ -19,7 +19,7 @@ const {chromium} = require("../data/qa/node_modules/playwright-core");
     page.on("response",res=>{
       if(res.url().includes("/activity/"))events.push([res.url().split("/").pop(),res.status()]);
     });
-    await page.goto(live ? "https://baseballtrends.pages.dev/" : activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/");
+    await page.goto(live ? "https://baseballtrends.pages.dev/" : process.env.BT_TEST_BASE||(activity?"http://127.0.0.1:53325/":"http://127.0.0.1:53324/"));
     await page.waitForSelector("body.ready");
     const palette = ()=>page.locator("html").getAttribute("data-palette");
     assert.equal(await palette(),"dark");

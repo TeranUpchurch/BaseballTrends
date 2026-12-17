@@ -42,6 +42,82 @@ const Office=(()=>{
     return {value,low:value-range,high:value+range,years,option,cost,production,
       label:t.fixed===years?"Fixed base pay":"Includes estimated pay"};
   }
+  // The seller pays this share of guaranteed base pay. Transfer it exactly once.
+  function retained(asset,term,percent){
+    if(!asset||!percent)return asset;
+    if(!Number.isFinite(percent)||percent<0||percent>100||!term?.fixed||
+       !(term.pv>0)||!Number.isFinite(asset.cost)||asset.cost<term.pv/1e6)return null;
+    const cash=term.pv/1e6*percent/100;
+    return {...asset,retained:cash,cost:asset.cost-cash,value:asset.value+cash,
+      low:asset.low+cash,high:asset.high+cash,label:asset.label+" · "+percent+"% retained"};
+  }
+
+  // Add to the lighter side. Existing picks are locked, even when a player has two roles.
+  function proposals(teams,locked,pool,estimate,terms,needs){
+    const fail=reason=>({reason,options:[]});
+    if(teams.length!==2||!teams.every(Boolean)||Number(teams[0])===Number(teams[1]))
+      return fail("Choose two different teams.");
+    if(!locked.flat().length)return fail("Add a player to build around.");
+    const excluded=new Set(),values=[0,0];
+    const valid=(p,i)=>p?.org===Number(teams[i])&&!p.free&&p.discoverable!==false&&p.activeRoster!==false&&
+      !p.international&&!["retired","restricted","other_contract"].includes(p.marketStatus);
+    for(const i of [0,1])for(const p of locked[i]){
+      if(!valid(p,i)||excluded.has(p.id))return fail("Check ownership and remove any duplicate players.");
+      if(terms[p.id]?.restriction)return fail("A selected contract has trade restrictions to verify. Use the manual simulator.");
+      const a=estimate(p);
+      if(!Number.isFinite(a?.value))return fail("Enter the missing player values before building a return.");
+      values[i]+=a.value;excluded.add(p.id);
+    }
+    const side=values[0]<values[1]?0:1,recipient=1-side;
+    const target=values[recipient]-values[side];
+    if(!locked[recipient].length)return fail("This target has negative value. Try retaining salary or adding another player.");
+    if(target<.1)return fail("These estimates are already within $0.1M.");
+    const candidates=[];
+    for(const p of pool){
+      if(!valid(p,side)||excluded.has(p.id)||terms[p.id]?.restriction)continue;
+      const a=estimate(p);
+      if(!(a?.value>0)||!Number.isFinite(a.value)||a.value>=target*2)continue;
+      excluded.add(p.id);
+      const need=needs[teams[recipient]]?.[position(p)];
+      const priority=need&&!need.thin&&need.rank<=10;
+      candidates.push({p,a,priority,major:p.level==="MLB"});
+    }
+    const shortlist=[];
+    for(const major of [true,false]){
+      const distance=x=>Math.min(...[1,.6,.3].map(f=>Math.abs(x.a.value-target*f)))/target-(x.priority ? .04 : 0);
+      shortlist.push(...candidates.filter(x=>x.major===major)
+        .sort((x,y)=>distance(x)-distance(y)||x.p.id-y.p.id).slice(0,18));
+    }
+    const best=new Map();
+    let tested=0;
+    function visit(picks,start,total){
+      if(picks.length){
+        tested++;
+        const gap=Math.abs(target-total);
+        if(gap<=Math.min(target*.65,Math.max(1,target*.3))){
+          const majors=picks.filter(x=>x.major).length;
+          const style=majors===0?"Prospects":majors===picks.length?"MLB help":"Mixed";
+          const priorities=[...new Set(picks.filter(x=>x.priority).map(x=>position(x.p)))];
+          const penalty=gap/(target+1)+.018*(picks.length-1)-.035*priorities.length;
+          if(!best.has(style)||penalty<best.get(style).penalty){
+            best.set(style,{style,penalty,players:picks.map(x=>x.p),priorities,total,gap,
+              low:sum(picks.map(x=>x.a.low)),high:sum(picks.map(x=>x.a.high))});
+          }
+        }
+      }
+      if(picks.length===3)return;
+      for(let i=start;i<shortlist.length;i++){
+        const x=shortlist[i];
+        if(total+x.a.value<=target*1.65)visit([...picks,x],i+1,total+x.a.value);
+      }
+    }
+    visit([],0,0);
+    const nearest=candidates.sort((a,b)=>Math.abs(a.a.value-target)-Math.abs(b.a.value-target)||a.p.id-b.p.id)
+      .slice(0,6).map(x=>({p:x.p,gap:Math.abs(x.a.value-target)}));
+    if(!nearest.length)return fail("No eligible addition narrows the value gap. Adjust the players or estimates.");
+    return {side,recipient,target,tested,nearest,options:[...best.values()].sort((a,b)=>a.penalty-b.penalty)};
+  }
+
   function depth(players,teams,season){
     const table={};
     for(const id of teams)table[id]=Object.fromEntries(positions.map(pos=>[pos,{pos,players:[],farm:[],war:0,known:0,sample:0}]));
@@ -91,6 +167,6 @@ const Office=(()=>{
 
     return {rows,n:tests.length,rate:tests.length?sum(tests)/tests.length:null};
   }
-  return {asset,depth,positions,position,optionNames,audit,gap,sum};
+  return {asset,retained,proposals,depth,positions,position,optionNames,audit,gap,sum};
 })();
 if(typeof module!=="undefined")module.exports=Office;

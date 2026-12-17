@@ -8,12 +8,36 @@ const assert=require("node:assert/strict");
   const errors=[];
   p.on("pageerror",e=>{errors.push(e.message);console.log(e.message)});
   p.setDefaultTimeout(12000);
-  const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53324/";
+  const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53324/";
   await p.goto(url+"#strategy/111");
+  const evidence=p.locator(".traitEvidence");
+  await evidence.locator("summary").press("Enter");
+  assert.match(await evidence.innerText(),/558/);
+  for(const role of ["pit","bat"]){
+    await p.selectOption('#fanDesk [aria-label="Players"]',role);
+    for(let i=0;i<7;i++){
+      const width=[320,390,768,1081,1440][i%5];
+      await p.setViewportSize({width,height:850});
+      const trait=p.locator(".studyTrait").nth(i);
+      await trait.press("Enter");
+      assert(await trait.evaluate(e=>document.activeElement===e));
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.locator(".studyGrid .seeMetrics").filter({hasText:"Find players"}).click();
+      await p.waitForSelector("#found");
+      assert.match(await p.innerText("#found"),/^[1-9]/);
+      assert.equal(await p.inputValue("#queryRole"),role==="pit"?"Pitchers":"Hitter");
+      assert.match(decodeURIComponent(p.url()),/pct,near,/);
+      await p.goBack();
+      await p.waitForSelector(".studyGrid .seeMetrics:focus");
+    }
+  }
+  await p.setViewportSize({width:1280,height:900});
+  await p.selectOption('[aria-label="Players"]',"pit");
   const extension=p.locator(".studyTrait").filter({hasText:"Fastball extension"});
   await extension.waitFor();
   assert.match(await extension.innerText(),/n=19/);
   await extension.click();
+  await p.selectOption('[aria-label="Club comparison order"]',"gap");
   assert(await p.locator(".studyClubs .fanRow").count()>10);
   await p.selectOption('[aria-label="Choose organization"]',"110");
   assert.match(await p.locator(".studyTrait").filter({hasText:"Arm angle"}).innerText(),/n=11/);
@@ -31,7 +55,7 @@ const assert=require("node:assert/strict");
    if(text==="Trade watch"){
     await p.selectOption('[aria-label="Show"]',"league");
     assert.equal(await p.locator(".studyWhy").count(),15);
-    await p.getByText("Show more",{exact:true}).click();
+    await p.locator("#fanDesk").getByRole("button",{name:"Show more",exact:true}).click();
     assert.equal(await p.locator(".studyWhy").count(),30);
     await p.selectOption('[aria-label="Pool"]',"players");
     await p.locator(".studyWhy summary").first().click();

@@ -75,9 +75,23 @@ const PlayerLab=(()=>{
     if(view==="mechanics"){mechanics(ui);return;}
     if(view==="deadline"){deadline(ui);return;}
     if(view==="growth"){
+      if(key()?.startsWith("club-")){
+        const match=/^club-(\d+)(?:-([01])-([0-3])-([0-6])-([0-3])-([01]))?$/.exec(key());
+        if(!match||!Object.hasOwn(orgs,match[1])){
+          box.append(card("Unknown organization or development filters."),button("Browse development fits",()=>navigate("growth")));
+          return;
+        }
+        byType=true;growthOrg=Number(match[1]);
+        [kind,level,tool,range,showOnly]=match[2]?match.slice(2).map(Number):[1,3,1,3,1];
+      }else if(key())byType=false;
       const tabs=element("div",null,"fanBar studyTabs");
       for(const [label,type] of [["Specific player",false],["By player type",true]]){
-        const el=button(label,()=>{byType=type;growthOrg=0;redraw();});
+        const el=button(label,()=>{
+          if(byType===type)return;
+          byType=type;growthOrg=0;
+          history.replaceState(history.state,"","#growth");
+          redraw();
+        });
         el.setAttribute("aria-pressed",String(byType===type));tabs.append(el);
       }
       if(snapshot.lab.mechanics)tabs.append(button("Pitch & swing changes",()=>{family=0;metric=0;mechClub=0;navigate("mechanics");}));
@@ -86,6 +100,10 @@ const PlayerLab=(()=>{
     }
     const available=snapshot.players.filter(p=>p.discoverable&&supports(p,view));
     const pool=view==="parks"?available.filter(q=>contactAt(q.id,sprayLevel)):available;
+    if(view!=="transform"&&key()&&!pool.some(q=>q.id===Number(key()))){
+      box.append(card("No eligible measurements for this player."),button("Browse eligible players",()=>navigate(view)));
+      return;
+    }
     if(view==="transform"&&key()&&!pool.some(q=>q.id===Number(key()))){
       box.append(card("No projection for this profile."),button("Browse eligible pitchers",()=>navigate("transform")));return;
     }
@@ -100,7 +118,7 @@ const PlayerLab=(()=>{
     search.oninput=()=>{
       results.replaceChildren();
       const text=clean(search.value.trim());if(!text)return;
-      for(const q of pool.filter(q=>clean(q.name).includes(text)).slice(0,8)){
+      for(const q of pool.filter(q=>searchableName(q).includes(text)).slice(0,8)){
         results.append(button(q.name+" · "+q.level+" · "+q.role,()=>open(q,view)));
       }
       if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match here. Try Both. Each source needs 30 mapped balls in 2026.":"No match with 100 PA or BF on a single team in 2026."));
@@ -157,7 +175,18 @@ const PlayerLab=(()=>{
   let byType=false,kind=1,level=3,range=0,tool=1;
   function compareTypes({box,card,select,redraw}){
     const bar=element("div",null,"fanBar labControls"),board=card("Development by player type"),right=card("Evidence by club"),grid=group();
-    const pick=(name,opts,value,set)=>bar.append(control(name,select(name,opts,value,v=>{set(+v);growthOrg=0;redraw();})));
+    const pinned=key()?.startsWith("club-");
+    function update(){
+      if((level===1||level===2)&&tool>3)tool=3;
+      if(pinned)history.replaceState(history.state,"","#growth/club-"+[growthOrg,kind,level,tool,range,showOnly].join("-"));
+      redraw();
+    }
+    const pick=(name,opts,value,set)=>bar.append(control(name,select(name,opts,value,v=>{
+      set(+v);
+      if(!pinned)growthOrg=0;
+      update();
+      box.querySelector('[aria-label="'+name+'"]')?.focus({preventScroll:true});
+    })));
     pick("Player type",[[1,"Pitchers"],[0,"Hitters"]],kind,v=>kind=v);
     pick("Starting level",[[3,"All levels"],[0,"MLB"],[1,"AA / AAA"],[2,"Lower minors"]],level,v=>level=v);
     if(level===1||level===2)tool=Math.min(3,tool);
@@ -168,11 +197,18 @@ const PlayerLab=(()=>{
       .filter(x=>x.r).sort((a,b)=>b.r[1]-a.r[1]);
     const list=element("div",null,"labList");
     board.append(note(rows.length+" clubs with at least four matched transitions · percentile points above expected progress"),list);
-    const current=rows.find(x=>x.c===growthOrg)||rows[0];
+    const current=rows.find(x=>x.c===growthOrg)||(pinned?null:rows[0]);
+    rows.forEach(({c,r},i)=>ranking(list,c,i,current?.c,sig(r[1]),r[0]+" transitions",()=>{growthOrg=c;update();}));
     if(!current){
-      box.append(bar,board,note("No qualifying clubs. Widen the starting range or try All players."));return;
+      if(!pinned){
+        box.append(bar,board,note("No qualifying clubs. Widen the starting range or try All players."));return;
+      }
+      right.append(teamLink(growthOrg),element("h2","Too few matched transitions"),
+        note("At least four are needed for this comparison. Widen the filters or choose another club."),
+        button("All levels and players",()=>{level=3;range=3;showOnly=0;update();}));
+      grid.append(board,right);box.append(bar,grid);return;
     }
-    rows.forEach(({c,r},i)=>ranking(list,c,i,current.c,sig(r[1]),r[0]+" transitions",()=>{growthOrg=c;redraw();}));
+    if(pinned)requestAnimationFrame(()=>{const selected=list.querySelector('[aria-pressed=true]');if(selected)list.scrollTop=selected.offsetTop-list.firstElementChild.offsetTop;});
     const [n,edge,raw,se]=current.r;
     right.append(teamLink(current.c),element("h2",names[kind][tool]+" · "+sig(edge)+" pts"),
       note(n+" qualifying transitions. Before adjusting for sample size, the group finished "+sig(raw)+" percentile points relative to similar players. Approximate standard error "+se.toFixed(1)+" points."),
@@ -180,9 +216,37 @@ const PlayerLab=(()=>{
       note("2021–26 · Players who stayed at their level or advanced and qualified again. Tracking skills cover MLB only. These comparisons cannot isolate coaching effects."));
     grid.append(board,right);box.append(bar,grid);
   }
-  function growth({box,card,select,redraw},p,bar){
+  function growthRows(p,arrivals,goal){
     const {profiles,groups}=snapshot.lab.development;
-    const [pitch,tier,...start]=profiles[p.id],labels=names[pitch];
+    const [pitch,tier,...start]=profiles[p.id];
+    const rows=[];
+    for(const c of clubs()){
+      const parts=[];
+      for(const [k,v] of start.entries()){
+        if(v==null)continue;
+        const band=v<35?0:v<65?1:2;
+        const cells=[[tier,band],[tier,3],[3,band],[3,3]].map(([t,b])=>groups[[pitch,t,k,b,arrivals,c].join("-")]);
+        if(!cells[3])continue;
+        const value=cells.reduce((s,r,j)=>s+(r?.[1]||0)*[.15,.2,.25,.4][j],0);
+        parts.push({k,value,n:cells[3][0],close:cells[0]?.[0]||0,raw:cells[3][2],noise:cells[3][3],w:1+(100-v)/50});
+      }
+      const used=parts.filter(r=>goal<0||r.k===goal);
+      if(!used.length)continue;
+      const score=used.reduce((s,r)=>s+r.w*r.value,0)/used.reduce((s,r)=>s+r.w,0);
+      rows.push({c,parts:parts.sort((a,b)=>b.value-a.value),score});
+    }
+    rows.sort((a,b)=>b.score-a.score);
+    return rows;
+  }
+  function developmentEdge(p,club){
+    if(!supports(p,"growth"))return null;
+    const row=growthRows(p,1,-1).find(r=>r.c===club);
+    if(!row)return null;
+    return {label:sig(row.score)+" pts",open:()=>{showOnly=1;open(p,"growth",club);}};
+  }
+  function growth({box,card,select,redraw},p,bar){
+    const {profiles}=snapshot.lab.development;
+    const [pitch,,...start]=profiles[p.id],labels=names[pitch];
     if(start[skill]==null)skill=-1;
     const reset=()=>{growthOrg=0;redraw();};
     bar.append(control("History",select("History",[[1,"New arrivals"],[0,"All players"]],showOnly,v=>{showOnly=+v;reset();})),
@@ -190,23 +254,7 @@ const PlayerLab=(()=>{
     const board=card("Development fits"),right=card(),grid=group();
     const list=element("div",null,"labList");
     board.append(note("Estimated edge vs comparable progress · percentile points"),list);
-    const rows=[];
-    for(const c of clubs()){
-      const parts=[];
-      for(const [k,v] of start.entries()){
-        if(v==null)continue;
-        const band=v<35?0:v<65?1:2;
-        const cells=[[tier,band],[tier,3],[3,band],[3,3]].map(([t,b])=>groups[[pitch,t,k,b,showOnly,c].join("-")]);
-        if(!cells[3])continue;
-        const value=cells.reduce((s,r,j)=>s+(r?.[1]||0)*[.15,.2,.25,.4][j],0);
-        parts.push({k,value,n:cells[3][0],close:cells[0]?.[0]||0,raw:cells[3][2],noise:cells[3][3],w:1+(100-v)/50});
-      }
-      const used=parts.filter(r=>skill<0||r.k===skill);
-      if(!used.length)continue;
-      const score=used.reduce((s,r)=>s+r.w*r.value,0)/used.reduce((s,r)=>s+r.w,0);
-      rows.push({c,parts:parts.sort((a,b)=>b.value-a.value),score});
-    }
-    rows.sort((a,b)=>b.score-a.score);
+    const rows=growthRows(p,showOnly,skill);
     const chosen=rows.find(r=>r.c===growthOrg)||rows[0];
     if(!chosen){
       board.append(note("Not enough matched history. Try All players or another goal."));
@@ -613,7 +661,7 @@ const PlayerLab=(()=>{
       }).sort((a,b)=>b.total-a.total);
       list.replaceChildren(element("h2","Trade candidates"),note(results.length+" profiles"+(scenario?"":" · "+results.filter(r=>r.moved).length+" moved")+" · Higher ranks indicate greater relative trade tendency."));
       results.forEach(({p,moved,impact},i)=>{
-        if(!p||onlyTraded&&!moved||!clean(p.name).includes(clean(deadlineFilter)))return;
+        if(!p||onlyTraded&&!moved||!searchableName(p).includes(clean(deadlineFilter)))return;
         const label=element("div");
         label.append(p.discoverable?personLink(p):element("strong",p.name),element("small",(scenario?"Scenario":moved?"Traded":"No qualifying trade")+" · "+(Math.abs(impact)<.01?"Neutral":impact>0?"Higher":"Lower")+" vs 50% playoff odds"));
         list.append(row(element("strong","#"+(i+1)),label,...(p.discoverable?[save(p)]:[])));
@@ -630,5 +678,5 @@ const PlayerLab=(()=>{
     if(snapshot.lab.destinations)gauge.append(button("Compare deadline and offseason destinations",()=>navigate("predictions",false,true,"replay"),"seeMetrics"));
     grid.append(gauge,list);box.append(bar,grid);
   }
-  return {draw,open,linkButtons,supports};
+  return {draw,open,linkButtons,supports,developmentEdge};
 })();

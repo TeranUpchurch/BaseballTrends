@@ -44,8 +44,12 @@ def packages(stage, clubs):
         for t in json.loads(file.read_bytes())["transactions"]:
             if t.get("typeDesc") == "Trade":
                 events[t["id"], (t.get("person") or {}).get("id")] = t
+    return player_packages(events.values(), clubs)
+
+
+def player_packages(events, clubs):
     grouped = defaultdict(list)
-    for t in events.values():
+    for t in events:
         a, b = [(t.get(k) or {}).get("id") for k in ("fromTeam", "toTeam")]
         if a not in clubs or b not in clubs or a == b:
             continue

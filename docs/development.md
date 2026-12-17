@@ -12,6 +12,14 @@ Copy the generated `preview/current.js` and `preview/refresh.json` from a truste
 python -B -m http.server 53324 --bind 127.0.0.1 --directory preview
 ```
 
+Run `node research/check_profile.cjs` on loopback port 53325 for player profiles, linked club outlooks and team handoffs. It accepts the local preview or a temporary split export. Override the base URL with `BT_TEST_BASE` including the trailing slash. It uses a disposable browser profile.
+
+## Directory pilot
+
+The Pages export adds `/teams`, 30 club pages and up to six featured players. A two-way player gets one page with separate hitting and pitching links. IDs are stable across team changes. A profile without supported values is omitted. [Cloudflare Pages serves extensionless routes](https://developers.cloudflare.com/pages/configuration/serving-pages/) from these flat HTML files. The interactive app still uses its original hash URLs. The public allowlist, escaping and output scan apply before release.
+
+Run `node research/check_directory.cjs` against a split export on loopback port 53325. The optional `BT_TEST_BASE` environment variable overrides the URL. The test opens HTML files directly for a local server, disables JavaScript and checks canonical links, the sitemap, navigation, keyboard focus and overflow. The December 13 fixture generated 37 pages totaling 82,873 HTML bytes. They are separate from app startup. Verify extensionless paths and sitemap on the public host after a release. Local checks cannot establish search engine inclusion.
+
 ## Ballpark outlines
 
 The ballpark view samples the fair-territory wall of each [Statcast venue diagram](https://baseballsavant.mlb.com/site-core/images/fields/3.svg) by venue ID. The polar samples in `preview/lab.js` retain corners from a half-degree sweep simplified to about two feet of radial error. Interpolate scale corrections between five [season measurements](https://baseballsavant.mlb.com/leaderboard/statcast-park-factors?type=dimensions&year=2026) and the deepest point. These drawings are approximate. The [Fenway guide](https://www.mlb.com/redsox/ballpark/information/guide) lists 420 feet for the Triangle. The measured maximum rounds to 417. The chart does not change the underlying contact estimates.
@@ -73,3 +81,30 @@ Open **Team tools → Dashboard settings** to start on that club, switch back to
 - Rankings still run in the browser from the full statistical records. A market or dashboard visit needs no forecast payload. The first prediction, model ranking or team tendency request fetches the versioned model tables together. Verify each content hash before attaching the complete set. Forecast row offsets refer to the original domestic record order. Preserve that order.
 - Run `node research/check_packing.cjs` against a matching local preview and export under `data/qa/compact`. It reconstructs the entire export, including deferred studies, and compares it to the local source fixture. Run `node research/check_daily.cjs` with that folder served at loopback port 53325 or use `--live`. It uses an isolated browser with simulated previous visit data and aborts a forecast request to test recovery.
 - Measure fresh browser contexts separately from reloads. Distinguish encoded resource bytes, decoded bytes and elapsed time until the first ranked row. Recheck these against the same refresh date when changing packaging.
+
+## Local browser matrix
+
+Use the trusted December development fixture above and Node with Playwright Core under ignored `data/qa`. Chrome uses the installed browser. To add Firefox and WebKit to the local QA folder, run from the dev checkout in PowerShell.
+
+```powershell
+npm install --prefix data/qa playwright-core@1.66.0
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) 'data/qa/browsers'
+node data/qa/node_modules/playwright-core/cli.js install firefox webkit
+python -B research/qa_site.py --browser chrome --browser firefox --browser webkit
+```
+
+For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all seven checks. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+
+### Rehearse a completed publisher refresh
+
+From the development checkout run the following with a trusted checkout that has a completed 2026 refresh, matching databases and source caches. Use the KBO approval cache with the season-specific notice and attachment (`kbo-approval-2027.html` and `kbo-approval-2027.docx`). The dev checkout also needs the season statistics cache used by the destination model.
+
+```powershell
+python -B research/qa_site.py --candidate PATH_TO_PUBLISHER --approvals data/qa --browser chrome --browser firefox --browser webkit
+```
+
+The runner checks the preview, completion marker and database against each other. It opens both SQLite databases in read-only mode, audits the existing forecast digest, rebuilds the international directory against the cached approval list and regenerates model history in temporary storage. It attaches the latest club studies and validates an in-memory offer board. It then uses the normal allowlisted public export. It does not refresh feeds, capture forecasts, write the publisher's study archive or deploy the site.
+
+The candidate suite defaults to `affiliates`, `international`, `offers` and `history`. The December 16 run had 198 assets. It covered 765 international profiles, a trade board with 7,819 role-qualified rows, 90 archived signing forecasts and 662 archived trade forecasts. The earlier December 13 fixture remains useful for fixed historical navigation checks. Run both before release.
+
+**Limits.** Rebuilding from an existing snapshot cannot prove that upstream downloads will succeed or that the host deployed the same build. The offer check validates inputs for a future capture. It cannot convert historical boards to prospective observations. Confirm the first actual archive after release.

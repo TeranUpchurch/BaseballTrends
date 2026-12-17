@@ -12,10 +12,13 @@ function setupMenus(){
   for(const group of document.querySelectorAll(".navGroup")){
     const b=group.querySelector("button"),panel=b.nextElementSibling;
     b.onclick=()=>{
+      b.focus({preventScroll:true});
       closeMenus(b);
       panel.hidden=!panel.hidden;
       b.setAttribute("aria-expanded",String(!panel.hidden));
     };
+    // Keep the trigger focused until activation when the browser does not focus clicked links.
+    panel.onmousedown=e=>{if(e.button===0&&e.target.closest("a"))e.preventDefault();};
     group.onkeydown=e=>{
       if(e.key==="Escape"){closeMenus();b.focus();}
       if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){
@@ -23,7 +26,8 @@ function setupMenus(){
         const links=[...panel.querySelectorAll("a")],i=links.indexOf(e.target);
         const index=e.key==="Home"?0:e.key==="End"?links.length-1:
           e.key==="ArrowDown"?(i+1)%links.length:i<=0?links.length-1:i-1;
-        links[index].focus();
+        links[index].focus({preventScroll:true});
+        links[index].scrollIntoView({block:"nearest",behavior:"instant"});
       }
     };
     group.addEventListener("focusout",e=>{if(!group.contains(e.relatedTarget))closeMenus();});
@@ -146,7 +150,7 @@ function drawVersions(history,market,keys,measure,fmt){
   function show(){
     const i=picker.selectedIndex;
     const version=epoch=>epochs[epoch][1][market][i];
-    const label=v=>v?Math.floor(v/10000)+" v"+(Math.floor(v/100)%100)+(market===1?" + bonus "+v%100:""):"Unversioned";
+    const label=v=>forecastVersionLabel(v,market===1);
     let start=epochs.length-1;
     while(start&&version(start-1)===version(start))start--;
     body.replaceChildren(element("p",label(version(start))+" · Tracked since "+epochs[start][0]));

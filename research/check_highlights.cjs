@@ -1,11 +1,11 @@
 "use strict";
 // Optional browser replay using a disposable profile and the split export.
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
-  const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
+  const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
   p.setDefaultTimeout(90000);
   const errors=[];
@@ -19,13 +19,53 @@ const assert=require("node:assert/strict");
   await p.waitForSelector(".leagueBrief");
   assert.equal(await team.inputValue(),"");
   assert.equal(await p.locator(".fanClubs button").count(),30);
-  assert((await p.locator(".leagueStories .briefStory").count())<=3);
+  const league=p.locator(".leagueStories .briefStory"),feed=p.getByLabel("League feed",{exact:true});
+  const level=p.locator(".leagueBrief [aria-label='Player level']");
+  assert((await league.count())<=3);
+  assert.equal(await level.inputValue(),"mlb");
+  await p.locator(".leagueBrief [data-tab=fits]").click();
+  await feed.selectOption("saved");
+  await p.getByText(/Save a player or add one/).waitFor();
+  await feed.selectOption("followed");
+  await p.getByText(/Choose a team below/).waitFor();
+  await feed.selectOption("all");
+  await level.selectOption("milb");
+  await league.first().waitFor();
+  assert.doesNotMatch(await league.first().innerText(),/Best fit · MLB/);
+  await level.selectOption("mlb");
+  await league.first().waitFor();
+  for(const width of [320,390,768,1081,1440]){
+    await p.setViewportSize({width,height:844});
+    assert(await p.locator(".leagueBrief").evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth));
+  }
+  await p.setViewportSize({width:390,height:844});
+  await p.locator(".leagueBrief .briefMore").first().click();
+  const card=league.nth(3),key=await card.getAttribute("data-brief-key"),text=await card.innerText();
+  await card.press("Enter");
+  await p.waitForSelector(".briefBack");
+  const result=await p.evaluate(()=>{
+    const r=lastRows[chosen];
+    return [profileKey(r.player),clubCodes[r.org][0],r.score.toFixed(1),r.columns.length,preset];
+  });
+  assert.equal(key,"fit/"+result[0]);
+  assert(text.includes("→ "+result[1])&&text.includes(result[2]+" fit · "+result[3]+" shared metrics"));
+  assert(result[3]>=10&&result[4]==="complete");
+  await p.locator(".briefBack").click();
+  await p.waitForSelector(".leagueStories .briefStory:focus");
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.briefKey),key);
+  await p.locator(".leagueBrief [data-tab=moves]").click();
   await team.selectOption("136");
   await p.waitForSelector(".briefTabs");
   assert.equal(await p.locator(".briefTabs [aria-pressed=true]").getAttribute("data-tab"),"highlights");
   assert.match(await summary.innerText(),/next update/);
   await p.getByText("+ Follow team",{exact:true}).click();
   await team.selectOption("");
+  await feed.selectOption("followed");
+  await p.locator(".leagueBrief [data-tab=fits]").click();
+  await league.first().waitFor();
+  assert((await league.allInnerTexts()).every(s=>s.includes("→ SEA")));
+  await p.locator(".leagueBrief [data-tab=moves]").click();
+  await feed.selectOption("all");
   await p.waitForLoadState("networkidle");
   await p.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())));
   await p.reload();
@@ -124,6 +164,7 @@ const assert=require("node:assert/strict");
   await p.getByText("Check prediction changes").click();
   const movers=p.locator(".forecastChanges .briefStory");
   assert.equal(await movers.count(),1);
+  assert.match(await p.innerText(".forecastChanges"),/Market or model version differs/);
   await movers.first().click();
   assert.equal(await p.evaluate(()=>active.id),replay.ids[0]);
   assert((await p.innerText(".forecastHistory")).includes("Compared with "+replay.old));

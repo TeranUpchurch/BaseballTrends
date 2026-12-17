@@ -23,17 +23,40 @@ def main():
     if not args.reuse_current or args.archive_today:
         from office import matching_stage
         from prospective import capture, attach
-        capture(snapshot, ROOT/"data", matching_stage(snapshot, ROOT/"data"))
+        stage = matching_stage(snapshot, ROOT/"data")
+        capture(snapshot, ROOT/"data", stage)
         attach(snapshot, ROOT/"data")
     pages_export(snapshot)
     if not args.reuse_current or args.archive_today:
+        # Private coverage trends are advisory. Structural roster checks run before capture.
+        try:
+            from coverage_report import record
+            print("Coverage flags", record(snapshot, ROOT/"data"))
+        except Exception as exc:
+            import sys
+            print(f"WARNING: coverage report unavailable ({type(exc).__name__})", file=sys.stderr)
+        try:
+            from affiliate_audit import write_report
+            audit = write_report(snapshot, stage, ROOT/"data"/"affiliate-audits")
+            empty = sum(not team["season_ids"] for team in audit["teams"].values())
+            print("Affiliate audit",len(audit["teams"]),"teams,",empty,"empty,",audit["status"]["absent"],"missing IDs")
+        except Exception as exc:
+            import sys
+            print(f"WARNING: affiliate audit unavailable ({type(exc).__name__})", file=sys.stderr)
+        # Optional private arrival ledger. No network requests or public fields.
+        try:
+            from track_arrivals import daily
+            daily(stage, ROOT/"data"/"transition-study")
+        except Exception as exc:
+            import sys
+            print(f"WARNING: arrival ledger unavailable ({type(exc).__name__})", file=sys.stderr)
         # Shadow research must never prevent publication of a valid public snapshot.
         try:
             from shadow import run
             run(ROOT/"data", snapshot)
         except Exception as exc:
             import sys
-            print(f"WARNING: private forecast comparison failed ({exc}). Retry research/shadow.py --capture-today.", file=sys.stderr)
+            print(f"WARNING: private forecast comparison failed ({type(exc).__name__}). Retry research/shadow.py --capture-today.", file=sys.stderr)
     print(json.dumps({"status":"ready_to_publish","asOf":snapshot["refresh"]["asOf"],"database":"ok","domesticFreeAgents":snapshot["refresh"]["available"],"internationalFreeAgents":snapshot["refresh"]["internationalFreeAgents"]}))
 
 

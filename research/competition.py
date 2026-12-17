@@ -90,12 +90,72 @@ def forecast(params, events, context, day, pid, price, inputs, origin, controls)
     return result
 
 
-def impacts(root, snapshot, batch):
+SCENARIO_MODELS = ("competition", "competition+changes")
+
+
+def signing_reversal(events, pid, stamp, club):
+    """Reject ambiguous event histories instead of undoing two agreements at once."""
+    alternative = list(events)
+    indices = [i for i, (d, _, player, kind, destination, _) in enumerate(events)
+               if d == stamp and str(player) == pid and kind == "Signed as Free Agent" and destination == club]
+    if len(indices) != 1:
+        raise ValueError("Expected one matching signing")
+    i = indices[0]
+    d, seq, player, _, _, src = events[i]
+    alternative[i] = (d, seq, player, "Declared Free Agency", 0, src)
+    return alternative
+
+
+def verify_baseline(controls, replay):
+    for label in SCENARIO_MODELS:
+        expected, actual = dict(controls[label]), dict(replay[label])
+        if expected.keys() != actual.keys() or any(not math.isclose(v, actual[c], rel_tol=0, abs_tol=1e-10)
+                                                  for c, v in expected.items()):
+            raise ValueError("Unchanged market does not reproduce frozen forecast")
+
+
+def scenario_changes(controls, alternate, origin):
+    """Conditional probability shifts for identical player and destination pairs."""
+    from two_stage import conditional
+
+    changes = []
+    flips = []
+    for label in SCENARIO_MODELS:
+        now = dict(conditional(controls[label], origin))
+        before = dict(conditional(alternate[label], origin))
+        if before.keys() != now.keys():
+            raise ValueError("Scenario club mismatch")
+        changes.append({c: (before[c], v, 100*(v-before[c])) for c, v in now.items()})
+        flips.append(next(iter(before)) != next(iter(now)))
+    return changes, flips
+
+
+def stability(rows, flips):
+    """Do not count small, numerically unstable shifts as directional agreement."""
+    from statistics import median
+    lines = ["", "### Scenario sensitivity", "",
+             "Compare Rolling + both with Changes + both for the same signing, substitute and club.",
+             "Each signing is reversed independently. The comparisons overlap and are not independent trials.",
+             "", f"{len(flips)} signing/substitute pairs. Conditional first choices changed in "
+             f"{sum(a for a, _ in flips)} and {sum(b for _, b in flips)} pairs respectively.",
+             "", "| Minimum absolute shift in first model (pp) | Destinations | Same direction | Both clear threshold |",
+             "|---:|---:|---:|---:|"]
+    for threshold in (.01, .05, .10, .25, .50):
+        eligible = [(x,y) for x,y in rows if abs(x) >= threshold]
+        agree = sum(x*y > 0 for x,y in eligible)
+        robust = sum(x*y > 0 and abs(y) >= threshold for x,y in eligible)
+        lines.append(f"| {threshold:.2f} | {len(eligible)} | {agree} | {robust} |")
+    if rows:
+        lines.append(f"\nMedian absolute shift across {len(rows)} destinations was "
+                     f"{median(abs(x) for x,_ in rows):.5f} pp in the first model.")
+    return lines
+
+
+def impacts(root, snapshot, batch, *, collect=None):
     """Remove one signing at a time and re-score only substitutes, holding later moves fixed."""
     from destinations import CODES
     from office import matching_stage
     from shadow import priced
-    from two_stage import conditional
     from vacancies import transactions
     import json
     import re
@@ -111,33 +171,41 @@ def impacts(root, snapshot, batch):
     prices = {str(p["id"]): p["forecast"]["price"] for p in snapshot["players"] if p.get("forecast") and p["free"]}
     events = transactions(matching_stage(snapshot, root), year)
     pool = market(events, year, (date.fromisoformat(day)+timedelta(days=1)).isoformat())
+    def replay(stream, key):
+        origin, inputs = landing[key]
+        return forecast(params, stream, None, day, int(key), prices[key],
+                        list(priced(inputs, prices[key])), origin, batch[key])
+
+    for key, controls in batch.items():
+        verify_baseline(controls, replay(events, key))
+    shifts, flips = [], []
     lines = ["", "## Signing effects", "",
-             "Largest shift per signing among currently tracked substitutes, conditional on leaving.",
+             "Scenario · Largest shift per signing among currently tracked substitutes, conditional on leaving.",
              "Each replay leaves one signing unsigned and keeps other moves fixed. These are model estimates.",
              "", "| Date | Signing | Similar player | Club | If unsigned | Now | Shift (pp) |",
              "|---|---|---|---|---:|---:|---:|"]
     for signed, (club, stamp) in sorted(pool.items(), key=lambda item: item[1][1], reverse=True):
         if club not in codes or signed not in players or stamp < f"{year}-11-01":
             continue
-        alternate = []
-        for event in events:
-            d, i, p, kind, _, src = event
-            if str(p) == signed and d == stamp and kind == "Signed as Free Agent":
-                event = (d, i, p, "Declared Free Agency", 0, src)
-            alternate.append(event)
+        alternate = signing_reversal(events, signed, stamp, club)
         best = None
         for key, controls in batch.items():
             if key == signed or not similarity(players[key], players[signed]):
                 continue
-            origin, inputs = landing[key]
-            trial = forecast(params, alternate, None, day, int(key), prices[key],
-                             list(priced(inputs, prices[key])), origin, controls)
-            before = dict(conditional(trial["competition"], origin))
-            for c, now in conditional(controls["competition"], origin):
-                delta = now-before[c]
+            origin = landing[key][0]
+            (primary, other), changed = scenario_changes(controls, replay(alternate, key), origin)
+            flips.append(changed)
+            for c, (before, now, delta) in primary.items():
+                shifts.append((delta, other[c][2]))
+                if collect is not None:
+                    collect[signed, stamp, club, key, c] = delta
                 if best is None or abs(delta) > best[0]:
                     best = (abs(delta), f"| {stamp} | {names.get(signed, signed)} to {codes[club]} | "
-                            f"{names.get(key, key)} | {codes[c]} | {before[c]:.3%} | {now:.3%} | {100*delta:+.3f} |")
+                            f"{names.get(key, key)} | {codes[c]} | {before:.3%} | {now:.3%} | {delta:+.3f} |")
         if best:
             lines.append(best[1])
+    summary = stability(shifts, flips)
+    if collect is not None:
+        return "\n".join(summary)
+    lines.extend(summary)
     return "\n".join(lines)+"\n"
