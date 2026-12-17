@@ -6,10 +6,15 @@ function loadModels(){
   if(!modelRequest){
     modelRequest=Promise.all(["landing","exchange","strategy","forecast"].map(key=>readAsset(snapshot.models[key])))
       .then(([landing,exchange,strategy,packed])=>{
+        const {studies={},...strategyData}=strategy;
+        for(const key of ["operations","destinations"]){
+          if(snapshot.lab?.[key]?.deferred&&!studies[key])throw Error("Missing model study");
+        }
         const forecasts=unpackRows(packed);
         if(!forecasts.every(([i,data])=>snapshot.players[i]&&data.teams.length===29))throw Error("Invalid forecast");
         for(const [i,data] of forecasts)snapshot.players[i].forecast=data;
-        Object.assign(snapshot,{landing,exchange,strategy});
+        if(snapshot.lab)Object.assign(snapshot.lab,studies);
+        Object.assign(snapshot,{landing,exchange,strategy:strategyData});
         delete snapshot.models;
         delete snapshot.forecastKeys;
       }).finally(()=>modelRequest=null);

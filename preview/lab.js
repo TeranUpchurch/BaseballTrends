@@ -38,8 +38,9 @@ const PlayerLab=(()=>{
   const pending=new Map();
   function loadStudy(mode,stub,box,redraw,id){
     const asset=id?stub.assets[id%stub.assets.length]:stub.asset;
-    const spray=mode!=="transform";
-    const status=note(spray?"Loading spray charts…":"Loading pitcher projections…");
+    const study={parks:"spray charts",minorParks:"spray charts",transform:"pitcher projections",
+      mechanics:"pitch and swing changes",deadline:"deadline scenarios"};
+    const status=note("Loading "+study[mode]+"…");
     status.setAttribute("role","status");
     box.append(status);
     if(!pending.has(asset)){
@@ -49,14 +50,16 @@ const PlayerLab=(()=>{
           Object.assign(stub.batters,table.batters);
           return;
         }
-        const key=spray?"batters":"profiles";
-        if(!table?.[key]||!Object.keys(stub[key]).every(id=>Object.hasOwn(table[key],id))||
-            !(spray?table.layout:table.quality))throw Error("Incomplete study");
+        const required={parks:["layout","batters"],transform:["profiles","quality"],
+          mechanics:["profiles","groups","examples"],deadline:["players","teams","weights"]};
+        if(required[mode].some(k=>!table?.[k]))throw Error("Incomplete study");
+        const key=mode==="parks"?"batters":"profiles";
+        if(stub[key]&&!Object.keys(stub[key]).every(id=>Object.hasOwn(table[key],id)))throw Error("Missing profiles");
         snapshot.lab[mode]=table;
       }).finally(()=>pending.delete(asset));
       pending.set(asset,request);
     }
-    const active=()=>view===(spray?"parks":mode)&&status.isConnected;
+    const active=()=>view===(mode==="minorParks"?"parks":mode)&&status.isConnected;
     pending.get(asset).then(()=>{if(active())redraw();},()=>{
       if(!active())return;
       status.textContent="This study couldn’t load. ";
@@ -508,7 +511,8 @@ const PlayerLab=(()=>{
     const sources=[major&&major[2].length+" MLB",minor&&minor[0]&&minor[0]+" Triple-A",
       minor&&minor[2].length>minor[0]&&(minor[2].length-minor[0])+" Florida State League"].filter(Boolean).join(" · ");
     const filtered=sector>=0||angle>=0;
-    const field=minor?null:snapshot.lab.position&&fieldEffects(snapshot.lab.position,balls,p.id);
+    const position=snapshot.lab.parks.position??snapshot.lab.position;
+    const field=minor?null:position&&fieldEffects(position,balls,p.id);
     const options=[...(hr&&!filtered?[["xhr","Adjusted home runs"]]:[]),["bases","TB/100 · contact effect"],...(field?[["doubles","Doubles · positioning"]]:[])];
     const mode=options.some(x=>x[0]===order)?order:"bases";
     const include=(s,a)=>(sector<0||s===sector)&&(angle<0||a===angle);

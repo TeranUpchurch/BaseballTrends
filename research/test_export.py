@@ -86,6 +86,26 @@ class ExportTest(unittest.TestCase):
             changed=build_public.pages_export(sample)
             self.assertEqual(len(set(files)-set(changed)),2)
 
+    def test_tools_fetch_only_their_own_studies(self):
+        lab=dict(parks=dict(batters={"1":[]},layout={}),position=dict(starts=[112233]),
+                 mechanics=dict(profiles={"2":{"10":998877,"2":445566}},groups={},examples=[]),
+                 deadline=dict(players=[778899],teams={},weights=[]),
+                 operations=dict(office=[919191]),destinations=dict(winter=[828282]))
+        sample=dict(export_fixture(),lab=lab,landing={},exchange={},strategy={})
+        with patch.object(build_public,"validate_snapshot"):
+            files=build_public.pages_export(sample)
+        startup=b"".join(v for k,v in files.items() if k.startswith("data-") and k.endswith(".js"))
+        for number in (112233,998877,445566,778899,919191,828282):
+            self.assertNotIn(str(number).encode(),startup)
+        self.assertIn(b'"profiles":{"2":{"2":1}}',startup)
+        def asset(name):
+            raw,=[v for k,v in files.items() if k.startswith("data-"+name+"-")]
+            return json.loads(raw)
+        self.assertEqual(asset("parks"),dict(lab["parks"],position=lab["position"]))
+        for name in ("mechanics","deadline"):
+            self.assertEqual(asset(name),lab[name])
+        self.assertEqual(asset("strategy")["studies"],{k:lab[k] for k in ("operations","destinations")})
+
     def test_minor_contact_is_lazy_and_separate(self):
         sample=dict(players=[],internationalPlayers=[],transactions=[],refresh={},lab={
             "minorParks":{"batters":{"123":[111222333],"124":[444555666]}}})

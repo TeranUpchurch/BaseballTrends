@@ -12,7 +12,7 @@ const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":pr
   p.setDefaultTimeout(18000);
   const go=async path=>{
     await p.goto(url+"#"+path);
-    await p.waitForFunction(v=>document.body.dataset.section===v&&document.body.classList.contains("ready"),path.split("/")[0]);
+    await p.waitForFunction(v=>document.body.dataset.section===v&&!document.querySelector('#fanDesk .officeNote[role=status]')&&document.body.classList.contains("ready"),path.split("/")[0]);
   };
   const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),p.url());
   const choose=(id,value)=>p.selectOption("#"+id,value);

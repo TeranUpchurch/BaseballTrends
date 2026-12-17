@@ -29,7 +29,7 @@ if(!base||new URL(base).hostname!=="127.0.0.1")throw Error("Run via research/qa_
    for(const v of views){
     const part=["strategy","needs","control","home","deadline","roster"].includes(v)?"/111":v==="player"?"/592450%2FHitter":"";
     await p.goto(base+"#"+v+part);
-    await p.waitForFunction(v=>document.body.dataset.section===v,v);
+    await p.waitForFunction(v=>document.body.dataset.section===v&&!document.querySelector('#fanDesk .officeNote[role=status]'),v);
     if(v==="market"){
       const filters=p.locator(".filters");
       if(!await filters.evaluate(el=>el.open))await filters.locator("summary").click();

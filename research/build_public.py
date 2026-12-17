@@ -171,11 +171,15 @@ def render(snapshot, *, cloudflare=False):
         meta["historyAssets"] = shard_assets(output, "history", history, 64)
     # Keep the default board and the dashboard independent from forecast tables.
     models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
+    model_studies={name:table for name,table in snapshot.get("lab",{}).items()
+                   if models and name in ("operations","destinations")}
     if models:
         assets={}
         for key in ("landing","exchange","strategy","forecast"):
             value=(pack([[i,p["forecast"]] for i,p in enumerate(snapshot["players"]) if "forecast" in p])
                    if key=="forecast" else snapshot[key])
+            if key=="strategy" and model_studies:
+                value=dict(value,studies=model_studies)
             raw=encoded(value).encode()
             path=f"data-{key}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
             output[path]=raw
@@ -192,7 +196,10 @@ def render(snapshot, *, cloudflare=False):
     if "lab" in snapshot:
         chunks.append("window.currentFit.lab={};\n")
         for name,table in snapshot["lab"].items():
-            if cloudflare and name=="minorParks":
+            if name in model_studies:
+                # Replay and club strategy buttons need only availability during startup.
+                table={"deferred":True}
+            elif cloudflare and name=="minorParks":
                 # Load only the selected hitter's group, never the full minor league season.
                 assets=[]
                 for slot in range(8):
@@ -202,13 +209,23 @@ def render(snapshot, *, cloudflare=False):
                     output[path]=raw
                     assets.append(path)
                 table={"assets":assets,"batters":dict.fromkeys(table["batters"],1)}
-            elif cloudflare and name in ("parks","transform"):
-                # Profile links need only eligibility. Fetch the full study on first use.
-                raw=encoded(table).encode("utf8")
+            elif cloudflare and name=="position" and "parks" in snapshot["lab"]:
+                continue  # Field positioning is consumed only with the MLB spray chart.
+            elif cloudflare and name in ("parks","transform","mechanics","deadline"):
+                payload=table
+                if name=="parks" and "position" in snapshot["lab"]:
+                    payload=dict(table,position=snapshot["lab"]["position"])
+                raw=encoded(payload).encode("utf8")
                 path=f"data-{name}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
                 output[path]=raw
-                key="batters" if name=="parks" else "profiles"
-                table={"asset":path,key:dict.fromkeys(table[key],1)}
+                stub={"asset":path}
+                if name=="mechanics":
+                    # The development shortcut needs the first available numeric metric.
+                    stub["profiles"]={pid:{min(metrics,key=int):1} for pid,metrics in table["profiles"].items() if metrics}
+                elif name!="deadline":
+                    key="batters" if name=="parks" else "profiles"
+                    stub[key]=dict.fromkeys(table[key],1)
+                table=stub
             chunks.append("window.currentFit.lab."+name+"="+encoded(table)+";\n")
     for kind in ("players","internationalPlayers","transactions"):
         rows=snapshot[kind]
