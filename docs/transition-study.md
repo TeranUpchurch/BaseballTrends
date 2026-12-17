@@ -79,4 +79,21 @@ The ignored `data/transition-study/` directory holds 70 inputs, a private `cohor
 
 **Sources and credit.** Player identity links use the [Chadwick Baseball Bureau Register](https://github.com/chadwickbureau/register/tree/836c6e8ad3904d175a6efa858eccc54a59bb8b53), available under the [Open Data Commons Attribution License](https://opendatacommons.org/licenses/by/1-0/). Rates come from FanGraphs [NPB](https://www.fangraphs.com/leaders/international/npb) and [KBO](https://www.fangraphs.com/leaders/international/kbo) leaderboards and [MLB regular-season stats](https://statsapi.mlb.com/api/v1/stats?stats=season&group=hitting&sportIds=1&season=2025&playerPool=ALL&gameType=R&limit=30000). The historical change benchmark follows the idea in [Creating a Projection for Munetaka Murakami](https://blogs.fangraphs.com/creating-a-projection-for-munetaka-murakami/). The repository publishes methods and aggregate results only.
 
-**Next decision.** Freeze candidate predictions before 2027 results. Record all eligible movers, including those who never appear. Separate opportunity and role forecasts from rate estimates and require improvement on fresh outcomes before changing the site.
+## Forward check · 2027
+
+On December 16, 2026 the [one-time forecast build](../research/transition_freeze.py) refit the seven methods on the 57 qualified historical transitions above, including the earlier test years. The 13 hitters and 44 pitchers train separately. It generated seven rate vectors for each of **718 qualifying 2026 performance lines** before 2027 MLB results. These include 387 NPB and 331 KBO lines. Current reserve status is irrelevant to this rate experiment. No signing or playing-time probabilities are implied.
+
+**Version 1 commitment.** SHA-256 of the private file `international-2027-v1.json` is `fee8b9b86bb323c63fb16d7440c4f074f3de073eca52954efe909e48a20f7100`. Only the digest and code are in Git. The file lives alongside the cohort in the ignored study folder. The build uses exclusive creation and verification checks every byte. Preserve the private original when changing machines or worktrees.
+
+```sh
+python -B research/transition_freeze.py verify fee8b9b86bb323c63fb16d7440c4f074f3de073eca52954efe909e48a20f7100
+python -B -m unittest discover -s research -p test_transition_freeze.py
+```
+
+To reproduce in a separate study folder, first rebuild the cohort, then run `python -B research/transition_freeze.py --folder STUDY freeze SOURCE_DIR`. Provide the four 2026 NPB and KBO leaderboard files using the naming convention in the collector. A re-created vintage cannot replace the original.
+
+**Scoring protocol.** Track signed players with a documented MLB organization acquisition between their final source-league game and MLB Opening Day. Include minor league contracts and players who never appear. Verify every source ID and MLBAM ID against a dated transaction before recording it in a private JSON object keyed by `league:UPID:bat` or `league:UPID:pit`. Each value contains a numeric `mlbam` and an HTTPS `source` for that move. The scorer checks record structure. Evidence and completeness require human review. At freeze time 86 lines had register links, 630 lacked usable links and two had conflicts. Keep frozen predictions unchanged when identities are resolved. Record missing eligible players separately.
+
+After the 2027 regular season ends, add complete MLB season files for hitting and pitching to the study folder using the same API parameters as the historical collection. Run `python -B research/transition_freeze.py score DIGEST PATH_TO_ENTRANTS_JSON`. Distinguish 2026 overlap, absent MLB lines, 1–99 PA or BF, and 100+ opportunities in the same batting or pitching family. Seven profiles already had known 2026 overlap. Recheck it using verified IDs. Report pitching role changes separately among qualifiers.
+
+Use the frozen regression against the role average as the primary comparison. Keep all other methods exploratory. Report player-level wins, scaled loss, rate errors and uncertainty. A single small season or a gain confined to one league does not justify publishing projections. No daily jobs or public rankings have changed.
