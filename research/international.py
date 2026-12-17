@@ -113,26 +113,36 @@ def npb_status(stage,season,stamp):
     return identity,reserved,free,retired
 
 
+def kbo_destination(text):
+    # Transfer rows put an arrow before the buyer and the former team in parentheses.
+    label=text.lstrip("→ \t\xa0")
+    return next((team for code,team in KBO_TEAMS.items() if label.startswith(code)),None)
+
+
 def kbo_status(stage,season):
     ns={"s":"http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-    reserved=set()
+    reserved=defaultdict(list)
     with zipfile.ZipFile(stage/"kbo-reserved.xlsx") as archive:
         strings=["".join(e.itertext()) for e in ET.fromstring(archive.read("xl/sharedStrings.xml"))]
         for name in archive.namelist():
             if not re.fullmatch(r"xl/worksheets/sheet\d+.xml",name):
                 continue
             team=None
+            positions={}
             for row in ET.fromstring(archive.read(name)).findall("s:sheetData/s:row",ns):
                 cells={re.sub(r"\d","",c.attrib["r"]):strings[int(c.find("s:v",ns).text)] for c in row
                        if c.get("t")=="s" and c.find("s:v",ns) is not None}
                 title=cells.get("C","").split(" ")[0]
                 if title in KBO_TEAMS:
                     team=KBO_TEAMS[title]
+                    positions.clear()
                     continue
                 if team:
-                    for col in ("B","E"):
+                    for label,col in (("A","B"),("D","E")):
+                        if label in cells:
+                            positions[col]=cells[label].strip()
                         if cells.get(col) and cells[col] not in {"성명","위치","비고"}:
-                            reserved.add((cells[col].strip(),team))
+                            reserved[cells[col].strip(),team].append(positions.get(col))
     if len(reserved)<500:
         raise ValueError("Incomplete KBO reserve list")
     pending,signed={},{}
@@ -144,11 +154,47 @@ def kbo_status(stage,season):
         if "pl-pending" in row:
             pending[key]=dict(date=None,type="KBO approved free agency",source=f"https://kbo-dashboard.co.kr/players/fa-{season+1}/")
         else:
-            destination=next((value for korean,value in KBO_TEAMS.items() if cells[3].startswith(korean)),key[1])
-            signed[key]=destination
+            signed[key]=kbo_destination(cells[3])
     if len(pending)+len(signed)<15:
         raise ValueError("KBO market tracker format changed")
     return reserved,pending,signed
+
+
+def kbo_position(row):
+    """Match the broad position sections in the KBO reserve workbook."""
+    match=re.search(r'position=([^">]+)',row.get("Name",""))
+    pos=match[1] if match else None
+    if pos in {"P","SP","RP"}:
+        return "투수"
+    if pos in {"OF","LF","CF","RF"}:
+        return "외야수"
+    if pos in {"IF","1B","2B","3B","SS"}:
+        return "내야수"
+    if pos=="C":
+        return "포수"
+    return None
+
+
+def kbo_evidence(key, uid, identities, roster, pending, signed):
+    """Avoid awarding one name-only transaction to multiple people."""
+    people=identities.get(key,{})
+    if not key[0] or uid not in people:
+        return None
+    if key in pending or key in signed:
+        if len(people)!=1 or (key in pending and key in signed):
+            return None
+        if key in pending:
+            return "pending"
+        return "signed" if signed[key] else None
+    slots=roster.get(key,[])
+    if len(slots)>=len(people):
+        return "reserved"
+    # One spot can distinguish an outfielder from an infielder, but not
+    # two outfielders. An unknown position could belong to either group.
+    position=people[uid]
+    if position and None not in people.values() and slots.count(position)>=list(people.values()).count(position):
+        return "reserved"
+    return None
 
 
 def compile_players(stage,snapshot,stamp):
@@ -156,6 +202,7 @@ def compile_players(stage,snapshot,stamp):
     identities,npb_roster,npb_free,npb_retired=npb_status(stage,season,stamp)
     kbo_roster,kbo_free,kbo_signed=kbo_status(stage,season)
     candidates={}
+    kbo_ids=defaultdict(dict)
     all_profiles=[]
     for league in ("npb","kbo"):
         for year in (season,season-1):
@@ -164,6 +211,10 @@ def compile_players(stage,snapshot,stamp):
                 if any(r.get("Season")!=year for r in rows):
                     raise ValueError(f"International source season mismatch: {league} {side} {year}")
                 for r in rows:
+                    # Even unranked players can share a ranked player's name.
+                    if league=="kbo":
+                        identity=(r.get("KName"),r["Team"])
+                        kbo_ids[identity].setdefault(str(r["UPID"]),"투수" if side=="pit" else kbo_position(r))
                     sample=r.get("PA" if side=="bat" else "TBF",0)
                     if sample<100:
                         continue
@@ -228,6 +279,7 @@ def compile_players(stage,snapshot,stamp):
                         d.pop("fallbackReason",None)
                 continue
         proof=None
+        evidence=None
         if league=="npb":
             matches=list(identities.get(name_key(p["name"]),{}).values())
             if len(matches)!=1:
@@ -246,12 +298,13 @@ def compile_players(stage,snapshot,stamp):
         else:
             key=(r.get("KName"),r["Team"])
             p["rosterSource"]="https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12258"
-            if key in kbo_free:
+            evidence=kbo_evidence(key,str(r["UPID"]),kbo_ids,kbo_roster,kbo_free,kbo_signed)
+            if evidence=="pending":
                 proof=kbo_free[key]
-            elif key in kbo_signed:
+            elif evidence=="signed":
                 p["internationalTeam"]=kbo_signed[key]
                 p["rosterSource"]=f"https://kbo-dashboard.co.kr/players/fa-{season+1}/"
-            elif key not in kbo_roster:
+            elif not evidence:
                 continue
         if name_key(p["name"]) in domestic_names:
             continue
@@ -259,6 +312,8 @@ def compile_players(stage,snapshot,stamp):
         p["discoverable"]=True
         p["marketClass"]="International"
         p["eligibility"]="Verified international free agency" if proof else "Current reserved roster"
+        if evidence=="signed":
+            p["eligibility"]="Signed in KBO"
         p["statusChecked"]=stamp
         if p["performanceYear"]<season:
             p["fallbackReason"]=f"{season} has fewer than 100 PA or BF, or no recorded line."

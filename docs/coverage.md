@@ -16,3 +16,30 @@ Run `python -B research/rehearse_release.py OLD/current.js NEW/current.js` from 
 December 13 → December 15 → December 13 rehearsal on December 15, 2026 used 150 and 72 files respectively. The second input was the publisher's base preview before optional studies. The build used current development UI code on both dates. Chrome reported 17,435,624, 17,518,215 and 606,603 bytes through market readiness on local HTTP without compression. Single runs took 2,242, 1,491 and 1,409 ms. These numbers test cache reuse and isolation only. Do not infer a production speedup from differences between the snapshots. Use the [matched release measurements](refinement.md) for performance decisions.
 
 The December 15 directory contained 8,428 discoverable profiles. The rookie group split into 1,835 DSL, 322 ACL, 306 FCL and three without a supported league label. Extension was present for 482 AAA and 522 MLB profiles. There were 968 earlier-season profiles across the directory. Two dated reports are insufficient to establish a trend.
+
+## International roster replay
+
+The December 16 cache contained 424 discoverable NPB profiles and 334 KBO profiles including 13 pending KBO free agents. These counts refer to players with qualifying season lines and roster evidence. They do not measure complete league rosters or permission to sign in MLB. The one NPB overseas filing matched a domestic profile and was absent from the international free-agent list.
+
+- The [importer](../research/international.py) now reads the destination after a transfer arrow in the KBO tracker. The old parser silently chose the former club. All nine completed contracts now show signed status. Ja-wook Koo moved from Lions to Landers and Chang-ki Hong from Twins to Tigers in the replay. The other seven retained their clubs.
+- The reserve workbook has 568 slots across 563 distinct name and club pairs. Keep repeated entries and the position headings in each column. Two Eagles pitchers share one Korean name and occupy two slots. For the Heroes, one reserved outfielder shares a name with a first baseman below the 100 PA cutoff. Resolve identities before applying a playing-time minimum.
+- A name-only market row cannot establish which of two namesakes signed. Withhold uncertain matches, unknown destinations and conflicting statuses. The position check helps distinguish namesakes, but a change of position or a missing source ID can still limit coverage.
+
+Run `python -B -m unittest discover -s research -p test_international.py -v` without downloads. With a dated source cache, run `compile_players` against a disposable copy of the matching snapshot. Compare IDs, clubs, eligibility, free-agent flags and ranks with the prior export. This replay changed only club or eligibility fields. In Chrome at 390 px, both players appeared under their new clubs and neither appeared under the former club. The full browser suite needs the study-enabled fixture because the base preview omits scouting studies.
+
+### NPB identity audit
+
+For December 16, take 2026 leaderboard rows with at least 100 PA or BF, then add previously unseen qualifying IDs from 2025. Count each source ID once. Check the following categories in order so one player cannot inflate several exclusion counts.
+
+| First matching category | IDs |
+|---|---:|
+| Attached to a domestic record via international ID | 7 |
+| In the international directory | 424 |
+| Other normalized name overlap with an active domestic player | 9 |
+| No normalized match in the active index | 27 |
+| Multiple official IDs for the same name | 1 |
+| Listed as retired | 2 |
+| No remaining reserve evidence | 53 |
+| **Total** | **523** |
+
+The seven linked IDs had zero overlap with the directory. A name overlap alone cannot prove a domestic signing. An absent index match can mean a departure or a spelling difference. One published batting profile also matched a player listed as a pitcher. Check for two-way play before excluding anyone. Resolve uncertain cases with stable IDs and dated corroboration before adding aliases or changing availability.
