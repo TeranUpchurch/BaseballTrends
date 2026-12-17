@@ -10,6 +10,10 @@ Open [My team](https://baseballtrends.pages.dev/#home), choose a club and select
 
 **On dev** · Choose **All teams** for recent moves or **Free-agent fits**. Narrow to followed clubs, saved players, MLB or MiLB. Fits require 100 PA or BF and ten shared metrics with at least three contributors each. Open a fit to see its calculation. Use Back to return to that card.
 
+**On dev** · To compare historical rosters, select a **Roster date**, filter the list and open a player. **Compare** keeps that roster date. With two players selected you can change the date or club and inspect the results. The date changes team membership and comparison groups. Performance lines still show their own seasons. The top search always opens the latest roster.
+
+Back and Forward restore up to 60 recent boards in the open tab, including the selected player, filters and comparison. Reloading clears this temporary history. Use Copy link in Compare to share a specific comparison.
+
 **On dev** · From a current roster, open **Team tools → Player development**. Change player type, level, skill, starting percentile or history. The address includes your club and filters. Fewer than four matched transitions leave the estimate blank. Back returns to Team tools.
 
 **On dev** · In **Team tendencies → Acquisitions**, select a trait to compare clubs and find players near that percentile. The historical averages describe past moves. Expand the evidence note for limitations. In **International → Fit**, choose a league to find the closest same-season profile.

@@ -246,7 +246,7 @@ const ClubStudy=(()=>{
       }).sort((a,b)=>data[type][b.id][pro?3:4]-data[type][a.id][pro?3:4]||a.name.localeCompare(b.name));
       panel.append(note("Relative trade tendency among current members with matching season inputs. Small differences are uncertain. Open a player’s factors to see what raised or lowered their score."),list);
       function filter(){
-        const subset=ranked.map((p,i)=>[p,i+1]).filter(([p])=>clean(p.name).includes(clean(query)));
+        const subset=ranked.map((p,i)=>[p,i+1]).filter(([p])=>searchableName(p).includes(clean(query)));
         list.replaceChildren(note(subset.length+" eligible · "+(pro?"MLB Pipeline team lists · role, rank, level, prior list and roster competition":"2026 opening service, base salary, guaranteed years and season profile")));
         let shown=0;
         const more=button("Show more",expand);

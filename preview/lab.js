@@ -118,7 +118,7 @@ const PlayerLab=(()=>{
     search.oninput=()=>{
       results.replaceChildren();
       const text=clean(search.value.trim());if(!text)return;
-      for(const q of pool.filter(q=>clean(q.name).includes(text)).slice(0,8)){
+      for(const q of pool.filter(q=>searchableName(q).includes(text)).slice(0,8)){
         results.append(button(q.name+" · "+q.level+" · "+q.role,()=>open(q,view)));
       }
       if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match here. Try Both. Each source needs 30 mapped balls in 2026.":"No match with 100 PA or BF on a single team in 2026."));
@@ -661,7 +661,7 @@ const PlayerLab=(()=>{
       }).sort((a,b)=>b.total-a.total);
       list.replaceChildren(element("h2","Trade candidates"),note(results.length+" profiles"+(scenario?"":" · "+results.filter(r=>r.moved).length+" moved")+" · Higher ranks indicate greater relative trade tendency."));
       results.forEach(({p,moved,impact},i)=>{
-        if(!p||onlyTraded&&!moved||!clean(p.name).includes(clean(deadlineFilter)))return;
+        if(!p||onlyTraded&&!moved||!searchableName(p).includes(clean(deadlineFilter)))return;
         const label=element("div");
         label.append(p.discoverable?personLink(p):element("strong",p.name),element("small",(scenario?"Scenario":moved?"Traded":"No qualifying trade")+" · "+(Math.abs(impact)<.01?"Neutral":impact>0?"Higher":"Lower")+" vs 50% playoff odds"));
         list.append(row(element("strong","#"+(i+1)),label,...(p.discoverable?[save(p)]:[])));

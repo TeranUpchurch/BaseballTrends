@@ -29,7 +29,7 @@ function drawSlot(index){
   if(p){
     const item=element("div",null,"slotValue");
     const title=linkedText("strong",p.name,p);
-    title.append(element("small",p.role+" · "+p.level+" · "+(p.performanceYear||snapshot.season)));
+    title.append(element("small",[p.role,p.level,p.performanceYear||snapshot.season,orgs[p.org]||p.internationalTeam].filter(Boolean).join(" · ")));
     const change=button("Change",()=>pickSlot(index,null));
     change.setAttribute("aria-label","Change "+p.name);
     item.append(title,change);box.append(item);
@@ -41,7 +41,7 @@ function drawSlot(index){
   search.id="pick"+suffix;label.append(search);
   const list=element("div",null,"pickResults");list.hidden=true;
   function update(){
-    const query=clean(search.value.trim());
+    const query=playerQueryText(search.value);
     const other=pair[1-index];
     const matches=players.filter(q=>q.discoverable!==false&&q.role!=="Unknown"&&
       (!other||profileKey(other)!==profileKey(q))&&
@@ -373,6 +373,7 @@ function seasonComparison(){
 }
 
 function renderPair(){
+  saveBoard();
   const board=$("pairBoard");
   board.replaceChildren();
   if(!pair.every(Boolean)){

@@ -285,7 +285,7 @@ function showForecast(){
   const candidates=!free&&club&&$("candidateSort").value==="candidate";
   const rows=[];
   for(const p of players){
-    if(!p.forecast||!!p.free!==free||position&&position!==p.forecast.position||q&&!clean(p.name).includes(q))continue;
+    if(!p.forecast||!!p.free!==free||position&&position!==p.forecast.position||q&&!searchableName(p).includes(q))continue;
     const ranked=forecastRanks(p,include);
     const best=club?ranked.find(r=>r.org===club&&(free||!r.original)):ranked.find(r=>free||!r.original);
     if(best)rows.push({p,best,ranked});

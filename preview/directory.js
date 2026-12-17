@@ -372,7 +372,7 @@ function clubOverview(){
   find.type="search";find.placeholder="Search 2025 players";find.setAttribute("aria-label",find.placeholder);
   function showPrior(limit=6){
     const q=playerQueryText(find.value);
-    const filtered=prior.filter(p=>clean(p.name).includes(q));
+    const filtered=prior.filter(p=>searchableName(p).includes(q));
     list.replaceChildren();
     for(const p of filtered.slice(0,limit)){
       const line=p.priorLine;
@@ -486,10 +486,53 @@ function linkedText(tag,text,subject,cls){
 // Keep selections within the open tab. No searches or profile history are sent.
 const views=new Map(),picked=new Map();
 let carry=null,restoreRow=null,finderReady=false;
-const remembered=["filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","seasonStatus","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+const remembered=["pageSize","filter","source","target","pool","level","prospects","marketRegion","marketSkill","position","throws","bats","seasonStatus","minSample","maxAge","maxSalary","maxAav","sort","scope","basis","window","moveOrg","moveDays","moveType","moveScope","internationalClub","internationalLeague"];
+// Back and Forward refer to individual visits. Menu navigation uses the latest view.
+const boardVisits=new Map();
 function saveBoard(){
-  views.set(view,{role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
-    dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))});
+  const board={role,preset,combinedMode,custom,selectedGroups:structuredClone(selectedGroups),adjustments:{...adjustments},
+    dateIndex,page,values:Object.fromEntries(remembered.map(id=>[id,$(id).value]))};
+  views.set(view,board);
+  let token=history.state?.boardVisit;
+  if(!token||!boardVisits.has(token)){
+    token=crypto.getRandomValues(new Uint32Array(3)).join("-");
+    history.replaceState({...history.state,boardVisit:token},"");
+  }
+  boardVisits.set(token,{board,view,hash:location.hash,active:view==="player"?active:null,
+    pair:view==="compare"?pair.slice():null,club:$("pairClub").value,
+    signed:$("includeSigned").checked,returnFirst:$("returnFirst").checked,tradesOnly,signingsOnly});
+  if(boardVisits.size>60)boardVisits.delete(boardVisits.keys().next().value);
+}
+function rememberSelection(row){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(!visit||visit.view!==view)return;
+  visit.row=row?{key:profileKey(row.player),club:row.org,move:row.transaction?.id}:null;
+}
+function rememberPanel(label){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(visit&&visit.view===view)visit.panel=label;
+}
+function revisitBoard(){
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(!visit||visit.hash!==location.hash)return false;
+  const {board,view:next}=visit;
+  if(visit.pair)pair.splice(0,2,...visit.pair);
+  if(next==="player")active=visit.active;
+  views.set(next,board);
+  const part=visit.hash.slice(1).split("/").slice(1).join("/");
+  navigate(next,false,false,part,()=>{
+    if(dateIndex!==board.dateIndex)setDate(board.dateIndex);
+    if(visit.pair)$("pairClub").value=visit.club;
+    $("includeSigned").checked=visit.signed;
+    $("returnFirst").checked=visit.returnFirst;
+    tradesOnly=visit.tradesOnly;signingsOnly=visit.signingsOnly;
+    page=board.page;restoreRow=visit.row;
+  });
+  if(visit.row&&visit.panel&&view===next&&lastRows[chosen]?.player&&profileKey(lastRows[chosen].player)===visit.row.key){
+    const tab=[...$("detailTabs").children].find(b=>b.textContent===visit.panel);
+    if(tab?.getAttribute("aria-pressed")==="false")tab.click();
+  }
+  return true;
 }
 function rememberPick(row){
   if(!row)return;

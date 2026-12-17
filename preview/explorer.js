@@ -433,7 +433,7 @@ function navigate(next,keep=false,explicit=false,part="",setup){
   hideSearch();
   view=next; page=0; chosen=null; $("filter").value="";
 
-  if(["market","international","transactions","shortlist","compare"].includes(next) || (next==="target" && $("pool").value==="free")) setDate(latestDate);
+  if(["market","international","transactions","shortlist"].includes(next) || (next==="target" && $("pool").value==="free")) setDate(latestDate);
 
   if(!keep){combinedMode=false;$("level").value="";$("prospects").value="";role=next==="player"?(active?.role||"All roles"):"All roles";preset="season";clearFilters(false);}
 
@@ -612,7 +612,12 @@ function controls(){
   (moves?$("transactionFilters"):primary).append($("findBox"));
   primary.hidden=duel||moves;
   $("pairPicker").hidden=$("pairBoard").hidden=!duel;
-  if(duel){drawSlot(0);drawSlot(1);}
+  if(duel){
+    $("pairPicker").append($("rosterBox"));
+    drawSlot(0);drawSlot(1);
+  }else if($("rosterBox").parentElement===$("pairPicker")){
+    $("levelBox").before($("rosterBox"));
+  }
   if(international)syncInternationalClubs();
   sortMenu();
   $("roleBox").hidden=duel||playerView;
@@ -1034,7 +1039,6 @@ function render(){
     finderReady(pendingSearch);pendingSearch="";
     return;
   }
-  saveBoard();
   clubOverview();
   if(view==="market"){
     const team=$("target").value;
@@ -1044,6 +1048,7 @@ function render(){
     else document.title=labels.market[0]+" · Baseball Trends";
   }
   if(view==="roster")history.replaceState(history.state,"","#roster"+($("source").value?"/"+$("source").value:""));
+  if(view!=="compare")saveBoard();
   if(view==="roster"&&!$("source").value){
     $("title").textContent=labels.roster[0];$("subtitle").textContent=labels.roster[1];
   }
@@ -1412,6 +1417,7 @@ function showDetail(){
   $("inspect").scrollTop=0;
 
   const row=lastRows[chosen],p=row?.player||(view==="player"?active:null);
+  rememberSelection(row);
 
   $("detailTabs").replaceChildren();
   const box=$("detail");box.replaceChildren();$("name").textContent=p?.name||"No selection";$("identity").textContent=p?metadata(p):"";
@@ -1689,6 +1695,7 @@ function showDetail(){
   if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",null]);
   panes.push(["Bio & pay",bio]);
   const choose=(index)=>{
+    rememberPanel(panes[index][0]);
     if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):
       panes[index][0]==="Prediction history"?forecastHistoryPanel(p,tabs.children[index].dataset.since):
       panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
@@ -1756,6 +1763,7 @@ document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEve
 }));
 
 function routeFromHash(){
+  if(revisitBoard())return;
   const startClub=preference("bt.startClub");
   if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
   const [section,key]=location.hash.slice(1).split("/");
@@ -1772,7 +1780,7 @@ function routeFromHash(){
         history.replaceState(history.state,"","#player/"+encodeURIComponent(profileKey(active)));
       }
     }
-    if(!active&&/^\d+$/.test(key))unresolved=key;
+    if(!active)unresolved=key;
     setDate(latestDate);
     const selection=history.state?.playerChoice;
     if(active&&selection?.key===profileKey(active)){
