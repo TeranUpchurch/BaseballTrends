@@ -594,10 +594,27 @@ const FanDesk=(()=>{
     }));
     if(team){
       const follows=state.teams.includes(team);
+      const notice=node("span",null,"startNotice");
+      notice.setAttribute("role","status");
+      const pinned=()=>preference("bt.startClub")===team;
+      const updatePin=()=>{
+        const selected=pinned();
+        pin.textContent=selected?"Start here ✓":"Start here";
+        pin.setAttribute("aria-pressed",String(selected));
+        pin.title=selected?"Switch startup back to the free agent market":"Open this dashboard on startup";
+      };
+      const pin=button("",()=>{
+        const next=pinned()?null:team;
+        remember("bt.startClub",next);
+        notice.textContent=preference("bt.startClub")!==next?"Browser storage unavailable.":"";
+        updatePin();
+      },"startClub");
+      pin.setAttribute("aria-label","Start here · "+orgs[team]);
+      updatePin();
       bar.append(button(follows?"Following ✓":"+ Follow team",()=>{
         state.teams=follows?state.teams.filter(t=>t!==team):[team,...state.teams];
         persist();draw();
-      },follows?"":"fanPrimary"));
+      },follows?"":"fanPrimary"),pin,notice);
     }
     for(const id of state.teams.filter(clubs)){
       const b=button(clubCodes[id][0],()=>openClub(id));b.title=orgs[id];b.setAttribute("aria-pressed",String(team===id));bar.append(b);
@@ -660,18 +677,10 @@ const FanDesk=(()=>{
     }
     hero.append(jumps);
     const prefs=node("details",null,"dailyPrefs");
-    const pinned=preference("bt.startClub")===team;
     prefs.append(node("summary","Dashboard settings"),node("small","This browser keeps your last two dashboard dates per club, 30 days of relevant move IDs per visit, followed and saved IDs, available player IDs, trade rankings, position depth and top five fits. New comparisons appear after a daily refresh."));
-    const notice=node("small");
-    notice.setAttribute("role","status");
-    const pin=button(pinned?"Start on the market":"Open "+clubCodes[team][0]+" on startup",()=>{
-      remember("bt.startClub",pinned?null:team);
-      if(preference("bt.startClub")!==(pinned?null:team)){notice.textContent="Browser storage unavailable.";return;}
-      draw();
-    });
-    prefs.append(pin,button("Reset this club’s history",()=>{
+    prefs.append(button("Reset this club’s history",()=>{
       remember(dailyKey(team),null);dailyRange="";briefingTab="highlights";draw();
-    }),notice);
+    }));
     box().append(prefs);
     actions.append(button("Dashboard settings",()=>{
       prefs.open=true;

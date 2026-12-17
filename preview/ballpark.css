@@ -754,6 +754,9 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
 .dailyEvent a{font-size:.85rem;font-weight:600;padding-block:8px}
 .dailyTag{justify-self:end;grid-column:2;grid-row:1;font-size:.74rem;padding:3px 7px;border-radius:8px;background:var(--tint);color:var(--tone);font-weight:600}
 #fanDesk .dailyChange{font-size:.78rem;color:var(--tone);font-weight:620}
+.startClub{min-width:7.5rem}
+.startNotice:empty{display:none}
+.startNotice{flex-basis:100%;color:var(--muted);font-size:.86rem}
 .dailyPrefs{font-size:.88rem;color:var(--muted)}
 .dailyPrefs summary{cursor:pointer;min-height:42px;display:flex;align-items:center;gap:6px}
 .dailyPrefs summary:before{content:"+"}
@@ -765,8 +768,9 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
 
 [data-section=home]:has(.fanHero) .intro{padding-block:0 12px}
 [data-section=home]:has(.fanHero) .intro :is(#subtitle,.shortcuts){display:none}
-[data-section=home]:has(.fanHero) .introcopy{display:flex;align-items:center;gap:10px;justify-content:space-between;width:100%;max-width:none}
-[data-section=home]:has(.fanHero) #title{font-size:1.55rem;order:-1;margin:0}
+[data-section=home]:has(.fanHero) .introcopy{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;width:100%;max-width:none}
+[data-section=home]:has(.fanHero) #title{font-size:clamp(1.25rem,6vw,1.55rem);order:-1;margin:0;flex:none}
+[data-section=home]:has(.fanHero) #freshness{width:auto;max-width:100%;flex-wrap:wrap}
 #fanDesk .fanHero{padding:18px 22px}
 #fanDesk .fanHero h2{margin:0;font-size:clamp(1.36rem,3vw,2rem)}
 #fanDesk .fanHero p{margin:5px 0 0;font-size:.87rem}

@@ -13,13 +13,15 @@ const path=require("node:path"),fs=require("node:fs"),assert=require("node:asser
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     page.on("response",r=>{if(r.status()>=400)errors.push([r.url(),r.status()])});
+    let captures=0;
     const record=async name=>{
+      captures++;
       await page.evaluate(()=>document.fonts.ready);
       await page.screenshot({path:path.join(output,name+".png"),animations:"disabled"});
       const bad=await page.evaluate(()=>{
         const issues=[];
         if(document.documentElement.scrollWidth>innerWidth+1)issues.push("document overflow");
-        for(const el of document.querySelectorAll("header button,header input,#mobileView,.leagueBrief select,.briefTabs button,.leagueStories .briefStory,dialog[open] input")){
+        for(const el of document.querySelectorAll("header button,header input,#mobileView,.startClub,.leagueBrief select,.briefTabs button,.leagueStories .briefStory,dialog[open] input")){
           const r=el.getBoundingClientRect();
           if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)continue;
           if(r.left< -1||r.right>innerWidth+1)issues.push((el.id||el.className)+" outside viewport");
@@ -32,6 +34,12 @@ const path=require("node:path"),fs=require("node:fs"),assert=require("node:asser
     for(const [width,height,colorScheme] of [[320,568,"dark"],[844,390,"light"],[768,1024,"dark"],[1440,900,"light"]]){
       await page.setViewportSize({width,height});
       await page.emulateMedia({colorScheme});
+      await page.goto(base+"#home/136");
+      await page.waitForSelector(".startClub");
+      await page.locator(".startClub").tap();
+      await page.evaluate(()=>scrollTo(0,0));
+      await record("team-"+width);
+      assert(await page.locator("#title").evaluate(el=>el.clientHeight<parseFloat(getComputedStyle(el).lineHeight)*1.5),"Wrapped dashboard heading at "+width);
       await page.goto(base+"#home/league");
       await page.waitForSelector(".leagueBrief");
       await page.locator(".leagueBrief [data-tab=fits]").tap();
@@ -55,6 +63,6 @@ const path=require("node:path"),fs=require("node:fs"),assert=require("node:asser
       console.log(width,height,colorScheme,"touch checks");
     }
     assert.deepEqual(errors,[]);
-    console.log("16 layout captures passed",browser.browserType().name());
+    console.log(captures,"layout captures passed",browser.browserType().name());
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
