@@ -98,11 +98,12 @@ def dated_context(db, day, folder):
     return info, ctx
 
 
-def review(db, folder=None):
+def review(db, folder=None, agreements=None):
     """Use only deals observed on or after transaction day and the immediately preceding capture."""
     from release_review import pacific_today
     days = [d for d, in db.execute("SELECT day FROM days WHERE day<=? ORDER BY day",
                                    (pacific_today().isoformat(),))]
+    agreements = agreements or {}
     pending = defaultdict(list)
     seen = set()
     report = Counter(captures=len(days), boards=0, deals=0)
@@ -122,7 +123,11 @@ def review(db, folder=None):
             if key in seen:
                 continue
             seen.add(key)
-            idx = bisect_left(days, moved)
+            # An earlier agreement for either side moves the entire package cutoff.
+            cutoff = min(agreements.get((pid, moved), moved) for pid in left + right)
+            if cutoff < moved:
+                report["earlier_agreements"] += 1
+            idx = bisect_left(days, cutoff)
             if not idx or days[idx-1] not in available:
                 report["missing_prior_board"] += 1
                 continue
@@ -140,7 +145,7 @@ def review(db, folder=None):
 
 if __name__ == "__main__":
     import argparse
-    from release_review import readonly
+    from release_review import agreements, readonly
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument("--initialize-today", action="store_true",
@@ -153,4 +158,5 @@ if __name__ == "__main__":
             if args.data.resolve() != (ROOT / "data").resolve():
                 parser.error("Initialize only from the publisher checkout")
             print("Recorded", supplement(db, folder, checked_snapshot()).name)
-        print(json.dumps(review(db, folder), indent=2))
+        dates = agreements(args.data / "offer-agreements.json")
+        print(json.dumps(review(db, folder, dates), indent=2))
