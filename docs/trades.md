@@ -93,6 +93,12 @@ python -B research/trade_replay.py
 Publication builds the same summaries from the stage whose completion time matches SQLite and the reviewed snapshot. Local preview can use the generated office-test.js as its ignored current.js fixture in a separate development checkout only. The daily publisher keeps its original current.js synchronized with SQLite.
 
 
+### Midday activation
+
+The daily job includes an offer board with new forecasts. If a release adds the feature after today's forecast was sealed, run `python -B research/offer_archive.py --initialize-today` once from the clean publisher. It validates the current snapshot, timestamp and archived terms, then creates a separate file under ignored `data/offer-boards`. It records the actual capture time, revision, model hash and forecast digest. It refuses duplicates and prior days. Never edit the existing forecast or initialize a missed historical date.
+
+The ordinary read-only report checks the supplemental file against its forecast and uses the same strict prior-day replay. A package seen before tracking began has no eligible prior board. Count it separately from misses. Back up the supplement with the private databases.
+
 ## Product roadmap
 
 Shipped in this release, **Team control** makes contract windows visible and **Trade partners** turns complementary needs into editable offers. [RosterResource depth charts](https://blogs.fangraphs.com/introducing-rosterresource-depth-charts/) and [Dugout Value's finder](https://www.dugoutvalue.com/tools/finder) informed the focus on roster context and quick discovery.

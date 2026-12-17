@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from contextlib import closing
+from datetime import datetime, timezone
 from hashlib import sha256
 import gzip
 import json
@@ -41,7 +42,51 @@ def validate(data):
         raise ValueError("Ambiguous player or unknown club")
 
 
-def review(db):
+def context(db, day):
+    blob, = db.execute("SELECT context FROM days WHERE day=?", (day,)).fetchone()
+    return json.loads(gzip.decompress(blob))
+
+
+def supplement(db, folder, snapshot):
+    """Initialize only today's missing board. Never update a sealed forecast."""
+    from prospective import audit, encode
+    from release_review import pacific_today
+
+    day = snapshot["refresh"]["asOf"]
+    ctx = context(db, day)
+    info = audit(db, day)
+    if "offerBoard" in ctx:
+        raise ValueError("Archive already includes a board")
+    if ctx["refresh"]["completedAt"] != snapshot["refresh"]["completedAt"] or ctx["terms"] != snapshot["office"]["terms"]:
+        raise ValueError("Offer inputs do not match frozen forecast")
+    data = board(snapshot)
+    validate(data)
+    if not data["rows"]:
+        raise ValueError("Empty offer board")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    stamp = datetime.now(timezone.utc).isoformat()
+    if day != pacific_today().isoformat():
+        raise ValueError("Cannot supplement another day")
+    payload = encode(dict(day=day, captured=stamp, revision=revision, archive=info["sha256"], board=data))
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{day}.json.gz"
+    with path.open("xb") as out:
+        out.write(gzip.compress(sha256(payload).hexdigest().encode() + b"\n" + payload))
+    return path
+
+
+def read_extra(path, info):
+    digest, payload = gzip.decompress(path.read_bytes()).split(b"\n", 1)
+    if digest != sha256(payload).hexdigest().encode():
+        raise ValueError("Damaged supplemental board")
+    row = json.loads(payload)
+    if row["day"] != info["day"] or row["archive"] != info["sha256"]:
+        raise ValueError("Supplement does not match forecast")
+    validate(row["board"])
+    return row["board"]
+
+
+def review(db, folder=None):
     """Use only deals observed on or after transaction day and the immediately preceding capture."""
     from prospective import audit
     from release_review import pacific_today
@@ -52,8 +97,13 @@ def review(db):
     report = Counter(captures=len(days), boards=0, deals=0)
 
     def load(day):
-        raw, = db.execute("SELECT context FROM days WHERE day=?", (day,)).fetchone()
-        return json.loads(gzip.decompress(raw))
+        ctx = context(db, day)
+        extra = folder / f"{day}.json.gz" if folder else None
+        if extra and extra.exists():
+            if "offerBoard" in ctx:
+                raise ValueError("Duplicate offer board")
+            ctx["offerBoard"] = read_extra(extra, audit(db, day))
+        return ctx
 
     available = set()
     for day in days:
@@ -91,5 +141,14 @@ if __name__ == "__main__":
     from release_review import readonly
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
-    with closing(readonly(parser.parse_args().data / "prospective.sqlite3")) as db:
-        print(json.dumps(review(db), indent=2))
+    parser.add_argument("--initialize-today", action="store_true",
+                        help="Add a separate same-day board when the forecast predates this feature")
+    args = parser.parse_args()
+    folder = args.data / "offer-boards"
+    with closing(readonly(args.data / "prospective.sqlite3")) as db:
+        if args.initialize_today:
+            from run_daily import checked_snapshot
+            if args.data.resolve() != (ROOT / "data").resolve():
+                parser.error("Initialize only from the publisher checkout")
+            print("Recorded", supplement(db, folder, checked_snapshot()).name)
+        print(json.dumps(review(db, folder), indent=2))

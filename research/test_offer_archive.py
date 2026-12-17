@@ -1,11 +1,15 @@
 """Prospective package inputs are private, dated, and never reconstructed across gaps."""
 import json
+from datetime import date
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from pathlib import Path
 import sqlite3
 import subprocess
 import unittest
 
-from offer_archive import board, review, validate
+from offer_archive import board, review, validate, supplement, read_extra
+from prospective import audit
 from prospective import save
 
 
@@ -45,6 +49,34 @@ class Offers(unittest.TestCase):
         self.add("2025-11-02")
         self.add("2025-11-03", dict(board(fixture()), deals=[["2025-11-03", 108, 111, [1], [2]]]))
         self.assertEqual(review(self.db)["missing_prior_board"], 1)
+
+    @patch("release_review.pacific_today", return_value=date(2025, 11, 1))
+    def test_supplement_is_separate_and_replayable(self, today):
+        day = "2025-11-01"
+        snapshot = fixture()
+        snapshot["refresh"] = dict(asOf=day, completedAt="first")
+        snapshot["office"]["terms"] = {}
+        save(self.db, day, "fixture", "test", dict(clubs={}, terms={}, refresh=snapshot["refresh"]), {}, [])
+        original = audit(self.db, day)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "inputs"):
+                supplement(self.db, folder, dict(snapshot, refresh=dict(asOf=day, completedAt="other")))
+            today.return_value = date(2025, 11, 2)
+            with self.assertRaisesRegex(ValueError, "another day"):
+                supplement(self.db, folder, snapshot)
+            today.return_value = date(2025, 11, 1)
+            path = supplement(self.db, folder, snapshot)
+            with self.assertRaises(FileExistsError):
+                supplement(self.db, folder, snapshot)
+            self.assertEqual(audit(self.db, day), original)
+            self.assertEqual(read_extra(path, original), board(snapshot))
+            with self.assertRaisesRegex(ValueError, "match forecast"):
+                read_extra(path, dict(original, sha256="different"))
+            today.return_value = date(2025, 11, 2)
+            self.add("2025-11-02", dict(board(snapshot), deals=[["2025-11-02", 108, 111, [1], [2]]]))
+            self.assertEqual(review(self.db)["missing_prior_board"], 1)
+            self.assertEqual(review(self.db, folder)["exact"], 2)
 
     def test_redaction_and_revision(self):
         data = board(fixture())
