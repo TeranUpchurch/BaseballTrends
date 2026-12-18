@@ -1807,6 +1807,7 @@ function routeFromHash(){
   const [section,key]=location.hash.slice(1).split("/");
   let unresolved="";
   if(section==="growth"&&key?.startsWith("club-")){navigate("growth",false,true,key);return;}
+  if(section==="parks")PlayerLab.restorePark(history.state?.park);
   if(section==="compare"&&key){PairShare.open(key);return;}
   if(section==="trade"&&key){FanDesk.openTradeLink(key);return;}
   if(section==="player"&&key){

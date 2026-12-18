@@ -36,7 +36,7 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 On **Player fits**, click a club in the chart or list to keep comparing it as you change players or re-rank. **Follow #1** goes back to each player's best fit. Searching from a player profile carries the detail tab and compatible ranking settings into the next profile. A new role or an unavailable metric starts with **All metrics**. Back restores the earlier comparison within the tab.
 
-Choose a park and search for another hitter to compare them in the same stadium. **Sort by TB/100** switches to total bases above or below average per 100 balls in play. **Sort by HRs** switches back to adjusted home runs. That replay needs unfiltered MLB contact with HR data. **Follow #1** returns to the leading park as the ranking changes.
+Choose a park and search for another hitter to compare them in the same stadium. Back, Forward and reload restore each ballpark view’s source, direction, launch angle, positioning, markers and ranking. **Sort by TB/100** switches to total bases above or below average per 100 balls in play. **Sort by HRs** switches back to adjusted home runs. That replay needs unfiltered MLB contact with HR data. **Follow #1** returns to the leading park as the ranking changes.
 
 The current tab remembers selected parks and club rankings, sorting preferences and fielder display options on reload. An explicit receiving club in a trade or prediction takes priority. The study preference record contains no names, searches or player IDs.
 

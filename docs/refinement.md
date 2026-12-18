@@ -72,3 +72,23 @@ A Chrome CPU sample showed repeated rank lookups and club aggregation during the
 All six loads per build matched. On December 18 data, the live release and local candidate also matched across six loads each (`dc9abcc230ac79c59a71`). The digest covers player keys, chosen clubs, unrounded scores, column keys, averages, gaps and counts for the default board. The runner calculates it after the timing mark. Cross-date comparisons require separate baselines. The loopback server uses uncompressed bodies and may report zero decoded bytes on a conditional reload. Keep production and loopback times separate.
 
 Before making a performance claim, alternate the two builds over more runs on the same hardware and check slower devices. Neither payload nor prediction weights changed.
+
+### Paired CPU replay
+
+Compare a trusted commit's `metrics.js` and `wide.js` with the working checkout using one disposable export. Other files are identical. Use the local December 13 fixture. Each pair uses independent contexts, alternating which code runs first. The runner checks the ordered result digest across all 24 visits per setting. Positive savings mean less waiting for the candidate.
+
+```powershell
+python -B research/qa_site.py --suite timing --rank-baseline f87b423
+$env:BT_CPU_RATE = "4"
+python -B research/qa_site.py --suite timing --rank-baseline f87b423
+Remove-Item Env:BT_CPU_RATE
+```
+
+| Chrome CPU | Visit | Baseline median ms | Indexed median ms | Median paired saving ms | Faster pairs |
+|---|---|---:|---:|---:|---:|
+| Native | Fresh | 1,447 | 1,344.5 | 106 | 5/6 |
+| Native | Reload | 1,274.5 | 1,179.5 | 86 | 5/6 |
+| 4× slowdown | Fresh | 6,907 | 6,527.5 | 358 | 6/6 |
+| 4× slowdown | Reload | 6,347.5 | 5,846 | 447 | 6/6 |
+
+Use the paired results in preference to the sequential pilot. Medians of differences can differ from differences of medians. All 48 loads produced `c76b201e00f25c8e599d`. CPU slowdown approximates a constrained processor in desktop Chrome. It does not measure mobile hardware or network latency. The 6.5 second simulated first result still warrants work.

@@ -21,6 +21,17 @@ const PlayerLab=(()=>{
   let sortMode=choice(prefs?.sortMode,["up","down","repeat","stable","count"]);
   let markers=choice(prefs?.markers,["home","both","off"]),positioned=prefs?.positioned!==false;
   let showOnly=1,skill=-1,sector=-1,angle=-1,sprayLevel="MLB";
+  // The current study follows a search. Browser history restores that entry's view.
+  function restorePark(saved){
+    if(!saved)return;
+    parkOrg=clubChoice(saved.parkOrg);
+    order=choice(saved.order,["xhr","bases","doubles"]);
+    markers=choice(saved.markers,["home","both","off"]);
+    positioned=saved.positioned!==false;
+    sector=choice(saved.sector,[-1,0,1,2,3,4]);
+    angle=choice(saved.angle,[-1,0,1,2,3,4,5]);
+    sprayLevel=snapshot.lab?.minorParks?choice(saved.sprayLevel,["MLB","MiLB","Both"]):"MLB";
+  }
   function rememberStudies(){
     const value=JSON.stringify({growthOrg,parkOrg,targetClub,mechClub,order,ordering,sortMode,markers,positioned});
     try{
@@ -523,6 +534,10 @@ const PlayerLab=(()=>{
     });
   }
   function parks({box,card,select,redraw},p,bar){
+    const park={parkOrg,order,markers,positioned,sector,angle,sprayLevel};
+    if(JSON.stringify(history.state?.park)!==JSON.stringify(park)){
+      history.replaceState({...history.state,park},"");
+    }
     const {layout,batters}=snapshot.lab.parks;
     const major=sprayLevel!=="MiLB"&&batters[p.id];
     const minor=sprayLevel!=="MLB"&&snapshot.lab.minorParks?.batters[p.id];
@@ -718,5 +733,5 @@ const PlayerLab=(()=>{
     if(snapshot.lab.destinations)gauge.append(button("Compare deadline and offseason destinations",()=>navigate("predictions",false,true,"replay"),"seeMetrics"));
     grid.append(gauge,list);box.append(bar,grid);
   }
-  return {draw,open,linkButtons,supports,developmentEdge};
+  return {draw,open,linkButtons,supports,developmentEdge,restorePark};
 })();
