@@ -39,7 +39,7 @@ const launch=require("./qa_browser.cjs");
     assert.equal(await p.evaluate(()=>document.activeElement.id),"pickB");
     await p.goBack();
     await p.setViewportSize({width:1440,height:850});
-    await p.locator(".profileContext button:not(.compareAction)").click();
+    await p.locator(".profileContext button:not(.compareAction):not(.jump)").click();
     assert.equal(await p.locator("#detailTabs [aria-pressed=true]").innerText(),"Bio & pay");
     await p.getByRole("button",{name:"Fit",exact:true}).first().click();
     const other=await p.evaluate(()=>lastRows.findIndex((r,i)=>i>0&&r.org!==active.org));
@@ -107,10 +107,13 @@ const launch=require("./qa_browser.cjs");
       if(i===0){
         await p.selectOption('.labControls [aria-label="Skill"]',"6");
         await p.selectOption('.labControls [aria-label="Starting percentile"]',"2");
-        await p.waitForLoadState("networkidle");
+        // Check the club and range actually rendered. Unrelated requests can stay open.
+        assert.equal(await p.inputValue('.labControls [aria-label="Starting percentile"]'),"2");
+        assert((await detail.innerText()).includes(clubName));
         await p.reload();
         await p.waitForSelector(".labControls");
         assert.equal(await p.inputValue('.labControls [aria-label="Skill"]'),"6");
+        assert.equal(await p.inputValue('.labControls [aria-label="Starting percentile"]'),"2");
         assert((await detail.innerText()).includes(clubName));
         if(await detail.getByText("Too few matched transitions").count()){
           await detail.getByRole("button",{name:"All levels and players"}).click();

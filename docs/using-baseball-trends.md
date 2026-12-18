@@ -34,6 +34,12 @@ Use **+ Shortlist** on a player profile to keep it in this browser. Choose **Sho
 
 [Development fits](https://baseballtrends.pages.dev/#growth) compares individual skills and player types. [Ballpark fit](https://baseballtrends.pages.dev/#parks) breaks down contact by direction and launch angle. Explore the [July trade replay](https://baseballtrends.pages.dev/#deadline) and read the [methods and limitations](lab.md).
 
+On **Player fits**, click a club in the chart or list to keep comparing it as you change players or re-rank. **Follow #1** goes back to each player's best fit. Searching from a player profile carries the detail tab and compatible ranking settings into the next profile. A new role or an unavailable metric starts with **All metrics**. Back restores the earlier comparison within the tab.
+
+Choose a park and search for another hitter to compare them in the same stadium. **Sort by TB/100** switches to total bases above or below average per 100 balls in play. **Sort by HRs** switches back to adjusted home runs. That replay needs unfiltered MLB contact with HR data. **Follow #1** returns to the leading park as the ranking changes.
+
+The current tab remembers selected parks and club rankings, sorting preferences and fielder display options on reload. An explicit receiving club in a trade or prediction takes priority. The study preference record contains no names, searches or player IDs.
+
 [Pitch & swing changes](https://baseballtrends.pages.dev/#mechanics) shows before-and-after records for offseason arrivals. Ballpark fit includes a home-defense overlay and a doubles comparison. Read the [research plan and validation](positioning.md).
 
 [Pitcher projections](https://baseballtrends.pages.dev/#transform) compares 2027 pitch shape, usage and effectiveness across 30 clubs with historical prediction ranges. See [backtests and assumptions](transform.md). The All metrics shortcut sits above the player fit chart.

@@ -394,12 +394,20 @@ function setDate(i){
 
 function pickPlayer(p) {
 
-  if(view!=="player"||active!==p){combinedMode=false;preset="complete";adjustments={};}
+  const previous=view==="player"?boardVisits.get(history.state?.boardVisit):null;
+  const sameRole=previous&&active?.role===p.role;
+  const available=WideFit.labels[preset]?WideFit.choices(p).includes(preset):
+    preset==="blend"?selectedGroups.every(group=>FitModel.profile(p,group.key)):FitModel.profile(p,preset);
+  if(!sameRole||!available){combinedMode=false;preset="complete";adjustments={};}
   active=p; carry=p; role=p.role;
 
-  if(!WideFit.labels[preset] && preset!=="season" && !FitModel.profile(p,preset) && preset!=="blend") preset="season";
-
-  $("search").value=$("playerQuery").value=""; hideSearch(); navigate("player",true);
+  $("search").value=$("playerQuery").value=""; hideSearch();
+  navigate("player",true,false,"",()=>{
+    if(previous?.preferences){
+      const preferences={...previous.preferences};
+      restoreRow={key:profileKey(p),club:preferences.club,preferences};
+    }
+  });
 
 }
 
@@ -1100,6 +1108,8 @@ function render(){
   $("paging").hidden=all||pages<=1;
   $("list").classList.toggle("continuous",all);
 
+  const pinned=view==="player"&&boardVisits.get(history.state?.boardVisit)?.preferences?.club;
+  if(!restoreRow&&pinned)restoreRow={club:pinned};
   if(restoreRow){
     const i=lastRows.findIndex(r=>(!restoreRow.key||profileKey(r.player)===restoreRow.key)&&
       (!restoreRow.move||restoreRow.move===r.transaction?.id)&&(view!=="player"||!restoreRow.club||r.org===restoreRow.club));
@@ -1718,7 +1728,11 @@ function showDetail(){
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
   panes.forEach(([label],i)=>{
-    const tab=button(label,()=>choose(i));
+    const tab=button(label,()=>{
+      const visit=boardVisits.get(history.state?.boardVisit);
+      if(visit?.preferences)visit.preferences.panel=label;
+      choose(i);
+    });
     if(label==="Prediction history")tab.dataset.history="true";
     tabs.append(tab);
   });
@@ -1731,12 +1745,22 @@ function showDetail(){
     launch.title="Compare "+p.name+" head-to-head";
     (context||tabs).append(launch);
   }
-  if(context)box.append(context);
+  if(context){
+    const preferences=boardVisits.get(history.state?.boardVisit)?.preferences;
+    if(preferences?.club)context.append(button("Follow #1",()=>{
+      delete preferences.club;
+      picked.delete("player");
+      page=0;chosen=null;render();
+    },"jump"));
+    box.append(context);
+  }
   box.append(quick,content);
   const unmeasured=view==="player"&&!p.ranks&&!WideFit.profile(p).length;
   if(unmeasured&&dateIndex===latestDate&&seasonStatus(p)==="empty"&&p.eligibility)
     bio.prepend(element("p",[p.eligibility,p.statusChecked].filter(Boolean).join(" · "),"coverageNote"));
-  choose(unmeasured?(seasonStatus(p)==="line"?1:panes.length-1):view==="roster"?1:0);
+  const preferred=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
+  const match=panes.findIndex(([label])=>label===preferred);
+  choose(unmeasured?(seasonStatus(p)==="line"?1:panes.length-1):match>=0?match:view==="roster"?1:0);
 
 }
 
@@ -1858,7 +1882,15 @@ $("internationalLeague").addEventListener("change",syncInternationalClubs);
 for(const id of ["returnFirst","includeSigned","source","target","level","prospects","weight","scope","pageSize","filter","internationalLeague","internationalClub","moveOrg","moveType","moveScope","moveDays"])$(id).addEventListener(id==="filter"?"input":"change",()=>{page=0;chosen=null;render();});
 
 for(const [id,step] of [["prev",-1],["next",1]]){
-  $(id).addEventListener("click",()=>{page+=step;chosen=null;render();jumpToResults();});
+  $(id).addEventListener("click",()=>{
+    // Paging is an explicit request to leave the selected club's page.
+    if(view==="player"){
+      const visit=boardVisits.get(history.state?.boardVisit);
+      if(visit)delete visit.preferences.club;
+      picked.delete(view);
+    }
+    page+=step;chosen=null;render();jumpToResults();
+  });
 }
 
 

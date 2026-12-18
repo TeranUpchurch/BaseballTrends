@@ -500,7 +500,9 @@ function saveBoard(){
     token=newVisit();
     history.replaceState({...history.state,boardVisit:token},"");
   }
-  boardVisits.set(token,{board,view,hash:location.hash,active:view==="player"?active:null,
+  // Only direct clicks carry forward. Automatic first rows and default tabs are per player.
+  const preferences=restoreRow?.preferences||boardVisits.get(token)?.preferences||{};
+  boardVisits.set(token,{board,view,preferences,hash:location.hash,active:view==="player"?active:null,
     pair:view==="compare"?pair.slice():null,club:$("pairClub").value,
     signed:$("includeSigned").checked,returnFirst:$("returnFirst").checked,tradesOnly,signingsOnly});
   if(boardVisits.size>60)boardVisits.delete(boardVisits.keys().next().value);
@@ -539,6 +541,8 @@ function revisitBoard(){
 function rememberPick(row){
   if(!row)return;
   carry=row.player;
+  const visit=boardVisits.get(history.state?.boardVisit);
+  if(view==="player"&&visit?.preferences)visit.preferences.club=row.org;
   picked.set(view,{key:profileKey(carry),club:row.org,move:row.transaction?.id});
 }
 function restoreBoard(next,keep,explicit){
