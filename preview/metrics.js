@@ -2,19 +2,28 @@
 
 // Keep source-season ranks intact. Only raw statistics without stored ranks
 // need a distribution here. The compact sorted arrays are shared across clubs.
-const rankCohorts=new Map();
+// Group each population once. Dated/acquisition copies also resolve by cohort key.
 const memberships=[new WeakMap(),new WeakMap()];
+const populations=[new Map(),new Map()];
 function cohortMembers(p,bio){
-  const cache=memberships[Number(bio)];
-  if(!cache.has(p)){
-    const key=[p.role,p.level,bio?"bio":p.performanceYear||snapshot.season].join("/");
-    if(!rankCohorts.has(key)){
-      rankCohorts.set(key,players.filter(q=>q.ranks&&q.role===p.role&&q.level===p.level&&
-        (bio||(q.performanceYear||snapshot.season)===(p.performanceYear||snapshot.season))));
+  const i=bio?1:0;
+  const cache=memberships[i],groups=populations[i];
+  const cached=cache.get(p);
+  if(cached)return cached;
+  const key=q=>[q.role,q.level,bio?"bio":q.performanceYear||snapshot.season].join("/");
+  if(!groups.size){
+    for(const q of players){
+      if(!q.ranks)continue;
+      const k=key(q);
+      if(!groups.has(k))groups.set(k,[]);
+      const group=groups.get(k);
+      group.push(q);
+      cache.set(q,group);
     }
-    cache.set(p,rankCohorts.get(key));
   }
-  return cache.get(p);
+  const group=groups.get(key(p))||[];
+  cache.set(p,group);
+  return group;
 }
 function midrank(sorted,value){
   function boundary(after){
@@ -29,7 +38,7 @@ function midrank(sorted,value){
   return sorted.length?50*(boundary(false)+boundary(true))/sorted.length:null;
 }
 const rankReaders=new Map();
-function metricRank(p,key){
+function rankReader(key){
   let rank=rankReaders.get(key);
   if(!rank){
     if(key.startsWith("track:")){
@@ -52,7 +61,10 @@ function metricRank(p,key){
     }
     rankReaders.set(key,rank);
   }
-  return rank(p);
+  return rank;
+}
+function metricRank(p,key){
+  return rankReader(key)(p);
 }
 function groupLabel(group,r){
   if(pitches[group])return pitches[group]+" movement";

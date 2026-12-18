@@ -57,3 +57,18 @@ Production release 48, December 18 snapshot, three-run medians
 | Reload | 1,955 ms | 3,802,334 B | 0 B |
 
 Resource Timing totals cover the 19 same-origin data scripts only, 16,119,694 decoded bytes. The reload reused cached responses. A zero transfer does not eliminate parsing, model setup or rendering. Other tests were running on the workstation. Repeat under controlled conditions before attributing differences to a change.
+
+Release 49 on the same December 18 snapshot measured 2,099 ms fresh and 1,335 ms on reload. Fresh data transferred 3,808,546 bytes, reload transferred zero. A second run measured 1,916 and 1,253 ms. These releases changed interaction behavior and did not change the roster payload. Use the variation as a warning against treating one timing delta as a speed guarantee.
+
+### Percentile lookup experiment
+
+A Chrome CPU sample showed repeated rank lookups and club aggregation during the first market render. The dev build indexes role and level cohorts once per population, partitions performance by season, and resolves each stat reader once per club column. Physical measurements still pool years. Players copied for acquisitions reuse the underlying league distribution. A direct-count test checks ties, missing observations, source ranks and roster copies.
+
+| Chrome loopback · Dec 13 fixture | Fresh median | Reload median | Ordered result digest |
+|---|---:|---:|---|
+| Released code | 1,746 ms | 1,476 ms | `c76b201e00f25c8e599d` |
+| Indexed | 1,270 ms | 1,132 ms | `c76b201e00f25c8e599d` |
+
+All six loads per build matched. On December 18 data, the live release and local candidate also matched across six loads each (`dc9abcc230ac79c59a71`). The digest covers player keys, chosen clubs, unrounded scores, column keys, averages, gaps and counts for the default board. The runner calculates it after the timing mark. Cross-date comparisons require separate baselines. The loopback server uses uncompressed bodies and may report zero decoded bytes on a conditional reload. Keep production and loopback times separate.
+
+Before making a performance claim, alternate the two builds over more runs on the same hardware and check slower devices. Neither payload nor prediction weights changed.

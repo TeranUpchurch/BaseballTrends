@@ -5,6 +5,7 @@ const context=vm.createContext({
   profileKey:p=>String(p.id),
   metricKeys:p=>Object.keys(p.ranks),
   metricRank:(p,k)=>p.ranks[k]??null,
+  rankReader:k=>p=>p.ranks[k]??null,
   statValue:(p,k)=>p.ranks[k]
 });
 vm.runInContext(fs.readFileSync(path.join(__dirname,"../preview/wide.js"),"utf8")+";this.wide=WideFit",context);

@@ -2,6 +2,7 @@
 // Local diagnostic. Fresh, isolated browser contexts, no tracking code in the site.
 const assert=require("node:assert/strict");
 const launch=require("./qa_browser.cjs");
+const {createHash}=require("node:crypto");
 const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE;
 assert(base,"Use --live or run via qa_site.py");
 async function trial(browser){
@@ -34,8 +35,16 @@ async function trial(browser){
           scripts:resources.length,encoded:total("encodedBodySize"),transfer:total("transferSize"),
           decoded:total("decodedBodySize"),date:snapshot.dates.at(-1)};
       });
-      assert(sample.scripts>0&&sample.decoded>0);
+      // Local HTTP 304 responses can report zero body bytes on reload.
+      assert(sample.scripts>0&&(mode==="reload"||sample.decoded>0));
       assert.deepEqual(errors,[]);
+      // Compare full precision, including ordered rows, coverage, and per-metric gaps.
+      // Compute outside the measured window and print only a digest.
+      const rows=await page.evaluate(()=>JSON.stringify(lastRows.map(r=>[
+        profileKey(r.player),r.org,r.score,r.columns?.map(c=>c.key),r.average,r.gaps,r.counts
+      ])));
+      assert.notEqual(rows,"[]");
+      sample.digest=createHash("sha256").update(rows).digest("hex").slice(0,20);
       results.push(sample);
       console.log(mode,JSON.stringify(sample));
     }
@@ -47,7 +56,8 @@ async function trial(browser){
   try{
     const runs=[];
     for(let i=0;i<3;i++)runs.push(await trial(browser));
-    assert.equal(new Set(runs.flat().map(r=>[r.date,r.scripts,r.decoded].join("/"))).size,1,"Inconsistent payload");
+    assert.equal(new Set(runs.flat().map(r=>[r.date,r.scripts,r.digest].join("/"))).size,1,"Inconsistent payload");
+    assert.equal(new Set(runs.map(([fresh])=>fresh.decoded)).size,1,"Different fresh body sizes");
     for(const [i,label] of ["fresh","reload"].entries()){
       const median=key=>runs.map(run=>run[i][key]).sort((a,b)=>a-b)[1];
       console.log(label,"medians",median("ms"),"ms",median("encoded"),"encoded bytes",median("transfer"),"transfer bytes");
