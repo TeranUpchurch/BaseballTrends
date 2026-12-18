@@ -6,6 +6,13 @@ const assert=require("node:assert/strict");
   const base=live?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
   const browser=await launch();
   try{
+    const landing=await browser.newPage({javaScriptEnabled:false});
+    await landing.goto(base);
+    assert(!await landing.isVisible("#loading"));
+    const fallback=landing.locator("#startupDirectory");
+    assert(await fallback.isVisible());
+    assert.equal(await fallback.getAttribute("href"),"/teams");
+    await landing.close();
     const p=await browser.newPage({javaScriptEnabled:false});
     const urls=(await (await p.request.get(base+"sitemap.xml")).text()).match(/(?<=<loc>)[^<]+/g);
     assert.equal(urls[0],"https://baseballtrends.pages.dev/");
@@ -28,9 +35,12 @@ const assert=require("node:assert/strict");
       assert.equal(await p.locator("h1").count(),1);
       assert.equal(await p.locator("script").count(),0);
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),url);
-      await p.keyboard.press("Tab");
-      assert.equal(await p.locator(":focus").getAttribute("href"),"/#market");
       const links=await p.locator("a").evaluateAll(items=>items.map(a=>a.getAttribute("href")));
+      assert.deepEqual(links.slice(0,2),["/#market","/teams"]);
+      for(const href of links.slice(0,3)){
+        await p.keyboard.press("Tab");
+        assert.equal(await p.evaluate(()=>document.activeElement?.getAttribute("href")),href,url);
+      }
       for(const href of links){
         assert(href.startsWith("/#")||urls.includes(new URL(href,url).href),href);
       }

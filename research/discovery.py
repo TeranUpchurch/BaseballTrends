@@ -9,8 +9,9 @@ HOST = "https://baseballtrends.pages.dev"
 PILOT = {592450, 660271, 665742, 677951, 669373, 694973}
 
 
+# Explicit zero keeps native link order in WebKit configurations that skip implicit links.
 def link(url, label):
-    return f'<a href="{escape(url)}">{escape(label)}</a>'
+    return f'<a tabindex="0" href="{escape(url)}">{escape(label)}</a>'
 
 
 def page(path, title, description, day, content):
@@ -26,12 +27,12 @@ def page(path, title, description, day, content):
 <meta property="og:description" content="{escape(description)}">
 <meta property="og:url" content="{canonical}">
 <link rel="stylesheet" href="/directory.css"><link rel="icon" href="/brand.svg"></head>
-<body><header><a href="/#market"><img width="26" height="26" src="/brand.svg" alt="">Baseball Trends</a>
-<a href="/teams">Teams &amp; players</a></header>
+<body><header><a tabindex="0" href="/#market"><img width="26" height="26" src="/brand.svg" alt="">Baseball Trends</a>
+<a tabindex="0" href="/teams">Teams &amp; players</a></header>
 <main><p class="eyebrow">Roster snapshot · <time datetime="{day}">{day}</time></p>
 <h1>{escape(title)}</h1><p>{escape(description)}</p>{content}</main>
 <footer>Independent baseball research · MLB and affiliated rosters ·
-<a href="/#player">Search all players</a></footer></body></html>""".encode()
+<a tabindex="0" href="/#player">Search all players</a></footer></body></html>""".encode()
 
 
 def profile_link(p):
@@ -117,4 +118,6 @@ def attach(snapshot, output):
     output["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>'
                              f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>').encode()
     output["robots.txt"] += f"Sitemap: {HOST}/sitemap.xml\n".encode()
-    output["index.html"] = output["index.html"].replace(b"<footer>", b'<footer><a href="/teams">Team directory</a>', 1)
+    output["index.html"] = output["index.html"].replace(
+        b"<noscript>", b'<a id="startupDirectory" tabindex="0" href="/teams">Browse team summaries without the app</a><noscript>', 1)
+    output["index.html"] = output["index.html"].replace(b"<footer>", b'<footer><a tabindex="0" href="/teams">Team directory</a>', 1)
