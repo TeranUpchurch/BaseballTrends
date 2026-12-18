@@ -70,3 +70,16 @@ The share suite starts a Suzuki and Judge comparison at the first stored date, c
 | Hover a team shortcut at the light end of the banner. | Bright colors, a white watermark and white overlay could reduce text contrast. | Darken the gradient endpoint and hover fill. Composite all 30 colors with the watermark and computed button colors in Chrome. |
 
 Run `python -B research/qa_site.py --suite storage --suite offers --browser chrome --browser firefox --browser webkit` for storage recovery. The optional access suite checked 46 states and reported zero violations. The lowest simulated contrast at the bright team endpoint was Houston at 4.92 to 1 normally and 9.87 to 1 on hover. The calculation deliberately overlays the desktop watermark at the endpoint. It does not measure every pixel or substitute for checking the remaining manual contrast items, including images and overlapping controls.
+
+## December 18 · Startup and fallback navigation
+
+Run `python -B research/qa_site.py --suite startup --suite directory --suite lab --browser chrome --browser firefox --browser webkit`. These tests operate on a disposable export, never a publisher database.
+
+| Reproduction | Cause and correction | Verification |
+|---|---|---|
+| Open a direct ballpark link at 320 px while the third data script is held. | The initial title was hard-coded to the market. The hidden desktop navigation still occupied horizontal space, extending to 444 px. Use the shared view labels at interactive readiness and remove unfinished controls from the layout. | Correct ballpark heading and no horizontal overflow in all three engines. |
+| Pause the same script and inspect the progress bar. | Resource load events did not reach a window-level load listener. Listen once on each deferred data script. | Two completed scripts, partial results hidden, directory reachable. Releasing the file shows the requested spray chart. |
+| Interrupt a download and retry. | Blocking one arbitrary request allowed transient recovery in Firefox. Keep one identified script unavailable through browser retries. | An alert and Retry appear. No partial board. Restore the file and Retry displays results. |
+| Disable JavaScript and Tab through a team page. | This WebKit configuration skipped implicit links even with scripts enabled. Explicit zero tab indices preserve link order. | Each engine verified the first three links on all 37 pages. The main page hides the loading notice and offers a direct team directory. |
+
+Counts represent executed data files, not byte progress. The app still waits for the complete snapshot before ranking. The automated checks do not replace physical devices or screen reader review.

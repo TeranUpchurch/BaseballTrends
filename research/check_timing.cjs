@@ -2,11 +2,21 @@
 // Local diagnostic. Fresh, isolated browser contexts, no tracking code in the site.
 const assert=require("node:assert/strict");
 const launch=require("./qa_browser.cjs");
+const {createHash}=require("node:crypto");
 const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE;
 assert(base,"Use --live or run via qa_site.py");
-async function trial(browser){
+function median(values){
+  const ordered=values.slice().sort((a,b)=>a-b);
+  const half=ordered.length/2;
+  return (ordered[Math.ceil(half)-1]+ordered[Math.floor(half)])/2;
+}
+async function trial(browser,url=base,rate=1){
   const page=await browser.newPage({viewport:{width:1366,height:850}});
   try{
+    if(rate>1){
+      const session=await page.context().newCDPSession(page);
+      await session.send("Emulation.setCPUThrottlingRate",{rate});
+    }
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
     page.on("response",r=>{if(r.status()>=400)errors.push(r.status()+" "+new URL(r.url()).pathname)});
@@ -21,21 +31,33 @@ async function trial(browser){
     });
     const results=[];
     for(const mode of ["fresh","reload"]){
-      if(mode==="fresh")await page.goto(base+"#market");
+      if(mode==="fresh")await page.goto(url+"#market");
       else await page.reload();
       await page.waitForFunction(()=>performance.getEntriesByName("market-ready").length);
       const sample=await page.evaluate(()=>{
+        const urls=performance.getEntriesByType("resource").map(r=>new URL(r.name).pathname);
+        for(const name of ["metrics.js","wide.js"]){
+          if(!urls.includes(new URL(name,location.href).pathname))throw Error("Unexpected script path for "+name);
+        }
         const resources=performance.getEntriesByType("resource").filter(r=>{
           const url=new URL(r.name);
-          return url.origin===location.origin&&/^\/data-.*\.js$/.test(url.pathname);
+          return url.origin===location.origin&&/^\/(?:reference\/)?data-.*\.js$/.test(url.pathname);
         });
         const total=key=>resources.reduce((n,r)=>n+r[key],0);
         return {ms:Math.round(performance.getEntriesByName("market-ready")[0].startTime),
           scripts:resources.length,encoded:total("encodedBodySize"),transfer:total("transferSize"),
           decoded:total("decodedBodySize"),date:snapshot.dates.at(-1)};
       });
-      assert(sample.scripts>0&&sample.decoded>0);
+      // Local HTTP 304 responses can report zero body bytes on reload.
+      assert(sample.scripts>0&&(mode==="reload"||sample.decoded>0));
       assert.deepEqual(errors,[]);
+      // Compare full precision, including ordered rows, coverage, and per-metric gaps.
+      // Compute outside the measured window and print only a digest.
+      const rows=await page.evaluate(()=>JSON.stringify(lastRows.map(r=>[
+        profileKey(r.player),r.org,r.score,r.columns?.map(c=>c.key),r.average,r.gaps,r.counts
+      ])));
+      assert.notEqual(rows,"[]");
+      sample.digest=createHash("sha256").update(rows).digest("hex").slice(0,20);
       results.push(sample);
       console.log(mode,JSON.stringify(sample));
     }
@@ -45,12 +67,40 @@ async function trial(browser){
 (async()=>{
   const browser=await launch();
   try{
+    const reference=process.env.BT_RANK_REFERENCE;
+    if(reference){
+      assert.equal(new URL(reference).hostname,"127.0.0.1");
+      assert.equal(new URL(reference).origin,new URL(base).origin);
+      const rate=Number(process.env.BT_CPU_RATE||1);
+      assert([1,4].includes(rate));
+      const pairs=[];
+      for(let i=0;i<6;i++){
+        const pair={};
+        for(const url of i%2?[base,reference]:[reference,base]){
+          const label=url===base?"candidate":"baseline";
+          console.log(label,"pair",i+1);
+          pair[label]=await trial(browser,url,rate);
+        }
+        pairs.push(pair);
+      }
+      const loads=pairs.flatMap(pair=>[...pair.baseline,...pair.candidate]);
+      assert.equal(new Set(loads.map(r=>[r.date,r.scripts,r.digest].join("/"))).size,1,"Different rankings");
+      assert.equal(new Set(pairs.flatMap(pair=>[pair.baseline[0].decoded,pair.candidate[0].decoded])).size,1);
+      for(const [i,mode] of ["fresh","reload"].entries()){
+        const before=pairs.map(p=>p.baseline[i].ms),after=pairs.map(p=>p.candidate[i].ms);
+        const savings=before.map((ms,j)=>ms-after[j]);
+        console.log(mode,{rate,before:median(before),after:median(after),
+          pairedSavings:median(savings),faster:savings.filter(ms=>ms>0).length});
+      }
+      return;
+    }
     const runs=[];
     for(let i=0;i<3;i++)runs.push(await trial(browser));
-    assert.equal(new Set(runs.flat().map(r=>[r.date,r.scripts,r.decoded].join("/"))).size,1,"Inconsistent payload");
+    assert.equal(new Set(runs.flat().map(r=>[r.date,r.scripts,r.digest].join("/"))).size,1,"Inconsistent payload");
+    assert.equal(new Set(runs.map(([fresh])=>fresh.decoded)).size,1,"Different fresh body sizes");
     for(const [i,label] of ["fresh","reload"].entries()){
-      const median=key=>runs.map(run=>run[i][key]).sort((a,b)=>a-b)[1];
-      console.log(label,"medians",median("ms"),"ms",median("encoded"),"encoded bytes",median("transfer"),"transfer bytes");
+      const stat=key=>median(runs.map(run=>run[i][key]));
+      console.log(label,"medians",stat("ms"),"ms",stat("encoded"),"encoded bytes",stat("transfer"),"transfer bytes");
     }
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

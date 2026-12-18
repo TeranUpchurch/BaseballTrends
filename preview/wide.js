@@ -81,12 +81,15 @@ const WideFit=(()=>{
       const cells=new Map();
       shared.set(org,{members:club,cell(key){
         if(!cells.has(key)){
-          const entries=[];
+          const entries=[],read=rankReader(key);
+          let total=0;
           for(const q of club.values()){
-            const value=metricRank(q,key);
-            if(Number.isFinite(value))entries.push([q.id,value]);
+            const value=read(q);
+            if(!Number.isFinite(value))continue;
+            entries.push([q.id,value]);
+            total+=value;
           }
-          entries.total=entries.reduce((s,v)=>s+v[1],0);
+          entries.total=total;
           cells.set(key,entries);
         }
         return cells.get(key);

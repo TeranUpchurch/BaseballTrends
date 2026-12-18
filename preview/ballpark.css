@@ -861,3 +861,9 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
 .needObservation{display:block;margin:6px 0;font-variant-numeric:tabular-nums}
 .forecastChanges:not(:empty){display:grid;gap:8px;margin-block:10px}
 #fanDesk button.fanScore{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Keep unfinished controls out of the tab order during the data download. */
+body:not(.ready) header .mast > :not(.brand),body:not(.ready) .skip{display:none}
+.ready #startupDirectory{display:none}
+#startupDirectory{display:inline-block;padding-block:12px;color:var(--green);text-underline-offset:3px}
+#startupProgress{accent-color:var(--green);height:10px;max-width:100%}

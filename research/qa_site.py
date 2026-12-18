@@ -3,6 +3,8 @@ import argparse
 import gzip
 import json
 import os
+import re
+import shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
@@ -54,13 +56,31 @@ def export(folder, checkout, cache):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
+    parser.add_argument("--rank-baseline", help="Trusted Git commit for paired Chrome market timing")
     args = parser.parse_args()
+    if args.rank_baseline:
+        if not re.fullmatch(r"[a-f0-9]{7,40}", args.rank_baseline):
+            parser.error("Use a hexadecimal commit ID for --rank-baseline")
+        if args.suite != ["timing"] or args.browser not in (None, ["chrome"]):
+            parser.error("--rank-baseline requires --suite timing with Chrome")
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
         export(Path(tmp).resolve(), args.candidate, args.approvals)
+        if args.rank_baseline:
+            # Only two code files vary. Keep the reference in the disposable export.
+            root = Path(tmp)
+            reference = root / "reference"
+            reference.mkdir()
+            for asset in root.iterdir():
+                if asset.is_file():
+                    shutil.copyfile(asset, reference / asset.name)
+            for name in ("metrics.js", "wide.js"):
+                source = subprocess.check_output(
+                    ["git", "show", f"{args.rank_baseline}:preview/{name}"], cwd=ROOT)
+                (reference / name).write_bytes(source)
         def serve(*args):
             return Handler(*args, directory=tmp)
         with Preview(("127.0.0.1", 0), serve) as server:
@@ -70,6 +90,8 @@ def main():
             try:
                 for browser in args.browser or ["chrome"]:
                     env = dict(os.environ, BT_TEST_BROWSER=browser, BT_TEST_BASE=url)
+                    if args.rank_baseline:
+                        env["BT_RANK_REFERENCE"] = url + "reference/"
                     for suite in args.suite or (CANDIDATE if args.candidate else SUITES):
                         print(browser, suite, flush=True)
                         result = subprocess.run(["node", f"research/check_{suite}.cjs"], cwd=ROOT, env=env)
