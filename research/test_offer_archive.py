@@ -43,6 +43,23 @@ class Offers(unittest.TestCase):
         self.assertEqual(result["deals"], 1)
         self.assertEqual(result["exact"], 2)
         self.assertEqual(result["nearest"], 2)
+        self.assertEqual(result["pairedDirections"], 2)
+        self.assertEqual(result["namesPerMethod"], 2)
+        self.assertEqual(result["pairedDeals"], 1)
+        self.assertEqual(result["ties"], 1)
+
+    def test_earlier_agreement_changes_both_directions(self):
+        prior = board(fixture())
+        self.add("2025-11-01", prior)
+        self.add("2025-11-02", dict(prior, rows=[]))
+        self.add("2025-11-03", dict(prior, deals=[["2025-11-03", 108, 111, [1], [2]]]))
+        self.assertEqual(review(self.db)["missing"], 2)
+        dates = {(2, "2025-11-03"): "2025-11-02"}
+        result = review(self.db, agreements=dates)
+        self.assertEqual(result["earlier_agreements"], 1)
+        self.assertEqual(result["exact"], 2)
+        dates[1, "2025-11-03"] = "2025-11-01"
+        self.assertEqual(review(self.db, agreements=dates)["missing_prior_board"], 1)
 
     def test_gap_never_borrows_an_old_board(self):
         self.add("2025-11-01", board(fixture()))

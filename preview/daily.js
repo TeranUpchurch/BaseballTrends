@@ -7,6 +7,8 @@ const DailyBoard=(()=>{
     try{
       const data=JSON.parse(raw);
       const valid=d=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&Array.isArray(d.ids)&&
+        (!d.recent||Array.isArray(d.recent))&&
+        (!d.scope||Array.isArray(d.scope.teams)&&Array.isArray(d.scope.players))&&
         Array.isArray(d.top)&&d.top.every(r=>Array.isArray(r)&&typeof r[0]==="string"&&Number.isFinite(r[1]));
       if(valid(data?.current))return {current:data.current,prior:valid(data.prior)?data.prior:null};
     }catch{}

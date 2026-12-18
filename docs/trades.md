@@ -29,9 +29,9 @@ This is an exploratory retrieval test. MLB proxies use square root workload and 
 
 ### Prospective offer replay
 
-After release, future successful captures can include a small offer board in the private, checksummed daily context. This freezes the inputs to the default package search, including club, position, level, age, performance season, WAR, workload, prospect tier and next salary, with the existing terms. The board omits names, browser state, custom trades and user settings. Its hash pins the normalized Office source. A missing board does not block publication.
+Since December 17, new successful captures can include a small offer board in the private, checksummed daily context. This freezes the inputs to the default package search, including club, position, level, age, performance season, WAR, workload, prospect tier and next salary, with the existing terms. The board omits names, browser state, custom trades and user settings. Its hash pins the normalized Office source. A missing board does not block publication.
 
-Run `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA` to check the archive read-only. The replay deduplicates observed two-sided packages and scores both directions on the most recent capture strictly before the recorded transaction date. Missing prior boards stay missing. Wrong clubs, ambiguous two-way IDs, restrictions and incomplete estimates are separate exclusions. Verify earlier agreement dates manually before interpreting results. Nearest reports up to six individual suggestions, while package overlap uses all proposed names. They have different list sizes. No user scenario, retained pay or override enters this evaluation. No automatic promotion.
+Run `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA` to check the archive read-only. The replay deduplicates observed two-sided packages and scores both directions on the most recent capture strictly before the recorded transaction date. Missing prior boards stay missing. Wrong clubs, ambiguous two-way IDs, restrictions and incomplete estimates are separate exclusions. The original overlap and nearest counts use different list sizes. Inspect the matched comparison below before interpreting them. If a verified agreement predates the transaction, put rows of `[playerId, transactionDate, agreementDate]` in the ignored `data/offer-agreements.json` with ISO dates. The earliest reviewed date for either side moves the cutoff for the entire deal. Leave the full forecast history intact. No user scenario, retained pay or override enters this evaluation. No automatic promotion.
 
 The December 13 local fixture reproduced 7,782 eligible asset estimates (including unknowns) and 270 positional depth summaries after serialization. The extra board used 80,323 bytes with standalone gzip compression. The first three publisher captures predate this feature. Never reconstruct them as prospective evidence.
 
@@ -92,6 +92,23 @@ python -B research/trade_replay.py
 
 Publication builds the same summaries from the stage whose completion time matches SQLite and the reviewed snapshot. Local preview can use the generated office-test.js as its ignored current.js fixture in a separate development checkout only. The daily publisher keeps its original current.js synchronized with SQLite.
 
+
+### Equal-length return lists
+
+For each direction take distinct names in display order from the proposed packages and from the nearest-value suggestions. Truncate both at the shorter length. Award one hit for retrieving at least one actual return player. Report unmatched cases separately using the eligible and paired direction counts. Aggregate the difference across the two directions before deciding which method won a deal. Two opposing wins cancel out.
+
+The December 17 rerun used the expanded affiliate pool and the same pre-winter proxies as the original replay. Both methods received 626 name slots across 206 directions. The equal-length totals happen to match the earlier raw counts on this sample. The prospective comparison uses the same code with archived values.
+
+| Winter starting | Deals | Directions | Package hits | Nearest hits | Package wins | Nearest wins | Ties |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2021 | 8 | 16 | 1 | 2 | 1 | 1 | 6 |
+| 2022 | 29 | 58 | 0 | 3 | 0 | 2 | 27 |
+| 2023 | 22 | 44 | 4 | 7 | 0 | 3 | 19 |
+| 2024 | 16 | 32 | 2 | 3 | 1 | 1 | 14 |
+| 2025 | 28 | 56 | 2 | 1 | 2 | 1 | 25 |
+| Total | 103 | 206 | 9 | 16 | 4 | 8 | 91 |
+
+Only 12 deals distinguished the methods. An exploratory two-sided sign test on the 12 non-ties gives p = 0.388 under independent, equally likely wins. Repeated clubs may violate independence. The latest winter also reversed the aggregate ordering. Retain both tools, keep prospective grading separate and do not infer acceptance odds.
 
 ### Midday activation
 

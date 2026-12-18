@@ -1,14 +1,16 @@
 "use strict";
 // No user data, acceptance labels or actual return information enters search.
 const fs=require("node:fs");
+const {matched,scoreDeal,pairedCounts}=require("./replay_board.cjs");
 const Office=require("../preview/office.js");
 const assert=require("node:assert/strict");
 function evaluate({players,packages,year,events,multi}){
   const lookup=new Map(players.map(p=>[p.id,p]));
   const estimate=p=>({value:p.value,low:p.value,high:p.value});
   const counts={events,multi,packages:packages.length,attempts:0,noTarget:0,missingReturn:0,
-    represented:0,suggested:0,any:0,exact:0,nearest:0,uniform:0,overlap:0,withinRange:0};
+    represented:0,suggested:0,any:0,exact:0,nearest:0,uniform:0,overlap:0,withinRange:0,...pairedCounts()};
   for(const [,a,b,left,right] of packages){
+    const pairs=[];
     for(const [buyer,seller,target,actual] of [[a,b,right,left],[b,a,left,right]]){
       counts.attempts++;
       if(target.some(pid=>lookup.get(pid)?.org!==seller)){counts.noTarget++;continue}
@@ -17,6 +19,8 @@ function evaluate({players,packages,year,events,multi}){
       const result=Office.proposals([buyer,seller],[[],locked],pool,estimate,{},{});
       if(actual.some(pid=>lookup.get(pid)?.org!==buyer)){counts.missingReturn++;continue}
       counts.represented++;
+      const pair=matched(result,actual);
+      if(pair)pairs.push(pair);
       if(!result.options.length)continue;
       counts.suggested++;
       const paid=Office.sum(actual.map(pid=>lookup.get(pid).value));
@@ -43,6 +47,7 @@ function evaluate({players,packages,year,events,multi}){
       for(let i=0;i<hits.size;i++)miss*=Math.max(0,pool.length-actual.length-i)/(pool.length-i);
       counts.uniform+=1-miss;
     }
+    scoreDeal(counts,pairs);
   }
   console.log(year,JSON.stringify(counts));
   return counts;

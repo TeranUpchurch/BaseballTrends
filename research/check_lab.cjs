@@ -1,20 +1,30 @@
 "use strict";
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
   const p=await browser.newPage({viewport:{width:1280,height:900}});
   const errors=[];
   p.on("pageerror",e=>{errors.push(e.message);console.error(e.message,e.stack?.slice(0,240))});
   p.setDefaultTimeout(25000);
   p.setDefaultNavigationTimeout(90000);
-  const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53324/";
+  const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53324/";
   const go=async path=>{await p.goto(url+"#"+path);await p.waitForFunction(v=>document.body.dataset.section===v&&!document.querySelector('#fanDesk .officeNote[role=status]'),path.split("/")[0]);};
   const desk=p.locator("#fanDesk");
   const click=label=>desk.getByText(label,{exact:true}).first().click();
   const choose=(label,v)=>desk.locator('[aria-label="'+label+'"]').selectOption(v);
   const mobile=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),p.url());
+  if(process.env.BT_TEST_BASE){
+    await go("home/136");
+    assert(await p.evaluate(()=>snapshot.lab.mechanics.asset&&snapshot.lab.deadline.asset&&
+      !snapshot.lab.position&&snapshot.lab.operations.deferred&&snapshot.lab.destinations.deferred));
+    await p.route(/data-mechanics-.*[.]json$/,route=>route.fulfill({json:{wrong:true}}),{times:1});
+    await p.goto(url+"#mechanics");
+    await desk.getByRole("button",{name:"Retry"}).click();
+    await p.waitForSelector(".skillSeason");
+    assert(await p.evaluate(()=>!!snapshot.lab.mechanics.groups&&!snapshot.lab.mechanics.asset));
+  }
   await go("growth/592450");
   assert.match(await desk.innerText(),/Aaron Judge/);
   await choose("Development goal","2");
@@ -100,6 +110,12 @@ const assert=require("node:assert/strict");
   await mobile();
   await click("Development fits");await mobile();
   await go("strategy/111");
+  if(process.env.BT_TEST_BASE){
+    assert(await p.evaluate(()=>snapshot.lab.operations.office&&!!snapshot.lab.destinations.winter));
+    await go("predictions/replay");
+    await p.waitForSelector("#tradeReplay select");
+    await go("strategy/111");
+  }
   await choose("Sample","office");
   assert.match(await desk.innerText(),/since 20/);
   await click("Scouting grades");await choose("Draft sample","office");

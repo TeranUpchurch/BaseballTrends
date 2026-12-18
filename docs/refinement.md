@@ -31,3 +31,16 @@ Compared three new Chrome contexts per release and one reload each on the same m
 | First ranked row, reload | 2.93 s | 1.46 s |
 
 Sum Resource Timing encodedBodySize for data-prefixed files on the first navigation. Use transferSize separately for downloaded bytes. Observe body.ready and the first list row together before recording elapsed time. Opening specialist tools makes additional requests. Player and team names, profile search and default rankings remain available without forecast tables.
+
+## December 17 specialist tables
+
+The December 13 fixture now starts with 18 data scripts. The comparison uses the same public exporter, Python gzip level 6 per file and no app or stylesheet bytes. These sizes measure payload reduction locally. They do not estimate a CDN compression ratio or live elapsed time.
+
+| Startup data | Before | After | Reduction |
+|---|---:|---:|---:|
+| Raw bytes | 16,822,499 | 15,954,773 | 5.2% |
+| Gzip bytes | 4,177,632 | 3,923,023 | 6.1% |
+
+Field positioning travels with MLB contact. Mechanics and deadline views fetch their own verified assets. The development page keeps the first available mechanics metric per eligible player for direct links. Club strategy and trade replay arrive with the model data. The archive remains unchanged. The complete local export grew by 14,535 bytes, mostly eligibility metadata. First use of a specialist tool can now require a network round trip.
+
+Run `python -B research/qa_site.py --suite lab --browser chrome --browser firefox --browser webkit` with the local fixture. The runner prints the startup size. The lab suite rejects a corrupt mechanics response, retries, and checks projections, Boston park output, fielder positioning, mechanics filters, replay and trade links. Compare a future release with the same roster and device before claiming a speed improvement.

@@ -52,3 +52,21 @@ Chrome, Firefox and WebKit each recorded 156 writes including setup across the t
 On December 16, the archived signing and trade histories each crossed from unversioned days to an explicitly versioned forecast. The page had compared a sentinel zero to a real version and announced a model change without evidence. It now labels the missing metadata and reserves the version-change message for two distinct recorded versions. Dashboard comparisons exclude mismatched markets and version codes, and report the skipped count. The browser test reads the actual archived days without inserting a synthetic day.
 
 The December 16 candidate passed the affiliate, international, offer and history suites in Chrome, Firefox and WebKit. The three-engine run exercised four archived dates for both James McCann and Eduardo Valencia. See [the local rehearsal](development.md#rehearse-a-completed-publisher-refresh).
+
+### Shared comparison edits
+
+Open a shared Cubs comparison and change the club or either player. The copy button generated the updated comparison but the address bar continued to describe the original. The render step now checks the shareable fields against the incoming fragment. It drops that fragment when the comparison changes, preserving the browser visit and keeping subsequent edits private. Use Copy comparison link to generate a new address.
+
+The share suite starts a Suzuki and Judge comparison at the first stored date, changes a weight, checks the SVG link, and opens the URL in an isolated 320-pixel browser. It checks the clipboard fallback, scores, a weighted blend, custom height, edits and invalid links. All three engines passed. The test never writes to the system clipboard.
+
+### Dashboard recovery and contrast
+
+| Reproduce | Cause | Fix and check |
+|---|---|---|
+| Open My team with a null entry beside a valid saved watchlist. | The loader assumed every record had a keys array. | Normalize each saved list separately. Confirm the valid list still opens and viewing the page does not rewrite the stored record. |
+| Try to load a saved trade with a missing side or a contract outside the editor's input range. | Stored teams and terms entered the simulator without validation. | Keep the unreadable record until explicit removal. Test a retained salary, a valid reload and a 21-year invalid entry. |
+| Block storage writes after saving a followed team. | The existence of an older record masked the failed update. | Compare the stored and requested values after a write. Confirm the session-only warning and unchanged original. |
+| Inspect roster levels in the accessibility tree. | A generic div carried an unsupported label. | Add a group role. Test the roster in both palettes. |
+| Hover a team shortcut at the light end of the banner. | Bright colors, a white watermark and white overlay could reduce text contrast. | Darken the gradient endpoint and hover fill. Composite all 30 colors with the watermark and computed button colors in Chrome. |
+
+Run `python -B research/qa_site.py --suite storage --suite offers --browser chrome --browser firefox --browser webkit` for storage recovery. The optional access suite checked 46 states and reported zero violations. The lowest simulated contrast at the bright team endpoint was Houston at 4.92 to 1 normally and 9.87 to 1 on hover. The calculation deliberately overlays the desktop watermark at the endpoint. It does not measure every pixel or substitute for checking the remaining manual contrast items, including images and overlapping controls.

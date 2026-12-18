@@ -40,3 +40,13 @@ test("Distinguish new availability from rank changes and handle first visits",()
   assert(!unchanged.trades.some(t=>t.rising));
   assert(!unchanged.needs.some(n=>n.delta));
 });
+
+test("a malformed prior event list or scope cannot break a new briefing",()=>{
+  const today={date:"2026-12-02",ids:[],top:[]};
+  for(const bad of [{recent:{}},{scope:{teams:42,players:[]}}]){
+    const current={...today,...bad};
+    const next=daily.update(JSON.stringify({current}),"2026-12-03",[],[]);
+    assert.equal(next.prior,null);
+    assert.equal(next.current.date,"2026-12-03");
+  }
+});

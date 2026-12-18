@@ -71,6 +71,8 @@ node research/activity/local.mjs --report
 
 ## Daily dashboard and loading
 
+On dev, select a club in My team and press **Start here** to open its briefing on future visits to the bare site address. Press again to restore the free agent market. Following a team adds a shortcut and leaves the startup setting alone. Direct links keep their destination. Blocked browser storage leaves the button unselected and displays a warning.
+
 [My team](https://baseballtrends.pages.dev/#home) combines a selected team's transactions, saved-player moves and changes to the five highest all-metric MLB free agent fits. The first visit starts with seven days. Later dates compare against the previous dashboard date for that club, up to the transaction history available in the snapshot. Same-day updates preserve that baseline. A newly listed transaction from an earlier date can still be found in the 7- or 30-day view. The comparison tracks the all-role board. Role filtering does not replace it.
 
 Open **Team tools → Dashboard settings** to start on that club, switch back to the market or reset the comparison. The setting only affects visits to the root URL. Direct links still win. History is local to the browser and stores two dated observations per visited club, including top five profile keys and scores and that date's relevant move IDs. No account or background notifications.
@@ -93,7 +95,20 @@ node data/qa/node_modules/playwright-core/cli.js install firefox webkit
 python -B research/qa_site.py --browser chrome --browser firefox --browser webkit
 ```
 
-For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all seven checks. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+For a short replay use `python -B research/qa_site.py --browser firefox --suite navigation --suite layouts`. The default engine is Chrome. Omit the suite flags for all ten checks, including the script-free directory. Set `BT_TEST_BROWSERS_PATH` to use another local Playwright browser folder. No long-running server or publisher is required. Screenshots stay in `data/qa/layouts`. The fixture-specific tests use historical IDs and should be reviewed when refreshing the fixture. See the [cross-browser notes](qa-december.md#december-17--cross-browser-regression-checks) for limitations.
+
+### Accessibility and directory checks
+
+Run the directory suite locally, or use `node research/check_directory.cjs --live` for the production sitemap and clean URLs. The test disables JavaScript and verifies the stylesheet, canonical and sharing URLs, headings, first keyboard stop and viewport width.
+
+For a local accessibility scan install the optional scanner separately. The runner injects it on loopback only. Neither the dependency nor the diagnostic report is part of the deployed site.
+
+```powershell
+npm install --prefix data/qa/access --no-save --no-package-lock --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+python -B research/qa_site.py --suite keyboard --suite access
+```
+
+Review `data/qa/access/report.json` even on success. The review list identifies rules requiring human verification. The scanner checks WCAG 2.0 and 2.1 A and AA tags after proving that a deliberately unnamed test control is detected. It covers sample states, not every dialog or data combination. Repeat on physical devices with a screen reader before claiming accessibility conformance.
 
 ### Rehearse a completed publisher refresh
 

@@ -302,7 +302,15 @@ const PairShare=(()=>{
     const a=element("a");a.href=url;a.download="baseball-trends-fit-"+club+"-"+snapshot.dates[dateIndex]+".svg";
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  return {open,actions};
+  function clearStaleLink(){
+    if(!location.hash.startsWith("#compare/"))return;
+    // Only explicit sharing should put a new pair or changed weights in a URL.
+    const club=$("pairClub").value;
+    if(!club||!pair.every(Boolean)||location.origin+location.pathname+location.hash!==link(club)){
+      history.replaceState(history.state,"","#compare");
+    }
+  }
+  return {open,actions,clearStaleLink};
 })();
 
 // Use a fixed, shared season profile for the shortcut, independent of board weights.
@@ -375,6 +383,7 @@ function seasonComparison(){
 }
 
 function renderPair(){
+  PairShare.clearStaleLink();
   saveBoard();
   const board=$("pairBoard");
   board.replaceChildren();

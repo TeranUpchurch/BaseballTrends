@@ -3,9 +3,15 @@
 // Personal state contains only browser-local preferences and stable IDs.
 const FanDesk=(()=>{
   const key="bt.fans.v1";
-  let state;
+  // Recover independent preferences from older saves. Do not persist repairs on page load.
+  let state,writeFailed=false;
   try{state=JSON.parse(preference(key));}catch{}
-  if(!state||!Array.isArray(state.lists))state={lists:[],teams:[]};
+  if(!state||typeof state!=="object"||Array.isArray(state))state={};
+  const validTeam=id=>["string","number"].includes(typeof id)&&Object.hasOwn(window.currentFit?.orgs||{},id);
+  state.teams=Array.isArray(state.teams)?[...new Set(state.teams.filter(validTeam).map(String))]:[];
+  state.lists=(Array.isArray(state.lists)?state.lists:[])
+    .filter(list=>typeof list?.name==="string"&&Array.isArray(list.keys))
+    .map(list=>({...list,keys:[...new Set(list.keys.filter(id=>typeof id==="string"))]}));
   const clubs=id=>Object.hasOwn(orgs,id);
   const box=()=>$("fanDesk");
   const node=(tag,text,css)=>element(tag,text,css);
@@ -25,7 +31,9 @@ const FanDesk=(()=>{
     options(menu,pairs,value);menu.onchange=()=>change(menu.value);return menu;
   }
   function persist(){
-    remember(key,JSON.stringify(state));
+    const value=JSON.stringify(state);
+    remember(key,value);
+    writeFailed=preference(key)!==value;
   }
   const known=()=>players.filter(p=>p.discoverable!==false);
   const roster=team=>snapshot.players.filter(p=>p.org===Number(team)&&!p.free&&p.discoverable!==false);
@@ -594,10 +602,27 @@ const FanDesk=(()=>{
     }));
     if(team){
       const follows=state.teams.includes(team);
+      const notice=node("span",null,"startNotice");
+      notice.setAttribute("role","status");
+      const pinned=()=>preference("bt.startClub")===team;
+      const updatePin=()=>{
+        const selected=pinned();
+        pin.textContent=selected?"Start here ✓":"Start here";
+        pin.setAttribute("aria-pressed",String(selected));
+        pin.title=selected?"Switch startup back to the free agent market":"Open this dashboard on startup";
+      };
+      const pin=button("",()=>{
+        const next=pinned()?null:team;
+        remember("bt.startClub",next);
+        notice.textContent=preference("bt.startClub")!==next?"Browser storage unavailable.":"";
+        updatePin();
+      },"startClub");
+      pin.setAttribute("aria-label","Start here · "+orgs[team]);
+      updatePin();
       bar.append(button(follows?"Following ✓":"+ Follow team",()=>{
         state.teams=follows?state.teams.filter(t=>t!==team):[team,...state.teams];
         persist();draw();
-      },follows?"":"fanPrimary"));
+      },follows?"":"fanPrimary"),pin,notice);
     }
     for(const id of state.teams.filter(clubs)){
       const b=button(clubCodes[id][0],()=>openClub(id));b.title=orgs[id];b.setAttribute("aria-pressed",String(team===id));bar.append(b);
@@ -660,18 +685,10 @@ const FanDesk=(()=>{
     }
     hero.append(jumps);
     const prefs=node("details",null,"dailyPrefs");
-    const pinned=preference("bt.startClub")===team;
     prefs.append(node("summary","Dashboard settings"),node("small","This browser keeps your last two dashboard dates per club, 30 days of relevant move IDs per visit, followed and saved IDs, available player IDs, trade rankings, position depth and top five fits. New comparisons appear after a daily refresh."));
-    const notice=node("small");
-    notice.setAttribute("role","status");
-    const pin=button(pinned?"Start on the market":"Open "+clubCodes[team][0]+" on startup",()=>{
-      remember("bt.startClub",pinned?null:team);
-      if(preference("bt.startClub")!==(pinned?null:team)){notice.textContent="Browser storage unavailable.";return;}
-      draw();
-    });
-    prefs.append(pin,button("Reset this club’s history",()=>{
+    prefs.append(button("Reset this club’s history",()=>{
       remember(dailyKey(team),null);dailyRange="";briefingTab="highlights";draw();
-    }),notice);
+    }));
     box().append(prefs);
     actions.append(button("Dashboard settings",()=>{
       prefs.open=true;
@@ -1195,6 +1212,20 @@ const FanDesk=(()=>{
     return panel;
   }
   const retentionRates=[0,10,25,50,75,100];
+  const validAssumptions=(price,prospects)=>[7,9,11].includes(price)&&[.6,1,1.4].includes(prospects);
+  function readableDeal(deal){
+    const map=(values,test)=>values==null||typeof values==="object"&&!Array.isArray(values)&&Object.values(values).every(test);
+    const within=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
+    const {teams,players,settings}=deal;
+    return Array.isArray(teams)&&teams.length===2&&teams.every(validTeam)&&
+      Array.isArray(players)&&players.length===2&&
+      players.every(side=>Array.isArray(side)&&side.every(k=>typeof k==="string"))&&
+      validAssumptions(settings?.price??9,settings?.prospects??1)&&
+      map(settings?.retained,v=>retentionRates.includes(v))&&
+      map(deal.estimates,v=>within(v,-1000,1000))&&
+      map(deal.scenarios,v=>Number.isInteger(v?.years)&&within(v.years,1,20)&&
+        within(v.war,-5,20)&&within(v.pay,0,150));
+  }
   function tradeLink(){
     const q=new URLSearchParams({day:snapshot.dates[latestDate],season:String(season),a:sides[0],b:sides[1],
       price:String(assumptions.price??9),outlook:String(assumptions.prospects??1)});
@@ -1214,7 +1245,7 @@ const FanDesk=(()=>{
     if(!part.startsWith("v1?")||part.length>4096)return fail("Invalid trade link.");
     const q=new URLSearchParams(part.slice(3));
     const teams=[q.get("a"),q.get("b")],price=Number(q.get("price")),prospects=Number(q.get("outlook"));
-    if(!teams.every(clubs)||teams[0]===teams[1]||![7,9,11].includes(price)||![.6,1,1.4].includes(prospects))
+    if(!teams.every(clubs)||teams[0]===teams[1]||!validAssumptions(price,prospects))
       return fail("Invalid clubs or trade assumptions.");
     const day=q.get("day");
     if(!snapshot.dates.includes(day)||q.get("season")!==String(season))
@@ -1245,19 +1276,24 @@ const FanDesk=(()=>{
     const deal=state.deal;
     if(deal){
       const restore=card();
-      const lineup=deal.teams.map((id,i)=>{
-        const pool=roster(id);
-        return deal.players[i].map(key=>pool.find(p=>profileKey(p)===key)).filter(Boolean);
-      });
-      const unavailable=lineup.some((side,i)=>side.length!==deal.players[i].length)||deal.teams[0]===deal.teams[1]||
-        new Set(lineup.flat().map(p=>p.id)).size!==lineup.flat().length;
-      const label=deal.teams.map(id=>clubCodes[id][0]).join(" / ");
-      const load=button("Load saved trade · "+label,()=>{
-        sides=[...deal.teams];packages=lineup;assumptions={...structuredClone(deal.settings),season};edits={...deal.estimates};scenarios={...deal.scenarios};draw();
-      });
-      load.disabled=unavailable;
-      restore.append(row(load,button("Forget trade",()=>{delete state.deal;persist();draw();})));
-      if(unavailable)restore.append(node("p","A player has changed rosters or is no longer listed. Build a new trade."));
+      const forget=button("Forget trade",()=>{delete state.deal;persist();draw();});
+      if(!readableDeal(deal)){
+        restore.append(node("p","Saved trade unavailable. Check the teams and players in a new proposal."),forget);
+      }else{
+        const lineup=deal.teams.map((id,i)=>{
+          const pool=roster(id);
+          return deal.players[i].map(key=>pool.find(p=>profileKey(p)===key)).filter(Boolean);
+        });
+        const unavailable=lineup.some((side,i)=>side.length!==deal.players[i].length)||deal.teams[0]===deal.teams[1]||
+          new Set(lineup.flat().map(p=>p.id)).size!==lineup.flat().length;
+        const label=deal.teams.map(id=>clubCodes[id][0]).join(" / ");
+        const load=button("Load saved trade · "+label,()=>{
+          sides=deal.teams.map(String);packages=lineup;assumptions={...structuredClone(deal.settings),season};edits={...deal.estimates};scenarios={...deal.scenarios};draw();
+        });
+        load.disabled=unavailable;
+        restore.append(row(load,forget));
+        if(unavailable)restore.append(node("p","A player has changed rosters or is no longer listed. Build a new trade."));
+      }
       box().append(restore);
     }
     box().append(assumptionsPanel());
@@ -1357,7 +1393,7 @@ const FanDesk=(()=>{
     });
     if(view==="control")control();
     if(view==="trade")trade();
-    if(preference(key)!==JSON.stringify(state)&&!preference(key)&&(state.lists.length||state.teams.length||state.deal))box().append(node("p","Storage unavailable. Changes may only last this session."));
+    if(writeFailed)box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
   return {draw,start,openClub,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();
