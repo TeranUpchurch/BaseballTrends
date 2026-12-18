@@ -71,7 +71,7 @@ node research/activity/local.mjs --report
 
 ## Daily dashboard and loading
 
-On dev, select a club in My team and press **Start here** to open its briefing on future visits to the bare site address. Press again to restore the free agent market. Following a team adds a shortcut and leaves the startup setting alone. Direct links keep their destination. Blocked browser storage leaves the button unselected and displays a warning.
+Select a club in My team and press **Start here** to open its briefing on future visits to the bare site address. Press again to restore the free agent market. Following a team adds a shortcut and leaves the startup setting alone. Direct links keep their destination. Blocked browser storage leaves the button unselected and displays a warning.
 
 [My team](https://baseballtrends.pages.dev/#home) combines a selected team's transactions, saved-player moves and changes to the five highest all-metric MLB free agent fits. The first visit starts with seven days. Later dates compare against the previous dashboard date for that club, up to the transaction history available in the snapshot. Same-day updates preserve that baseline. A newly listed transaction from an earlier date can still be found in the 7- or 30-day view. The comparison tracks the all-role board. Role filtering does not replace it.
 
