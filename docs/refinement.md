@@ -44,3 +44,16 @@ The December 13 fixture now starts with 18 data scripts. The comparison uses the
 Field positioning travels with MLB contact. Mechanics and deadline views fetch their own verified assets. The development page keeps the first available mechanics metric per eligible player for direct links. Club strategy and trade replay arrive with the model data. The archive remains unchanged. The complete local export grew by 14,535 bytes, mostly eligibility metadata. First use of a specialist tool can now require a network round trip.
 
 Run `python -B research/qa_site.py --suite lab --browser chrome --browser firefox --browser webkit` with the local fixture. The runner prints the startup size. The lab suite rejects a corrupt mechanics response, retries, and checks projections, Boston park output, fielder positioning, mechanics filters, replay and trade links. Compare a future release with the same roster and device before claiming a speed improvement.
+
+## December 18 market timing
+
+With the local browser tools installed, run `node research/check_timing.cjs --live` for production or `python -B research/qa_site.py --suite timing` for a dated local fixture. Use Chrome at 1366 × 850 without network throttling. Three isolated contexts each open the market and reload it once. Time starts at navigation and ends two animation frames after the first laid-out result in the ready app. This approximates first results, not a paint measurement or a real-user percentile.
+
+Production release 48, December 18 snapshot, three-run medians
+
+| Visit | First results | Encoded data | Transferred data |
+|---|---:|---:|---:|
+| Fresh | 3,428 ms | 3,802,334 B | 3,808,034 B |
+| Reload | 1,955 ms | 3,802,334 B | 0 B |
+
+Resource Timing totals cover the 19 same-origin data scripts only, 16,119,694 decoded bytes. The reload reused cached responses. A zero transfer does not eliminate parsing, model setup or rendering. Other tests were running on the workstation. Repeat under controlled conditions before attributing differences to a change.
