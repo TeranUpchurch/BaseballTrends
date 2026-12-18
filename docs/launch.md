@@ -25,3 +25,25 @@ Use the separate public smoke tests above for the deployed UI and headers. A mat
 - Browser storage is scoped to a host. Saved shortlists, preferences and appearance do not transfer between hosts. Keep existing hash routes stable.
 - Field allowlists, source labels and secret scans are technical safeguards. They do not establish redistribution rights. Review [MLB's data notice](https://gdx.mlb.com/components/copyright.txt), [MLB's terms](https://www.mlb.com/official-information/terms-of-use), [FanGraphs terms](https://www.fangraphs.com/about/terms-of-service) and other providers' conditions before relying on the data for wider distribution or commercial use. Document any written permissions privately and replace sources that lack suitable rights.
 - Check [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) when scaling. No domain purchase or DNS changes are planned. If a custom domain is approved later, add it to this project, update verification and canonical URLs, preserve fragments and verify HTTPS and redirects.
+
+## December 18 release checkpoint
+
+The publisher on main went from `181c424` (release 48) to `b64abf2` (release 49) to `0b58276` (release 50). All three reused the verified December 18 snapshot. The refresh marker matched 19:12:07 UTC for 609 domestic and 13 international free agents. The forecast archive covers 90 signing and 662 trade forecasts across 30 clubs. These counts describe modeled subsets.
+
+Verification after release 50
+
+- HTTPS index, headers, private-path protections, refresh marker and 19 data scripts passed. The read-only daily audit confirmed six private versions, ten tracked arrivals with no review flags, 7,829 offer profiles and 118 historical packages. Two dated boards were present. No deal had an eligible prior board.
+- Chrome, Firefox and WebKit passed a blocked data script and Retry, then confirmed keyboard navigation and links on 37 script-free pages over HTTPS. All three browsers verified the ranking toggle and Boston across player changes and history. Chrome also verified mobile profile continuity, appearance and scrolling. The local release candidate passed 46 automated accessibility states. Real-device and assistive technology testing remain open.
+- Chrome market medians were 1,798 ms fresh and 1,188 ms reload over three contexts. All six ordered board digests matched release 49 on the same snapshot (`dc9abcc230ac79c59a71`). See [paired runs](refinement.md#paired-cpu-replay) for the controlled comparison.
+
+From the dev checkout with local browser dependencies, check the public build without writing to the publisher. The network interruption applies only inside the isolated browser.
+
+```powershell
+node research/check_timing.cjs --live
+node research/check_startup.cjs --live
+node research/check_directory.cjs --live
+node research/check_lab.cjs --live
+node research/check_ui.cjs --live
+```
+
+Timing and lab checks assume the current market and named test fixtures are populated. Revisit player eligibility after a new season. If release 50 needs rollback, use the prior verified release 49 deployment in Pages, verify the public marker again and prepare a corrective dev-to-main PR. Never overwrite a dated capture to repair a UI regression.
