@@ -88,5 +88,10 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", help="Also compare the public HTTPS refresh timestamp")
     parser.add_argument("--before-dispatch", action="store_true",
                         help="Morning diagnostic only. Allow the previous Pacific day before the scheduled run.")
+    parser.add_argument("--coverage", action="store_true", help="Summarize dated private coverage and affiliate reports")
     args = parser.parse_args()
-    print(json.dumps(run(args.data, args.live, before_dispatch=args.before_dispatch), indent=2))
+    evidence = run(args.data, args.live, before_dispatch=args.before_dispatch)
+    if args.coverage:
+        from coverage_report import diagnostic
+        evidence["coverage"] = diagnostic(args.data, evidence["day"])
+    print(json.dumps(evidence, indent=2))

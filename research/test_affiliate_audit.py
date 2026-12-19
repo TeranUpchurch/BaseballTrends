@@ -53,6 +53,8 @@ class AffiliateTests(unittest.TestCase):
     def test_union_and_zero_value(self):
         audit = reconcile(self.data, self.folder)
         self.assertEqual(audit["multiple_parents"], 1)
+        self.assertEqual(audit["multiple_resolved_one"], 1)
+        self.assertEqual(audit["conflicting_current"], 0)
         self.assertEqual(audit["status"], {"listed": 1})
         self.assertEqual(
             audit["teams"][501],
@@ -73,3 +75,10 @@ class AffiliateTests(unittest.TestCase):
         self.write("completed", {"asOf": "2025-02-01"})
         with self.assertRaises(ValueError):
             reconcile(self.data, self.folder)
+
+    def test_conflicting_two_way_roles(self):
+        p = self.data["players"][0]
+        self.data["players"].append(dict(p, role="Starter", org=111, members=[111]))
+        audit = reconcile(self.data, self.folder)
+        self.assertEqual(audit["multiple_resolved_one"], 0)
+        self.assertEqual(audit["conflicting_current"], 1)

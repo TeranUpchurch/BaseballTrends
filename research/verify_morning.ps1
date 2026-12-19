@@ -28,7 +28,7 @@ try {
     StartedInWindowToday=$ran
     ResumeEvidencePacific=$wake
 } | Format-List
-$arguments = @('-B', (Join-Path $PSScriptRoot 'verify_daily.py'))
+$arguments = @('-B', (Join-Path $PSScriptRoot 'verify_daily.py'), '--coverage')
 if ((Get-Date) -lt $dispatch) { $arguments += "--before-dispatch" }
 if ($Data) { $arguments += @('--data', $Data) }
 if ($Live) { $arguments += '--live' }

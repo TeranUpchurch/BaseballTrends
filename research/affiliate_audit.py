@@ -92,8 +92,15 @@ def reconcile(snapshot, stage):
     groups = {}
     for (level, role, metric), n in sorted(coverage.items()):
         groups.setdefault(f"{level}/{role}", {})[metric] = n
+    # Multiple source rosters can legitimately overlap after a move. Count unique
+    # current organizations per identity across all roles in the final directory.
+    assigned = {pid: {p["org"] for p in rows if p["org"] is not None}
+                for pid, rows in profiles.items()}
     return {
         "day": day,
+        "conflicting_current": sum(len(clubs) > 1 for clubs in assigned.values()),
+        "multiple_resolved_one": sum(len(clubs) > 1 and len(assigned[pid]) == 1
+                                     for pid, clubs in membership.items()),
         "teams": affiliates,
         "status": status,
         "multiple_parents": sum(len(v) > 1 for v in membership.values()),

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from coverage_report import SLUGS, alerts, check_rosters, record, summarize
+from coverage_report import SLUGS, alerts, check_rosters, diagnostic, record, summarize
 
 
 def snapshot():
@@ -97,3 +97,25 @@ class Coverage(unittest.TestCase):
                 self.assertNotIn("Private test name", path.read_text(encoding="utf8"))
                 if path.suffix == ".json":
                     self.assertEqual(json.loads(path.read_bytes()), summarize(data))
+
+    def test_diagnostic_requires_dated_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = snapshot()
+            day = data["dates"][-1]
+            self.assertEqual(diagnostic(root, day)["profiles"]["status"], "unavailable")
+            record(data, root)
+            report = diagnostic(root, day)
+            self.assertEqual(report["profiles"]["status"], "limited history")
+            self.assertIsNone(report["profiles"]["change"])
+            self.assertEqual(report["affiliates"]["status"], "unavailable")
+            target = root / "affiliate-audits" / (day + "-affiliates.json")
+            target.parent.mkdir()
+            audit = dict(day=day, teams={"1":{"season_ids":2}}, status={"listed":2},
+                         multiple_parents=1, multiple_resolved_one=1, conflicting_current=0)
+            target.write_text(json.dumps(audit))
+            self.assertEqual(diagnostic(root, day)["affiliates"]["status"], "no flags")
+            target.write_text(json.dumps(dict(audit, conflicting_current=1)))
+            self.assertEqual(diagnostic(root, day)["affiliates"]["status"], "review")
+            target.write_text(json.dumps(dict(audit, day="2000-03-10")))
+            self.assertEqual(diagnostic(root, day)["affiliates"]["status"], "unavailable")
