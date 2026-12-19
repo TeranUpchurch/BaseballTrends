@@ -8,8 +8,12 @@ import math
 from pathlib import Path
 import sqlite3
 import subprocess
+import time
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 
-from refresh_daily import SLUGS, download_all, next_data, pacific_today
+from fetch_current import fetch
+from refresh_daily import SLUGS, next_data, pacific_today
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = ("combined", "control", "package", "glove", "winter", "scout", "signals", "committee", "base")
@@ -131,9 +135,48 @@ def select(row, keys):
     return {k: row.get(k) for k in keys.split()}
 
 
+def throttle_until(header, now):
+    """Retry-After may be seconds or an HTTP date. Back off at least two minutes."""
+    value = (header or "").strip()
+    try:
+        when = now + int(value) if value.isdecimal() else parsedate_to_datetime(value).timestamp()
+        return max(now + 120, when)
+    except (TypeError, ValueError, OverflowError, OSError):
+        return now + 120
+
+
+def download_depth(folder):
+    """Pace this source as one queue. Preserve completed files and cooldown across retries."""
+    marker = folder / ".depth-retry-after"
+    remaining = [(f"depth-{club}.html", "https://www.fangraphs.com/roster-resource/depth-charts/" + slug)
+                 for club, slug in SLUGS.items() if not (folder / f"depth-{club}.html").is_file()]
+    for index, job in enumerate(remaining):
+        if index:
+            time.sleep(2)
+        if marker.is_file():
+            delay = math.ceil(float(marker.read_text(encoding="ascii")) - time.time())
+            if delay > 300:
+                raise RuntimeError(f"Depth charts paused by source. Retry in {delay} seconds.")
+            if delay > 0:
+                time.sleep(delay)
+        try:
+            error = fetch(folder, job, propagate_throttle=True)
+        except HTTPError as exc:
+            if exc.code != 429:
+                raise
+            exc.close()
+            now = time.time()
+            until = throttle_until(exc.headers.get("Retry-After") if exc.headers else None, now)
+            temp = marker.with_suffix(".part")
+            temp.write_text(str(until), encoding="ascii")
+            temp.replace(marker)
+            raise RuntimeError(f"{job[0]}: HTTP 429. Pause depth charts for {math.ceil(until-now)} seconds.") from exc
+        if error:
+            raise RuntimeError(error)
+
+
 def inputs(snapshot, stage, folder):
-    download_all(folder, [(f"depth-{club}.html", "https://www.fangraphs.com/roster-resource/depth-charts/" + slug)
-                          for club, slug in SLUGS.items()])
+    download_depth(folder)
     clubs = {}
     season = snapshot["season"]
     for club in SLUGS:

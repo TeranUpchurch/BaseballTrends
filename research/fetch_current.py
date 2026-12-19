@@ -5,7 +5,7 @@ import json
 import time
 import ssl
 import subprocess
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -55,7 +55,7 @@ def feeds():
         day = end + timedelta(days=1)
 
 
-def fetch(cache, item):
+def fetch(cache, item, *, propagate_throttle=False):
     name, url = item
     dest = cache / name
     if dest.exists():
@@ -85,6 +85,8 @@ def fetch(cache, item):
             temp.replace(dest)
             return
         except Exception as error:
+            if propagate_throttle and isinstance(error, HTTPError) and error.code == 429:
+                raise
             if attempt == 2:
                 return f"{name}: {error}"
             time.sleep(2 ** attempt)
