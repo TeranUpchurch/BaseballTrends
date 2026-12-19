@@ -177,3 +177,9 @@ Run research/qa_site.py with --suite clubfits for exact comparisons and failure 
 ### December 18 candidate
 
 A 39,133-byte gzip transfer (82,420 raw bytes) covers 152 players and 30 clubs. Six alternating direct/indexed pairs in fresh 390 x 844 Chrome contexts used 4x CPU slowdown, 100 ms latency and 10/2 Mbps after the neutral market loaded. Measured from the change event through two animation frames after rendering. First club median fell from 1,722 to 354 ms (79%), second from 498 to 170 ms (66%). All 12 selections improved with identical player order and scores. These are local simulated interaction measurements, separate from startup and real device timings. The neutral and Boston CSV downloads each matched direct scoring byte for byte.
+
+### Release 53 public checks
+
+On December 18 the public export matched c4a5d83. The public club file passed checksum and dimension checks. The public timestamp matched the archive, with six private model versions, 90 free-agent forecasts, 662 trade forecasts, 7,829 offer profiles and 10 verified arrivals. Security headers and private-path denials passed.
+
+Three fresh 390 x 844 Chrome sessions at 4x CPU slowdown on the actual network started on the neutral market. No club file was requested before selection. First selection took 425 ms (Boston), 276 ms (Milwaukee) and 329 ms (Los Angeles Dodgers). Switching to Seattle took 357, 389 and 352 ms. Clearing took 154, 144 and 148 ms. Each session fetched the file once, used all 152 indexed rows, and showed no overflow or page exceptions. This small smoke sample uses different network conditions and clubs from the paired candidate benchmark.

@@ -4,13 +4,13 @@
 
 ## Current release · December 18
 
-[Live site](https://baseballtrends.pages.dev/) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Script-free directory](https://baseballtrends.pages.dev/teams) · [Release 52](https://github.com/TeranUpchurch/BaseballTrends/pull/52)
+[Live site](https://baseballtrends.pages.dev/) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Script-free directory](https://baseballtrends.pages.dev/teams) · [Release 53](https://github.com/TeranUpchurch/BaseballTrends/pull/53)
 
-Public release and publisher checkout match `4bb6041` on the December 18 snapshot completed at 19:12 UTC. [Release checks](docs/launch.md#december-18-startup-release) · [Mobile timing](docs/refinement.md#release-52-public-timing) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
+Public release and publisher checkout match `c4a5d83` on the December 18 snapshot completed at 19:12 UTC. [Release checks](docs/launch.md#december-18-startup-release) · [Mobile timing](docs/refinement.md#release-52-public-timing) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
 
 1. **Next scheduled refresh.** [December 18 diagnosis and wake timer](docs/launch.md#morning-refresh-timing). The PC was asleep at 07:00 Pacific. The wake task is registered on the publisher. Windows reported Ready with WakeToRun enabled for December 19 at 06:50:50 Pacific. The December 18 archive and live marker matched. An actual overnight run remains unverified. Check Windows wake, scheduler dispatch, archive and public marker separately on the next cycle.
 2. **Prospective evaluation.** Preserve all six private forecast versions. Check new signing evidence and trade agreement dates. Grade a package only against a board frozen before the agreement. Six captures contain two distinct boards. All 118 historical packages still lack a qualifying prior board. No agreement reviews were pending on December 18.
-3. **User experience.** [Release 52](docs/refinement.md#release-52-public-timing) measured 5.91 s fresh and 2.46 s reload under simulated mobile constraints. The [on-demand club index](docs/refinement.md#on-demand-club-rankings) matched all 4,560 December 18 results. Simulated first and second club medians fell from 1,722 to 354 ms and 498 to 170 ms respectively. Next, verify live delivery and mobile hardware before extending coverage.
+3. **User experience.** [Release 52](docs/refinement.md#release-52-public-timing) measured 5.91 s fresh and 2.46 s reload under simulated mobile constraints. The [on-demand club index](docs/refinement.md#on-demand-club-rankings) matched all 4,560 December 18 results. Simulated first and second club medians fell from 1,722 to 354 ms and 498 to 170 ms respectively. Live first-club median was 329 ms over three fresh sessions with 4x CPU slowdown. Next, measure on mobile hardware and profile mixed MLB/MiLB lists before extending coverage.
 
 ## Research record
 
