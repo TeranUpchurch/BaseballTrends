@@ -11,6 +11,9 @@ const assert=require("node:assert/strict");
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
     await p.goto((process.env.BT_TEST_BASE||"http://127.0.0.1:53325/")+"#trade");
+    // Navigation can finish before the trade route has loaded its valuation inputs.
+    await p.getByLabel("Team 1",{exact:true}).waitFor();
+    assert(await p.evaluate(()=>!snapshot.peerAssets),"Trade form appeared before valuations loaded");
     const [a,b,name]=await p.evaluate(()=>{
       const terms=snapshot.office.terms;
       const tradeable=players.filter(q=>q.org&&q.discoverable&&!q.free&&q.level==="MLB");
