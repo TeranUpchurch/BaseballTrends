@@ -54,14 +54,20 @@ $settings = New-ScheduledTaskSettingsSet -WakeToRun -MultipleInstances IgnoreNew
     New-TimeSpan -Minutes ($duration + 2))
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal
 
+$registration = @{ TaskName = $name; InputObject = $task }
 if ($Mode -eq 'Install') {
     if ($PSCmdlet.ShouldProcess($name, 'Register a local wake timer at 06:50 Pacific')) {
         # Never replace an existing task.
-        Register-ScheduledTask -TaskName $name -InputObject $task -Confirm:$false | Out-Null
+        Register-ScheduledTask @registration | Out-Null
     }
     return
 }
 if ($Mode -eq 'Test') {
+    # Check the same arguments as Install without invoking the cmdlet.
+    $parameters = (Get-Command Register-ScheduledTask).Parameters
+    foreach ($key in $registration.Keys) {
+        if (-not $parameters.ContainsKey($key)) { throw "Unsupported registration parameter: $key" }
+    }
     if (-not (Test-Path -LiteralPath $action.Execute -PathType Leaf) -or
         $task.Actions.Count -ne 1 -or $task.Actions[0].Arguments -notlike '*-Mode Hold' -or
         ([datetime]$task.Triggers[0].StartBoundary).ToString('HH:mm') -ne '06:50' -or
