@@ -41,8 +41,13 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.waitForSelector("#list .line");
     assert.equal(await cached(),count);
     await page.selectOption("#target","111");
-    assert.equal(await cached(),0);
+    await page.waitForSelector(".work:not([aria-busy]) #list .line");
+    assert.equal(await cached(),count);
     assert(await page.evaluate(()=>lastRows.some(r=>r.score!=null)&&lastRows.every(r=>r.org===111)));
+    const teamCSV=await csv();
+    await page.evaluate(()=>{clubFits=new Map();render()});
+    assert.equal(await cached(),0);
+    assert((await csv()).equals(teamCSV),"Different team CSV contents");
     await page.selectOption("#target","");
     assert.equal(await cached(),count);
     for(const [id,value] of [["scope","mlb"],["basis","acquisitions"]]){

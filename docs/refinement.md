@@ -108,7 +108,7 @@ Next, instrument data unpacking, percentile lookup, board scoring and first rend
 
 ### Mobile startup and default market leaders
 
-**Status** · Local development build, December 18. No deployment. This change speeds up the free-agent market's default board. A user opening a custom team or another tool still gets live calculations.
+**Status** · Shipped in release 52, December 18. This change speeds up the free-agent market's default board. A user opening a custom team or another tool still gets live calculations.
 
 The local profiling runner instruments a disposable Pages export. It serves gzip-compressed data scripts with cache headers and adds performance marks around data unpacking, route setup, controls, scoring, rendering and the two-frame layout estimate. The measurement ends before checks expand every row. The December 13 fixture took a median 4,262 ms to score on a fresh simulated mobile visit, versus 808 ms for unpacking. A slower connection still has to transfer the player data.
 
@@ -148,3 +148,32 @@ The existing packer represents a numeric column as integers with a shared decima
 | With lookup and shorter exact integers | 15,430,379 | 3,845,391 |
 
 The paired mobile study above isolated the leader lookup before this encoding change. No additional speed gain is inferred from bytes alone. Next, measure on physical hardware with a constrained connection and check first interaction after changing club or basis. Preserve full precision, atomic startup, working deep links and cold CSV export. The original calculation remains available by omitting `marketLeaders` from the export.
+
+### Release 52 public timing
+
+Same December 18 data, same public host and constrained Chrome settings described above. Three fresh contexts with one reload each, using `node research/check_timing.cjs --live --constrained`. The earlier and later samples were taken at different times. Use the paired local experiment to isolate browser scoring cost.
+
+| Median | Release 50 | Release 52 |
+|---|---:|---:|
+| Fresh results | 9,869 ms | 5,907 ms |
+| Reload results | 6,606 ms | 2,458 ms |
+| Fresh data transfer | 3,808,223 B | 3,738,011 B |
+| Last fresh data response | 3,795 ms | 3,729 ms |
+
+All six release 52 loads reproduced `dc9abcc230ac79c59a71` and 152 market leaders. Retry after blocking one data script, navigation, palette and scrolling passed. No hardware-specific claim follows from a desktop simulation.
+
+In separate fresh contexts at 390 × 844 and 4× CPU slowdown, time from the target selector change through two animation frames was 1,638 ms for Boston, 1,600 ms for Milwaukee and 1,755 ms for the Dodgers. Returning to all clubs took 167, 141 and 164 ms respectively. Each case returned all 152 players without horizontal overflow. Next compare the cost of a compact per-club score index with on-demand calculation. Require faster selection without a material regression to the initial market or changes to custom profile calculations.
+
+A read-only sizing experiment on the December 18 publisher snapshot reused WideFit with the latest organization membership and all metrics. For each of 152 eligible players, compare the highest full-precision score across the 30 clubs with the default winner. Every maximum agreed. Standalone Node gzip of JSON containing club order and the 152 rows of player offsets and 30 scores was 38,578 bytes (82,409 raw). The winners-only array measured 1,867 gzip bytes by the same method. These are isolated data sizes, not network timings. No matrix was shipped. Prototype a content-addressed optional download only on first club selection and benchmark against local scoring, including offline recovery and stale-request races.
+
+## On-demand club rankings
+
+The daily export uses the same WideFit scorer for the default best club and every individual club. Only the small leader list and the asset reference ship at startup. Selecting a market club requests one hash-checked file shared by subsequent selections. A newer selection supersedes a pending one. Missing, corrupt or slow responses fall back to direct scoring after at most 850 ms of network wait under normal foreground conditions.
+
+Only eligible MLB free agents on the current unweighted full-system profile use the shortcut. Other players and custom comparisons still use direct scoring. Expanded reports and CSVs calculate full underlying evidence on demand. No private forecasts enter the index.
+
+Run research/qa_site.py with --suite clubfits for exact comparisons and failure injection, --suite leaders for downloadable CSV checks and --suite clubtime for paired Chrome timing. On the December 13 fixture, Chrome, Firefox and WebKit each matched 4,650 rows across 30 clubs, including gaps and peer counts. No index request preceded club selection.
+
+### December 18 candidate
+
+A 39,133-byte gzip transfer (82,420 raw bytes) covers 152 players and 30 clubs. Six alternating direct/indexed pairs in fresh 390 x 844 Chrome contexts used 4x CPU slowdown, 100 ms latency and 10/2 Mbps after the neutral market loaded. Measured from the change event through two animation frames after rendering. First club median fell from 1,722 to 354 ms (79%), second from 498 to 170 ms (66%). All 12 selections improved with identical player order and scores. These are local simulated interaction measurements, separate from startup and real device timings. The neutral and Boston CSV downloads each matched direct scoring byte for byte.

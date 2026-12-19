@@ -152,7 +152,7 @@ def shard_assets(output, name, records, count):
     return paths
 
 
-def market_leaders(snapshot):
+def market_index(snapshot):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
     fields = ("id", "members", "free", "discoverable", "role", "level", "performanceYear",
@@ -161,19 +161,26 @@ def market_leaders(snapshot):
         payload[kind] = [{k: p[k] for k in fields if k in p} for p in snapshot[kind]]
     raw = subprocess.check_output(["node", str(ROOT / "research/market_leaders.cjs")],
                                   input=encoded(payload).encode(), timeout=90)
-    leaders = json.loads(raw)
-    seen = set()
-    clubs = set(map(int, snapshot["orgs"]))
-    for index, club, score in leaders:
+    result = json.loads(raw)
+    clubs = result["clubs"]
+    if (any(type(c) is not int for c in clubs)
+            or sorted(clubs) != sorted(map(int, snapshot["orgs"]))):
+        raise ValueError("Invalid market club list")
+    leaders, rows, seen = [], [], set()
+    for index, club, scores in result["rows"]:
         if (type(index) is not int or not 0 <= index < len(payload["players"]) or index in seen
                 or type(club) is not int or club not in clubs
-                or type(score) not in (float, int) or not 0 <= score <= 100):
+                or not isinstance(scores, list) or len(scores) != len(clubs)
+                or any(v is not None and (type(v) not in (float, int) or not 0 <= v <= 100)
+                       for v in scores) or scores[clubs.index(club)] is None):
             raise ValueError("Invalid market leader")
         subject = payload["players"][index]
         if not subject.get("free") or subject.get("level") != "MLB" or subject.get("discoverable") is False:
             raise ValueError("Invalid market leader eligibility")
         seen.add(index)
-    return leaders
+        leaders.append([index, club, scores[clubs.index(club)]])
+        rows.append([index, *scores])
+    return leaders, [clubs, rows]
 
 
 def render(snapshot, *, cloudflare=False):
@@ -199,7 +206,13 @@ def render(snapshot, *, cloudflare=False):
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
     if models and any(p.get("free") and p.get("level") == "MLB" for p in snapshot["players"]):
-        meta["marketLeaders"] = market_leaders(snapshot)
+        leaders, matrix = market_index(snapshot)
+        meta["marketLeaders"] = leaders
+        if leaders:
+            raw = encoded(matrix).encode()
+            path = f"data-clubfits-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+            output[path] = raw
+            meta["clubFitAsset"] = path
     if models:
         assets={}
         for key in ("landing","exchange","strategy","forecast"):

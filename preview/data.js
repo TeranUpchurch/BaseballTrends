@@ -21,8 +21,8 @@ function unpackRows(block){
 }
 
 // The exporter names supplemental assets by content, not by a moving "latest" URL.
-async function readAsset(path){
-  const response=await fetch(path,{credentials:"omit",signal:AbortSignal.timeout(25000)});
+async function readAsset(path,timeout=25000){
+  const response=await fetch(path,{credentials:"omit",signal:AbortSignal.timeout(timeout)});
   if(!response.ok)throw Error("Asset request failed");
   const raw=await response.arrayBuffer();
   const hash=await crypto.subtle.digest("SHA-256",raw);
