@@ -850,11 +850,43 @@ $("swapClubs").addEventListener("click",()=>{
   page=0;chosen=null;render();
 });
 $("findPlayer").addEventListener("click",()=>$("search").focus());
+// Align the selected report or row below the sticky header. Very long
+// boards refine offscreen row heights while scrolling. Follow only those
+// initial size changes and give control back on the first user input.
+let stopReportJump;
+function focusReportTarget(target,block){
+  stopReportJump?.();
+  target.focus({preventScroll:true});
+  const header=document.querySelector("header");
+  const align=()=>{
+    const top=Math.max(0,header.getBoundingClientRect().bottom)+8;
+    const rect=target.getBoundingClientRect();
+    const desired=block==="start"?top:Math.max(top,(innerHeight+top-rect.height)/2);
+    if(Math.abs(rect.top-desired)>2)scrollBy({top:rect.top-desired,behavior:"instant"});
+  };
+  align();
+  if(!$("list").classList.contains("virtualRows")||!window.ResizeObserver)return;
+  const inputs=new AbortController();
+  const observer=new ResizeObserver(()=>{
+    if(document.activeElement===target)align();
+    else stop();
+  });
+  const timer=setTimeout(stop,1200);
+  function stop(){
+    observer.disconnect();
+    clearTimeout(timer);
+    inputs.abort();
+    stopReportJump=null;
+  }
+  stopReportJump=stop;
+  for(const type of ["pointerdown","touchstart","wheel","keydown"])
+    window.addEventListener(type,stop,{capture:true,passive:true,signal:inputs.signal});
+  observer.observe($("list"));
+}
 $("backToList").addEventListener("click",()=>{
   const line=$("list").querySelector('[aria-pressed="true"]');
   if(!line)return jumpToResults();
-  line.focus({preventScroll:true});
-  line.scrollIntoView({block:"center"});
+  focusReportTarget(line,"center");
 });
 $("clearFilters").addEventListener("click",()=>clearFilters());
 $("position").addEventListener("change",()=>{
@@ -975,8 +1007,8 @@ function selectionPrompt(){
 
 // One immutable snapshot carries both the default leaders and their source rows.
 // Keep the full breakdown on demand. Custom rankings always use the live engine.
-const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score])=>
-  [snapshot.players[index],{org,score}]));
+const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score,preview])=>
+  [snapshot.players[index],{org,score,preview}]));
 function defaultMarket(){
   return view==="market"&&dateIndex===latestDate&&preset==="complete"&&
     $("basis").value==="system"&&$("scope").value==="all"&&!combinedMode&&!returnMode()&&
@@ -1210,6 +1242,9 @@ function render(){
   const pages=Math.max(1,Math.ceil(lastRows.length/size));
   $("paging").hidden=all||pages<=1;
   $("list").classList.toggle("continuous",all);
+  // Keep modest lists at their actual height. Estimating them makes the
+  // last rows shift under a tap when WebKit first paints the report.
+  $("list").classList.toggle("virtualRows",all&&lastRows.length>1000);
 
   const pinned=view==="player"&&boardVisits.get(history.state?.boardVisit)?.preferences?.club;
   if(!restoreRow&&pinned)restoreRow={club:pinned};
@@ -1282,8 +1317,7 @@ function render(){
       rememberPick(row);
       chosen=start+i;showDetail();countActivity("profile");
       if(window.matchMedia("(max-width:850px), (max-height:599px)").matches){
-        $("inspect").focus({preventScroll:true});
-        $("inspect").scrollIntoView({block:"start"});
+        focusReportTarget($("inspect"),"start");
       }
     }, "line");
     line.setAttribute("aria-label","Inspect "+(view==="player"?orgs[row.org]:p.name)+
@@ -1355,8 +1389,8 @@ function render(){
     list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     prepareReport(first.player);
     const observer=new IntersectionObserver(entries=>{
-      if(observer===pendingReport&&entries.some(e=>e.isIntersecting))showDetail();
-    },{rootMargin:"600px 0px"});
+      if(observer===pendingReport&&entries.some(e=>e.isIntersecting&&e.intersectionRatio>=0.25))showDetail();
+    },{threshold:0.25});
     pendingReport=observer;
     observer.observe($("inspect"));
   }else showDetail();
@@ -1524,10 +1558,12 @@ function percentileTable(row,names,units,groupNames,display,indices){
   const head=table.createTHead().insertRow();
   for(const n of ["Metric","Player","Club","Gap"])head.append(element("th",n));
   const body=table.createTBody();
-  const rawUnits=units.split("|");
-  names.split("|").forEach((n,i)=>{
-    if(indices&&!indices.has(i))return;
-    const r=body.insertRow(),unit=rawUnits[i];
+  const rawUnits=units.split("|"),labels=names.split("|");
+  // Only translate the metrics in the section that was actually opened.
+  for(const i of indices??labels.keys()){
+    const col=row.columns?.[i];
+    const n=col?statTitle(col.key,row.player.role):labels[i];
+    const r=body.insertRow(),unit=col?metricUnit(col.key,row.player.role):rawUnits[i];
     const h=element("th",groupNames[i]?groupNames[i]+" · "+n:n);
     h.scope="row";
     const sub=element("small");h.append(sub);r.append(h);
@@ -1550,7 +1586,7 @@ function percentileTable(row,names,units,groupNames,display,indices){
       distance.style.left=Math.min(a,b)+"%";distance.style.width=Math.abs(a-b)+"%";
     };
     display.tables.push(paint);paint();
-  });
+  }
   return table;
 }
 
@@ -1565,6 +1601,17 @@ function reportStats(p){
     const stat=element("div");stat.append(element("small",label),element("strong",value));quick.append(stat);
   }
   return quick;
+}
+function fitHighlights(highlights,openSlice){
+  const overview=element("div",null,"fitBrief");
+  highlights.forEach((slice,i)=>{
+    const card=openSlice?button("",()=>openSlice(slice)):element("div",null,"fitPreview");
+    card.append(element("small",i?"Biggest difference":"Closest match"),
+      element("strong",WideFit.labels[slice.key]),
+      element("span",slice.score.toFixed(1)+" fit · "+(slice.indices?.length??slice.count)+" metrics"+(openSlice?" ↓":"")));
+    overview.append(card);
+  });
+  return overview;
 }
 function prepareReport(player){
   $("detailTabs").replaceChildren();
@@ -1698,6 +1745,45 @@ function reportStatistics(p,row){
   return statistics;
 }
 
+// Use only the already loaded role and its existing system/acquisition
+// indexes. A new selection invalidates this work. No requests or DOM writes.
+function warmNearbyReports(row){
+  if(!window.requestIdleCallback||!row?.expand||!defaultMarket()||document.hidden)return;
+  const intent=peerIntent,role=row.player.role;
+  const nearby=[];
+  const end=$("list").lastElementChild?.dataset.index;
+  for(let i=chosen+1;i<=Number(end)&&nearby.length<2;i++){
+    const other=lastRows[i];
+    if(other.expand&&other.player.role===role)nearby.push(other);
+  }
+  if(!nearby.length)return;
+  function* columns(){
+    const system=getGroups(row.player).shared;
+    const acquired=getGroups(row.player,"acquisitions").shared;
+    for(const {player,org} of nearby){
+      const club=system.get(org),recent=acquired.get(org);
+      for(const key of metricKeys(player)){
+        if(Number.isFinite(metricRank(player,key))){
+          club?.cell(key);
+          recent?.cell(key);
+        }
+        yield;
+      }
+    }
+  }
+  const work=columns();
+  let budget=100,attempts=30;
+  function next(deadline){
+    if(peerIntent!==intent||document.hidden||!defaultMarket())return;
+    const start=performance.now();
+    while(deadline.timeRemaining()>2&&performance.now()-start<5){
+      if(work.next().done)return;
+    }
+    budget-=performance.now()-start;
+    if(budget>0&&--attempts>0)requestIdleCallback(next);
+  }
+  requestIdleCallback(next);
+}
 function showDetail(){
   cancelReport();
   peerIntent++;
@@ -1709,6 +1795,11 @@ function showDetail(){
     savedButton(selected.player);
     $("detail").append(reportStats(selected.player));
     if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
+    const leader=marketLeaders.get(selected.player);
+    if(selected.expand&&defaultMarket()&&leader?.preview&&leader.org===selected.org&&leader.score===selected.score){
+      const highlights=leader.preview.map(([key,score,count])=>({key,score,count}));
+      $("detail").append(fitHighlights(highlights));
+    }
     $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
     $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     rememberSelection(selected);
@@ -1742,7 +1833,7 @@ function showDetail(){
   if(row?.transaction)renderTransactionDetail(row,box);
   if(row?.score!=null){
 
-    const [,names,units]=row.columns?["",row.columns.map(c=>statTitle(c.key,p.role)).join("|"),row.columns.map(c=>metricUnit(c.key,p.role)).join("|")]:info(preset,p.role);
+    const [,names,units]=row.columns?["","",""]:info(preset,p.role);
     const groupNames=preset==="blend"?selectedGroups.flatMap(g=>info(g.key,p.role)[1].split("|").map(()=>info(g.key,p.role)[0])):[];
     const contributorIds=row.ids?row.ids:row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
     const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1764,39 +1855,25 @@ function showDetail(){
     if(row.columns){
       header.append(element("small",row.columns.length+" of "+row.count+" metrics · Fit measures similarity, not signing odds."));
       const groups=element("div",null,"fitSlices");
-      const categories=new Map();
-      row.columns.forEach((c,i)=>{
-        if(!categories.has(c.category))categories.set(c.category,[]);
-        categories.get(c.category).push(i);
-      });
-      const slices=Array.from(categories,([key,indices])=>({
-        key,indices,score:100-indices.reduce((sum,i)=>sum+row.gaps[i],0)/indices.length
-      }));
-      const overview=element("div",null,"fitBrief");
-      const ranked=slices.filter(s=>s.indices.length>=3).sort((a,b)=>b.score-a.score);
+      const {slices,highlights}=WideFit.breakdown(row);
       for(const slice of slices){
         const {key:k,indices,score}=slice;
         const part=element("details"),label=element("summary",WideFit.labels[k]+" · "+indices.length);
         if(preset!=="complete")part.open=true;
         label.append(element("strong",score.toFixed(1)));label.style.setProperty("--fit",score+"%");part.append(label);
         part.ontoggle=()=>{
-          if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,display,new Set(indices)));
+          if(part.open&&part.childElementCount===1)part.append(percentileTable(row,names,units,groupNames,display,indices));
         };
         groups.append(part);
         slice.part=part;
       }
-      if(ranked.length>1&&ranked[0].score.toFixed(1)!==ranked.at(-1).score.toFixed(1)){
-        for(const [slice,label] of [[ranked[0],"Closest match"],[ranked.at(-1),"Biggest difference"]]){
-          const link=button("",()=>{
-            slice.part.open=true;
-            const target=slice.part.querySelector("summary");
-            target.focus({preventScroll:true});
-            target.scrollIntoView({block:"center"});
-          });
-          link.append(element("small",label),element("strong",WideFit.labels[slice.key]),
-            element("span",slice.score.toFixed(1)+" fit · "+slice.indices.length+" metrics ↓"));
-          overview.append(link);
-        }
+      if(highlights.length){
+        const overview=fitHighlights(highlights,slice=>{
+          slice.part.open=true;
+          const target=slice.part.querySelector("summary");
+          target.focus({preventScroll:true});
+          target.scrollIntoView({block:"center"});
+        });
         header.querySelector(".basisScores").after(overview);
       }
       box.prepend(header,groups);
@@ -1914,6 +1991,7 @@ function showDetail(){
   const preferred=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
   const match=panes.findIndex(([label])=>label===preferred);
   choose(unmeasured?(seasonStatus(p)==="line"?1:panes.length-1):match>=0?match:view==="roster"?1:0);
+  warmNearbyReports(selected);
 
 }
 

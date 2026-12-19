@@ -4,13 +4,24 @@
 
 ## Current release · December 19
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 59](https://github.com/TeranUpchurch/BaseballTrends/pull/59)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 60](https://github.com/TeranUpchurch/BaseballTrends/pull/60)
 
-The public site serves the December 19 snapshot completed at 15:00 UTC. Release 59 includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
+The public site serves the December 19 snapshot completed at 15:00 UTC. Release 60 (44ad4f7) includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
 
 1. **Next scheduled refresh.** December 19's wake task ran at 06:50:50 Pacific, completed with result 0 and returned to Ready by 07:25. No sleep boundary was observed. Staging began at 06:59:15. [Depth chart throttling](docs/launch.md#depth-chart-throttling) stopped the original archive after 28 clubs. The paced queue recovered the two missing inputs. Verify the next unattended archive, delivery and an actual resume separately.
 2. **Prospective evaluation.** Verified 90 free agents, 662 trade candidates, 30 clubs and six private forecast versions. Eleven international signings reviewed with no pending events. Seven captures contain three distinct boards. All 118 historical packages lack a qualifying pre-agreement board. No agreement dates await review. Preserve every dated board and grade only eligible outcomes.
-3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.22 s to the list and 1.40–1.64 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. Next, check the first-frame outlier and repeat reliever cost on real devices when available.
+3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.23 s to the list and 1.35–1.62 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. The [cold-launch control](docs/refinement.md#release-60-and-cold-launch-checks) reproduced slow previews across roles. Next, measure a real handset from first navigation through selection, including repeated relievers. Preserve immediate access and report cold and settled taps separately.
+
+## Current work · mobile report switching
+
+- [x] Rechecked the December 19 archive and live timestamp at 09:48 Pacific. No subsequent overnight cycle has occurred. Keep December 20's unattended refresh check open.
+- [x] Reproduced a long-list selection with the name 355 pixels above the viewport, and a starter selection that fetched the default hitter comparisons as well. Measuring only two animation frames missed both problems.
+- [x] [Final paired timing](docs/refinement.md#switching-results-on-december-19) on the December 19 snapshot. At 10 Mbps, repeat reliever visibility fell from 114 to 77 ms on the default ten and 1,027 to 69 ms on All. No missed names across 570 expanded-list repeat selections on two network profiles. The full hitter tabs take 0.39–0.43 s longer because an unrelated hitter download no longer starts while approaching a pitcher. Hitter previews arrived earlier. Keep this tradeoff under review.
+- [x] Preview cards match all 545 qualifying market leaders. They add 4,977 bytes to the local gzip startup export. No tied, unqualified or different-club highlights are shown. Chrome matched all 601 Fit, Stats and Bio & pay panels including expanded sections and 18,030 scores. Regression fixtures now distinguish separate measurements with the same player ID.
+- [x] Recorded WebKit changing the player underneath a tap when it replaced estimated row heights. Measure boards with up to 1,000 rows directly. Keep virtual rendering for larger lists and check focus return on organization targets. Direct WebKit navigation passed.
+- [x] December 19 matched reviews remain in collection. No eligible free-agent signing, winter package or pre-agreement trade board justifies changing a public model.
+- [x] Chrome, Firefox and WebKit matched the full candidate against release 60, including all 601 domestic panel digests, 545 category pairs, 18,030 club scores per engine, navigation, keyboard, touch, trade offers and recovery. No changes to public prediction models.
+- [ ] Verify delivery and compare cold taps on a physical handset. Prioritize reducing time to full hitter data without a speculative default-role download. Check the next unattended archive after December 20's schedule.
 
 ## Research record
 

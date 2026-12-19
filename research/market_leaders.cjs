@@ -20,7 +20,11 @@ for(const [index,p] of snapshot.players.entries()){
   const club=wide.best(groups,p,{},null);
   if(!club)continue;
   // Match the detail view's exact arithmetic, including self-exclusion.
-  const scores=clubs.map(org=>wide.match(p,org,groups,{})?.score??null);
-  if(scores[clubs.indexOf(club)]!=null)rows.push([index,club,scores]);
+  const matches=clubs.map(org=>wide.match(p,org,groups,{}));
+  const leader=matches[clubs.indexOf(club)];
+  if(!leader)continue;
+  const preview=wide.breakdown(leader).highlights.map(slice=>
+    [slice.key,Number(slice.score.toFixed(1)),slice.indices.length]);
+  rows.push([index,club,matches.map(row=>row?.score??null),preview]);
 }
 process.stdout.write(JSON.stringify({clubs,rows}));

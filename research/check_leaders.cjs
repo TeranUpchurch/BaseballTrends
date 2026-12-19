@@ -36,6 +36,21 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.selectOption("#marketRegion","domestic");
     const combined=await board();
     assert(combined.length>expected.length);
+    const highlights=await page.evaluate(()=>{
+      let count=0;
+      for(const row of lastRows){
+        if(!row.expand)continue;
+        const expected=WideFit.breakdown(row.expand()).highlights.map(s=>
+          [s.key,Number(s.score.toFixed(1)),s.indices.length]);
+        const leader=marketLeaders.get(row.player);
+        if(JSON.stringify(leader.preview||[])!==JSON.stringify(expected))
+          throw Error("Wrong market highlight for "+profileKey(row.player));
+        if(expected.length)count++;
+      }
+      return count;
+    });
+    assert(highlights>0);
+    console.log(highlights,"market highlights matched interactive evidence");
     await page.evaluate(()=>{marketLeaders.clear();render()});
     assert.equal(await cached(),0);
     assert(JSON.stringify(await board())===JSON.stringify(combined),"Mixed-market leader mismatch");

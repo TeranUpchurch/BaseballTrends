@@ -5,23 +5,46 @@ const launch=require("./qa_browser.cjs");
 const base=process.env.BT_TEST_BASE;
 assert.equal(new URL(base).hostname,"127.0.0.1");
 
-async function trial(browser,width,height,motion){
+async function trial(browser,width,height,motion,combined=false){
   const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:motion});
   const errors=[];
+  let intended;
   page.on("pageerror",e=>errors.push(e.message));
   page.on("response",r=>{if(r.status()>=400)errors.push(String(r.status())+" "+r.url())});
   try{
-    await page.goto(base+"#market");
-    await page.waitForSelector("body.ready #list .line");
+    const route=combined==="targets"?"target":"market";
+    await page.goto(base+"#"+route);
+    await page.waitForSelector('body.ready[data-section="'+route+'"]');
+    if(combined==="targets"){
+      await page.selectOption("#pool","external");
+      await page.selectOption("#target","111");
+      await page.locator("#levelTabs").getByRole("button",{name:"All levels",exact:true}).tap();
+      await page.waitForFunction(()=>lastRows.length>1000);
+    }else if(combined)await page.selectOption("#marketRegion","domestic");
+    if(motion==="reduce"||combined){
+      await page.selectOption("#pageSize","all");
+      await page.waitForSelector("#list.continuous .line");
+    }
     for(const role of ["Hitter","Starter","Reliever"]){
       const {index,name}=await page.evaluate(role=>{
-        const index=lastRows.findIndex(r=>r.score!=null&&r.player.role===role);
+        const matches=r=>r.score!=null&&r.player.role===role;
+        const index=$("list").classList.contains("virtualRows")?
+          lastRows.findIndex((row,i)=>i>lastRows.length/2&&matches(row)):
+          $("pageSize").value==="all"?lastRows.findLastIndex(matches):lastRows.findIndex(matches);
         return {index,name:lastRows[index].player.name};
       },role);
       const line=page.locator("#list .line").nth(index);
+      intended={role,index,name};
+      // Center the requested row below the sticky nav before a real tap.
+      await line.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      await page.waitForFunction(index=>{
+        const line=document.querySelector('#list .line[data-index="'+index+'"]');
+        const r=line.getBoundingClientRect();
+        return line.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      },index,{timeout:5000});
       await line.tap();
       await page.waitForFunction(name=>document.getElementById("name").textContent===name&&
-        document.querySelector("#detailTabs button"),name);
+        document.querySelector("#detailTabs button"),name,{timeout:8000});
       await page.waitForFunction(()=>{
         const back=document.getElementById("backToList"),r=back.getBoundingClientRect();
         return r.top>=0&&r.bottom<innerHeight&&back.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -29,8 +52,10 @@ async function trial(browser,width,height,motion){
       const tabs=page.locator("#detailTabs");
       for(const label of ["Stats","Bio & pay","Fit"]){
         const button=tabs.getByRole("button",{name:label,exact:true});
+        intended.tab=label;
         await button.tap();
-        assert.equal(await button.getAttribute("aria-pressed"),"true");
+        await page.waitForFunction(label=>[...$("detailTabs").children].some(button=>
+          button.textContent===label&&button.getAttribute("aria-pressed")==="true"),label,{timeout:3000});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       }
       await page.locator("#backToList").tap();
@@ -42,9 +67,13 @@ async function trial(browser,width,height,motion){
       },index,{timeout:5000});
     }
     assert.deepEqual(errors,[]);
-    console.log(width,height,motion,"three touch reports, tab switches and focus returns passed");
+    console.log(width,height,motion,combined==="targets"?"targets":combined?"combined":"MLB","three touch reports, tab switches and focus returns passed");
   }catch(e){
-    console.error(width,height,motion,errors,await page.evaluate(()=>({
+    console.error(width,height,motion,errors,intended,await page.evaluate(()=>({
+      tabTop:$("detailTabs").getBoundingClientRect().top,active:$("detailTabs").querySelector('[aria-pressed=true]')?.textContent,
+      hit:document.elementFromPoint(innerWidth/2,$("backToList").getBoundingClientRect().top+20)?.outerHTML.slice(0,96),
+      header:document.querySelector("header").getBoundingClientRect().bottom,
+      view,pool:$("pool").value,levels:$("levelTabs").textContent,actual:$("name").textContent,chosen,rows:$("list").children.length,role:lastRows[chosen]?.player.role,
       y:scrollY,focus:document.activeElement.id,back:document.getElementById("backToList").getBoundingClientRect().top,
       row:document.querySelector('#list [aria-pressed="true"]')?.getBoundingClientRect().top
     })));
@@ -54,6 +83,8 @@ async function trial(browser,width,height,motion){
 (async()=>{
   const browser=await launch();
   try{
+    await trial(browser,390,844,"reduce","targets");
+    for(const [w,h] of [[320,568],[390,844],[844,390]])await trial(browser,w,h,"no-preference",true);
     for(const motion of ["reduce","no-preference"])
       for(const [w,h] of [[320,568],[390,844],[430,932],[768,1024],[844,390]])await trial(browser,w,h,motion);
   }finally{await browser.close()}

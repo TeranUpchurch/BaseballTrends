@@ -36,6 +36,10 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     assert(second>0&&next>0&&Math.max(second,next)<30);
     const row=i=>page.locator("#list .line").nth(i);
     await row(first).click();
+    assert(await page.evaluate(()=>{
+      const selected=lastRows[chosen],leader=marketLeaders.get(selected.player);
+      return selected.org===leader.org||!document.querySelector(".fitPreview");
+    }),"Displayed another club's highlights");
     await page.waitForSelector("#peerStatus button",{timeout:5000}).catch(async error=>{
       console.error(requests,errors,await page.evaluate(()=>[peerIntent,chosen,location.hash,
         $("peerStatus").textContent,$("peerStatus").hidden,!!snapshot.peerAssets,$("detail").childElementCount]));

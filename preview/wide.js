@@ -39,14 +39,17 @@ const WideFit=(()=>{
   }
   const peersByPlayer=new Map();
   function measurements(p,q,columns,key){
-    const subject=profileKey(p)+"/"+key;
-    if(!peersByPlayer.has(subject)){
+    // Each subject and peer may have multiple measured lines. Reuse only
+    // the actual objects, and retain at most two subjects for comparison.
+    if(!peersByPlayer.has(p)){
       if(peersByPlayer.size>=2)peersByPlayer.delete(peersByPlayer.keys().next().value);
-      peersByPlayer.set(subject,new Map());
+      peersByPlayer.set(p,new Map());
     }
-    const rows=peersByPlayer.get(subject);
-    if(!rows.has(q.id))rows.set(q.id,columns.map(c=>metricRank(q,c.key)));
-    return rows.get(q.id);
+    const profiles=peersByPlayer.get(p);
+    if(!profiles.has(key))profiles.set(key,new WeakMap());
+    const rows=profiles.get(key);
+    if(!rows.has(q))rows.set(q,columns.map(c=>metricRank(q,c.key)));
+    return rows.get(q);
   }
   function similar(p,key,weights){
     const columns=profile(p).filter(c=>key==="complete"||c.category===key);
@@ -139,19 +142,19 @@ const WideFit=(()=>{
     return {shared,columns,nearest,get(org){
       const club=shared.get(org);
       if(!club||groups.has(org))return groups.get(org);
-      const ids=new Set(),peers=new Map();
+      const peers=new Map();
       const cells=columns.map(({key},i)=>{
         const all=club.cell(key);
         const cell=club.members.has(p.id)?all.filter(([id])=>id!==p.id):all;
-        for(const [id,value] of cell){
-          ids.add(id);
-          if(!nearest)continue;
+        // Only neighbor ranking needs a row per peer. Other profiles use
+        // the club columns directly and collect qualifying IDs in match.
+        if(nearest)for(const [id,value] of cell){
           if(!peers.has(id))peers.set(id,{id,count:0,values:Array(columns.length).fill(null)});
           const peer=peers.get(id);peer.values[i]=value;peer.count++;
         }
         return cell;
       });
-      groups.set(org,{columns,cells,ids,nearest,peers:[...peers.values()]});
+      groups.set(org,{columns,cells,nearest,peers:[...peers.values()]});
       return groups.get(org);
     }};
   }
@@ -178,7 +181,8 @@ const WideFit=(()=>{
   }
   function match(p,org,groups,weights){
     const g=groups.get(org);
-    if(!g||g.ids.size<3)return null;
+    // Ordinary groups qualify per metric below, after self-exclusion.
+    if(!g||(g.nearest&&g.peers.length<3))return null;
     const count=g.columns.length;
     const mass=i=>weights[g.columns[i].category]||1;
     let peers;
@@ -199,7 +203,16 @@ const WideFit=(()=>{
       if(peers)cell=cell.filter(([id])=>peers.some(q=>q.id===id));
       if(cell.length<3)return;
       const c=g.columns[i];
-      const avg=cell.reduce((n,[id,v])=>{ids.add(id);return n+v;},0)/cell.length;
+      // Unfiltered shared cells already have an ordered sum. Filtering out
+      // the subject or selecting neighbors produces a new array without it.
+      let sum=cell.total;
+      if(sum===undefined){
+        sum=0;
+        for(const [id,value] of cell){ids.add(id);sum+=value;}
+      }else{
+        for(const entry of cell)ids.add(entry[0]);
+      }
+      const avg=sum/cell.length;
       const gap=peers?cell.reduce((n,[,v])=>n+Math.abs(v-c.rank),0)/3:Math.abs(avg-c.rank);
       cost+=gap*mass(i);total+=mass(i);
       columns.push(c);average.push(avg);gaps.push(gap);counts.push(cell.length);
@@ -207,6 +220,22 @@ const WideFit=(()=>{
     if(!total)return null;
     return {player:p,org,average,gaps,size:ids.size,ids,columns,counts,count,neighbors:peers,score:100-cost/total,
       data:{ranks:columns.map(c=>c.rank),values:columns.map(c=>statValue(p,c.key))}};
+  }
+  // The lightweight preview and the interactive report use the same
+  // coverage threshold, stable category order and display precision.
+  function breakdown(row){
+    const categories=new Map();
+    row.columns.forEach((c,i)=>{
+      if(!categories.has(c.category))categories.set(c.category,[]);
+      categories.get(c.category).push(i);
+    });
+    const slices=Array.from(categories,([key,indices])=>({
+      key,indices,score:100-indices.reduce((sum,i)=>sum+row.gaps[i],0)/indices.length
+    }));
+    const ranked=slices.filter(s=>s.indices.length>=3).sort((a,b)=>b.score-a.score);
+    const highlights=ranked.length>1&&ranked[0].score.toFixed(1)!==ranked.at(-1).score.toFixed(1)
+      ?[ranked[0],ranked.at(-1)]:[];
+    return {slices,highlights};
   }
   function choices(p){
     const sections=new Set(profile(p).map(c=>c.category));
@@ -223,7 +252,7 @@ const WideFit=(()=>{
     }
     panel.append(grid,button("Equal weights",()=>{adjustments={};controls();render();}));
   }
-  return {best,bestDetail,index,forPlayer,similar,build,match,labels,choices,profile,editor};
+  return {best,bestDetail,index,forPlayer,similar,build,match,breakdown,labels,choices,profile,editor};
 })();
 
 function drawFitGraph(list,legend,start,size){

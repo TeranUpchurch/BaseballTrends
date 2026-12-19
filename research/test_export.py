@@ -50,9 +50,27 @@ class ExportTest(unittest.TestCase):
         for bad in [[-1, 111, scores], [0, 999, scores], [0, 111, [101] * 30],
                     [0, 111, [None] * 30], [0, 111, scores[:-1]], [0, 111, ["private"] * 30]]:
             with patch("build_public.subprocess.check_output",
-                       return_value=json.dumps(dict(clubs=clubs, rows=[bad]))):
+                       return_value=json.dumps(dict(clubs=clubs, rows=[[*bad, []]]))):
                 with self.assertRaisesRegex(ValueError, "Invalid market leader"):
                     build_public.market_index(sample)
+
+    def test_market_highlights_allow_only_two_qualified_categories(self):
+        sample = export_fixture()
+        sample["players"][0]["free"] = True
+        clubs = sorted(map(int, sample["orgs"]))
+        good = [["arsenal", 90, 6], ["execution", 42.1, 3]]
+
+        def leaders(preview):
+            row = [0, 111, [80]*len(clubs), preview]
+            with patch("build_public.subprocess.check_output",
+                       return_value=json.dumps(dict(clubs=clubs, rows=[row]))):
+                return build_public.market_index(sample)[0]
+
+        self.assertEqual(leaders(good), [[0, 111, 80, good]])
+        for bad in ([good[0]], [good[0], good[0]], good[::-1], [["private", 92, 5], good[1]],
+                    [["arsenal", 101, 5], good[1]], [["arsenal", 100, 2], good[1]]):
+            with self.assertRaisesRegex(ValueError, "Invalid market highlights"):
+                leaders(bad)
 
     def test_deferred_peer_metrics_round_trip_and_atomic_failure(self):
         rows = [dict(id=i, role="Hitter", free=i % 11 == 0, fg={"WAR": i/10},
