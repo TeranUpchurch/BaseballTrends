@@ -237,3 +237,19 @@ Chrome, Firefox and WebKit matched all 18,270 mixed-market rows before and after
 #### Next experiment
 
 An isolated sizing pass on the December 18 local preview retained player offsets and ran split_metrics with gzip level 6. All peer fields together took 2,173,869 bytes. Hitter-only took 740,223, starter-only 606,402 and reliever-only 806,590. This preview experiment is distinct from the published export. The percentile cohorts and WideFit similarity filter by role, making this worth testing. Compare single-role reports against fully loaded profiles for metric ranks, order, raw values, gaps, counts, contributors and similar players. Test two-way players, changing selections before a response, navigation to all-role views, retries and full CSV. Keep a full-data path wherever the dependencies cross roles.
+
+## Role-specific player reports
+
+December 19 development using the completed December 18 snapshot. On mobile the market, player lookup and unambiguous player links can load only the selected role. The visible name, basic stats, fit and shortlist control use the selected market row while waiting. The old report is cleared immediately. Unrelated results cannot replace a newer selection. Organization pages, mixed exports and custom calculations still load all remaining roles.
+
+Each pack carries original player offsets and a hash-bound URL. Before applying a batch, validate the role, index, field list, duplicate entries and absence of free agents. Keep player object references stable. Share in-flight downloads across requests and retry only failed files. A full load ignores roles already applied while it was waiting.
+
+| Role | All roles, first | One role, first | One role gzip | Repeat all / one |
+| --- | ---: | ---: | ---: | ---: |
+| Hitter | 2,798 ms | 1,375 ms | 753,804 B | 83 / 96 ms |
+| Starter | 2,899 ms | 1,343 ms | 606,402 B | 74 / 102 ms |
+| Reliever | 2,944 ms | 1,619 ms | 806,590 B | 154 / 179 ms |
+
+Six alternating pairs for each role with the same files, fresh 390 x 844 Chrome sessions, CPU 4x, 10/2 Mbps and 100 ms latency. The control loads all four packs (2,166,796 bytes with gzip). Start at the already loaded market with all rows shown and stop two animation frames after the correct tabs appear. The role path won 18 of 18 first clicks. Second clicks were 13 to 28 ms slower at the median. This test predates the immediate preview and deep-link shortcut. These local measurements do not establish handset performance or a public speed guarantee.
+
+Use research/qa_site.py --suite reporttime for timing and --suite roles for isolated full versus partial comparisons. The latter matched 250 hitters, 80 starters and 279 relievers for the ordered similarity results, metric values, percentiles, fit scores, contributors and gaps. It compared visible tab content for one example per role. Use --suite peers --suite profileload --suite leaders for recovery, quick selection, profile navigation and CSV. Selectors and failure injection stay outside the live app.

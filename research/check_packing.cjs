@@ -10,7 +10,8 @@ for(const [,name] of read(root+"index.html").matchAll(/src="(data-\d+-[a-f0-9]+\
 }
 const actual=ctx.window.currentFit;
 if(actual.peerAssets){
-  ctx.applyPeerMetrics(actual.players,actual.peerAssets.map(path=>JSON.parse(read(root+path))));
+  const assets=Object.entries(actual.peerAssets).flatMap(([role,paths])=>paths.map(path=>[role,path]));
+  ctx.applyPeerMetrics(actual.players,assets.map(([,path])=>JSON.parse(read(root+path))),assets.map(([role])=>role));
   delete actual.peerAssets;
 }
 if(actual.models){

@@ -72,3 +72,20 @@ class DailyHealth(unittest.TestCase):
         self.assertEqual(info["arrivals"]["status"], "outside capture window")
         self.assertEqual(len(info["models"]), 6)
         self.assertEqual(info["offerRows"], 1)
+
+    @patch("verify_daily.shadow.load_day", return_value=True)
+    @patch("verify_daily.arrivals.expected_ledger", return_value=None)
+    def test_pending_dispatch_confined_to_morning_diagnostic(self, expected, load):
+        from datetime import date, timedelta
+        self.archive()
+        day = date.fromisoformat(self.day)
+        with patch.object(check, "pacific_today", return_value=day + timedelta(days=1)):
+            with self.assertRaisesRegex(ValueError, "Database"):
+                check.run(self.root)
+            result = check.run(self.root, before_dispatch=True)
+            self.assertIn("Pending", result["schedule"])
+            self.assertEqual(result["day"], self.day)
+        with patch.object(check, "pacific_today", return_value=day + timedelta(days=2)):
+            with self.assertRaisesRegex(ValueError, "Database"):
+                check.run(self.root, before_dispatch=True)
+        self.assertNotIn("schedule", check.run(self.root, before_dispatch=True))

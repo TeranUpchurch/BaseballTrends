@@ -7,32 +7,46 @@ const {orgs} = snapshot;
 
 // Mobile market browsing uses exact exported scores. Peer evidence is required
 // before calculating any new scores, opening a report or exporting a CSV.
-let peerLoad,peerIntent=0;
-function loadPeers(){
-  if(!snapshot.peerAssets)return Promise.resolve();
-  if(!peerLoad)peerLoad=requestPeerBlocks(snapshot.peerAssets)
-    .then(blocks=>{
-      applyPeerMetrics(snapshot.players,blocks);
-      delete snapshot.peerAssets;
-      peerBlocks.clear();
-      peerLoad=null;
-    });
-  return peerLoad;
+let peerIntent=0;
+const roleRequests=new Map();
+function loadPeers(role){
+  const pending=snapshot.peerAssets;
+  if(!pending)return Promise.resolve();
+  const wanted=role?[role]:Object.keys(pending);
+  const jobs=wanted.filter(r=>Object.hasOwn(pending,r)).map(r=>{
+    if(!roleRequests.has(r)){
+      const paths=pending[r];
+      roleRequests.set(r,requestPeerBlocks(paths).then(blocks=>({r,paths,blocks})));
+    }
+    return roleRequests.get(r);
+  });
+  return Promise.all(jobs).then(groups=>{
+    // A single-role request can finish during a full-board export or vice versa.
+    const fresh=groups.filter(({r})=>Object.hasOwn(pending,r));
+    applyPeerMetrics(snapshot.players,fresh.flatMap(g=>g.blocks),fresh.flatMap(g=>g.paths.map(()=>g.r)));
+    for(const {r,paths} of fresh){
+      delete pending[r];
+      roleRequests.delete(r);
+      for(const path of paths)peerBlocks.delete(path);
+    }
+    if(!Object.keys(pending).length)delete snapshot.peerAssets;
+  });
 }
-function withPeers(resume){
+function withPeers(resume,role){
   cancelReport();
   const intent=++peerIntent;
   const status=$("peerStatus");
   status.hidden=false;
   status.textContent="Loading comparison stats…";
-  return loadPeers().then(()=>{
+  return loadPeers(role).then(()=>{
+    if(intent!==peerIntent)return;
     status.hidden=true;
-    if(intent===peerIntent)resume();
+    resume();
   },()=>{
     if(intent!==peerIntent)return;
     status.replaceChildren("Comparison stats unavailable. ",button("Retry",()=>{
-      peerLoad=null;
-      withPeers(resume);
+      for(const key of role?[role]:Object.keys(snapshot.peerAssets||{}))roleRequests.delete(key);
+      withPeers(resume,role);
     }));
   });
 }
@@ -368,7 +382,7 @@ function setDate(i){
 }
 
 function pickPlayer(p) {
-  if(snapshot.peerAssets)return withPeers(()=>pickPlayer(p));
+  if(snapshot.peerAssets?.[p.role])return withPeers(()=>pickPlayer(p),p.role);
 
   const previous=view==="player"?boardVisits.get(history.state?.boardVisit):null;
   const sameRole=previous&&active?.role===p.role;
@@ -389,7 +403,10 @@ function pickPlayer(p) {
 
 let pendingSearch="",developmentOrigin=null;
 function navigate(next,keep=false,explicit=false,part="",setup){
-  if(snapshot.peerAssets&&next!=="market")return withPeers(()=>navigate(next,keep,explicit,part,setup));
+  if(snapshot.peerAssets&&next!=="market"){
+    const needed=next==="player"?active?.role:null;
+    if(!needed||snapshot.peerAssets[needed])return withPeers(()=>navigate(next,keep,explicit,part,setup),needed);
+  }
   document.querySelector(".briefBack")?.remove();
   pendingNavigation?.remove();
   pendingNavigation=null;
@@ -1171,7 +1188,10 @@ function render(){
   if(prompt){restoreRow=null;$("levelTabs").hidden=true;lastRows=[];return;}
 
   if(waitForClubFits())return;
-  if(snapshot.peerAssets){
+  if(snapshot.peerAssets&&view==="player"&&snapshot.peerAssets[active.role]){
+    return withPeers(render,active.role);
+  }
+  if(snapshot.peerAssets&&view!=="player"){
     const target=Number($("target").value),region=$("marketRegion").value;
     const indexed=clubFits?.get(target);
     const complete=!target||[...marketLeaders.keys()].every(p=>
@@ -1329,11 +1349,11 @@ function render(){
   // On a fresh mobile market the report is below the entire first page.
   // Preserve the selection immediately. A click or focus always opens it now.
   const first=lastRows[chosen];
-  if(first&&(snapshot.peerAssets||(!document.body.classList.contains("ready")&&
+  if(first&&view==="market"&&(snapshot.peerAssets||(!document.body.classList.contains("ready")&&
      window.matchMedia("(max-width:850px)").matches))&&"IntersectionObserver" in window){
     rememberSelection(first);
     list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
-    $("name").textContent=first.player.name;
+    prepareReport(first.player);
     const observer=new IntersectionObserver(entries=>{
       if(observer===pendingReport&&entries.some(e=>e.isIntersecting))showDetail();
     },{rootMargin:"600px 0px"});
@@ -1534,15 +1554,40 @@ function percentileTable(row,names,units,groupNames,display,indices){
   return table;
 }
 
+function reportStats(p){
+  const quick=element("div",null,"quickStats");
+  const basics=p.role==="Hitter"?[["PA",p.stats?.plateAppearances],["AVG",p.stats?.avg],["OPS",p.stats?.ops],["HR",p.stats?.homeRuns]]:
+    [["IP",p.stats?.inningsPitched],["ERA",p.stats?.era],["WHIP",p.stats?.whip],["K",p.stats?.strikeOuts]];
+  basics.push(["WAR",Number.isFinite(p.fg?.WAR)?p.fg.WAR.toFixed(1):null]);
+  if(p.tracking?.defense)basics.push(["FRV",signedRun(p.tracking.defense.values[0])]);
+  for(const [label,value] of basics){
+    if(value==null)continue;
+    const stat=element("div");stat.append(element("small",label),element("strong",value));quick.append(stat);
+  }
+  return quick;
+}
+function prepareReport(player){
+  $("detailTabs").replaceChildren();
+  $("detail").replaceChildren();
+  $("name").textContent=player.name;
+  $("identity").textContent=metadata(player);
+  $("scoreDial").hidden=$("savePlayer").hidden=true;
+}
 function showDetail(){
   cancelReport();
-  if(snapshot.peerAssets&&lastRows[chosen]){
-    const selected=lastRows[chosen];
-    $("name").textContent=selected.player.name;
-    for(const line of $("list").querySelectorAll(".line"))
-      line.setAttribute("aria-pressed",String(+line.dataset.index===chosen));
+  peerIntent++;
+  $("peerStatus").hidden=true;
+  const selected=lastRows[chosen];
+  if(selected&&snapshot.peerAssets?.[selected.player.role]){
+    prepareReport(selected.player);
+    profileScore(selected);
+    savedButton(selected.player);
+    $("detail").append(reportStats(selected.player));
+    if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
+    $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+    $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     rememberSelection(selected);
-    return withPeers(showDetail);
+    return withPeers(showDetail,selected.player.role);
   }
   $("inspect").scrollTop=0;
 
@@ -1569,15 +1614,7 @@ function showDetail(){
   if(p.provisional)$("identity").append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
   const bio=element("div"),statistics=element("div");
   const content=element("div");
-  const quick=element("div",null,"quickStats");
-  const basics=p.role==="Hitter"?[["PA",p.stats?.plateAppearances],["AVG",p.stats?.avg],["OPS",p.stats?.ops],["HR",p.stats?.homeRuns]]:
-    [["IP",p.stats?.inningsPitched],["ERA",p.stats?.era],["WHIP",p.stats?.whip],["K",p.stats?.strikeOuts]];
-  basics.push(["WAR",Number.isFinite(p.fg?.WAR)?p.fg.WAR.toFixed(1):null]);
-  if(p.tracking?.defense)basics.push(["FRV",signedRun(p.tracking.defense.values[0])]);
-  for(const [label,value] of basics){
-    if(value==null)continue;
-    const stat=element("div");stat.append(element("small",label),element("strong",value));quick.append(stat);
-  }
+  const quick=reportStats(p);
   projectionFacts(p,bio);
   const b=p.bio;
 
@@ -1902,13 +1939,25 @@ document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEve
   e.preventDefault();
   if(a.dataset.view==="transactions"){
     tradesOnly=signingsOnly=false;
-    navigate("transactions",false,true);$("moveType").value="";render();return;
+    navigate("transactions",false,true,"",()=>{$("moveType").value="";});return;
   }
   navigate(a.dataset.view||"market");
 }));
 
+function resolvePlayer(key){
+  const match=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);
+  if(match||!/^\d+$/.test(key))return match;
+  const matches=players.filter(p=>p.discoverable!==false&&String(p.id)===key);
+  return matches.length===1?matches[0]:null;
+}
+function entryRole(){
+  return mobilePlayerEntry()?resolvePlayer(location.hash.split("/")[1])?.role:null;
+}
 function routeFromHash(){
-  if(snapshot.peerAssets&&!marketEntry())return withPeers(routeFromHash);
+  if(snapshot.peerAssets&&!marketEntry()){
+    const requested=entryRole();
+    if(!requested||snapshot.peerAssets[requested])return withPeers(routeFromHash,requested);
+  }
   if(revisitBoard())return;
   const startClub=preference("bt.startClub");
   if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
@@ -1919,13 +1968,9 @@ function routeFromHash(){
   if(section==="compare"&&key){PairShare.open(key);return;}
   if(section==="trade"&&key){FanDesk.openTradeLink(key);return;}
   if(section==="player"&&key){
-    active=players.find(p=>p.discoverable!==false&&encodeURIComponent(profileKey(p))===key);
-    if(!active&&/^\d+$/.test(key)){
-      const matches=players.filter(p=>p.discoverable!==false&&String(p.id)===key);
-      if(matches.length===1){
-        active=matches[0];
-        history.replaceState(history.state,"","#player/"+encodeURIComponent(profileKey(active)));
-      }
+    active=resolvePlayer(key);
+    if(active&&/^\d+$/.test(key)){
+      history.replaceState(history.state,"","#player/"+encodeURIComponent(profileKey(active)));
     }
     if(!active)unresolved=key;
     setDate(latestDate);
@@ -2040,7 +2085,7 @@ function startBoard(){
   $("loading").hidden=true;
 }
 if(snapshot.peerAssets&&(!marketEntry()||!marketLeaders.size)){
-  loadPeers().then(startBoard).catch(()=>startupNotice("Could not load comparison stats.",true));
+  loadPeers(entryRole()).then(startBoard).catch(()=>startupNotice("Could not load comparison stats.",true));
 }else startBoard();
 
 

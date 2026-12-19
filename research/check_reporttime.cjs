@@ -1,0 +1,73 @@
+"use strict";
+// Evaluate both paths on identical exports. Dispatch row clicks without scrolling
+// the report into view before measurement, which would start an automatic fetch.
+const assert=require("node:assert/strict");
+const launch=require("./qa_browser.cjs");
+const base=process.env.BT_TEST_BASE;
+assert.equal(new URL(base).hostname,"127.0.0.1");
+const median=items=>{
+  const values=items.slice().sort((a,b)=>a-b),half=values.length/2;
+  return (values[Math.floor(half)]+values[Math.ceil(half)-1])/2;
+};
+async function trial(browser,role,full){
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(base+"#market");
+    await page.waitForSelector("body.ready #list .line");
+    await page.selectOption("#pageSize","all");
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,
+      downloadThroughput:10000000/8,uploadThroughput:2000000/8});
+    const result=await page.evaluate(async({role,full})=>{
+      const files=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
+      if(files().length)throw Error("Early metric download");
+      const expected=full?Object.values(snapshot.peerAssets).flat():snapshot.peerAssets[role];
+      const items=[...$("list").querySelectorAll(".line")].filter(el=>lastRows[el.dataset.index].player.role===role);
+      if(items.length<2)throw Error("Need two "+role+" rows");
+      const show=async el=>{
+        const start=performance.now();
+        el.click();
+        while(!$("detailTabs").childElementCount&&performance.now()-start<15000)
+          await new Promise(requestAnimationFrame);
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+        const ms=Math.round(performance.now()-start);
+        if(!$("detailTabs").childElementCount||chosen!==+el.dataset.index||
+            $("name").textContent!==lastRows[chosen].player.name)throw Error("Wrong selection");
+        return ms;
+      };
+      if(full){
+        const original=withPeers;
+        withPeers=resume=>original(resume);
+      }
+      const first=await show(items[0]),second=await show(items[1]);
+      const requests=files();
+      if(expected.length!==requests.length||!expected.every(path=>requests.some(r=>r.name.endsWith(path))))
+        throw Error("Unexpected peer downloads");
+      return {first,second,bytes:requests.reduce((n,r)=>n+r.encodedBodySize,0),count:requests.length};
+    },{role,full});
+    assert.deepEqual(errors,[]);
+    assert(result.bytes>0);
+    return result;
+  }finally{await page.close()}
+}
+(async()=>{
+  const browser=await launch();
+  try{
+    for(const role of ["Hitter","Starter","Reliever"]){
+      const pairs=[];
+      for(let i=0;i<6;i++){
+        const pair={};
+        for(const full of i%2?[true,false]:[false,true])pair[full?"all":"role"]=await trial(browser,role,full);
+        pairs.push(pair);
+        console.log(role,i+1,pair.all.first,pair.role.first,pair.role.second);
+      }
+      const summary=key=>Object.fromEntries(["first","second","bytes","count"].map(k=>[k,median(pairs.map(p=>p[key][k]))]));
+      console.log("MEDIAN",role,JSON.stringify({all:summary("all"),role:summary("role"),
+        pairedMs:median(pairs.map(p=>p.all.first-p.role.first)),faster:pairs.filter(p=>p.role.first<p.all.first).length}));
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

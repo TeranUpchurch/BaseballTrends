@@ -55,14 +55,14 @@ class ExportTest(unittest.TestCase):
                     build_public.market_index(sample)
 
     def test_deferred_peer_metrics_round_trip_and_atomic_failure(self):
-        rows = [dict(id=i, free=i % 11 == 0, fg={"WAR": i/10},
+        rows = [dict(id=i, role="Hitter", free=i % 11 == 0, fg={"WAR": i/10},
                      tracking={"x": {"values": [None, i], "ranks": [10, i/30]}},
                      statcastSplits=[i, 12.3]) for i in range(2800)]
         rows[2]["customRanks"] = {"a": 0.001}
         rows[3] = dict(id=3, free=False)
         expected = json.loads(json.dumps(rows))
         output = {}
-        paths = build_public.split_metrics(output, rows)
+        paths = build_public.split_metrics(output, rows)["Hitter"]
         self.assertEqual(len(paths), 2)
         self.assertEqual(rows[0], expected[0])
         self.assertNotIn("fg", rows[1])
@@ -72,14 +72,28 @@ class ExportTest(unittest.TestCase):
         const [players,blocks]=JSON.parse(fs.readFileSync(0));
         const apply=require("vm").runInThisContext(fs.readFileSync("preview/data.js","utf8")+"\napplyPeerMetrics");
         const before=JSON.stringify(players);
-        assert.throws(()=>apply(players,[blocks[0],[{index:0,fg:{}}]]));
+        assert.throws(()=>apply(players,[blocks[0],[{index:0,fg:{}}]],["Hitter","Hitter"]));
         assert.equal(JSON.stringify(players),before);
-        apply(players,blocks);
+        assert.throws(()=>apply(players,blocks,["Hitter","Starter"]));
+        assert.equal(JSON.stringify(players),before);
+        apply(players,blocks,["Hitter","Hitter"]);
         process.stdout.write(JSON.stringify(players));
         """
         actual = subprocess.check_output(["node","-e",script], cwd=build_public.ROOT,
                                          input=json.dumps([rows,blocks]).encode())
         self.assertEqual(json.loads(actual), expected)
+
+    def test_two_way_profiles_keep_separate_offsets(self):
+        rows = [dict(id=42, role="Hitter", fg={"WAR": 2.5}),
+                dict(id=42, role="Starter", fg={"WAR": 3.1}),
+                dict(id=43, role="Starter", free=True, fg={"WAR": 0.7})]
+        files = {}
+        manifest = build_public.split_metrics(files, rows)
+        self.assertEqual(set(manifest), {"Hitter", "Starter"})
+        for i, role in enumerate(("Hitter", "Starter")):
+            path, = manifest[role]
+            self.assertEqual(json.loads(files[path]), [{"index": i, "fg": {"WAR": (2.5, 3.1)[i]}}])
+        self.assertEqual(rows[2]["fg"]["WAR"], 0.7)
 
     def test_shortest_exact_decimal_scale(self):
         for scale in (10, 10000, 100000):
