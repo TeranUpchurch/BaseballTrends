@@ -5,17 +5,30 @@ const launch=require("./qa_browser.cjs");
 const {createHash}=require("node:crypto");
 const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE;
 assert(base,"Use --live or run via qa_site.py");
+const constrained=process.argv.includes("--constrained");
+if(constrained){
+  assert(process.argv.includes("--live")&&!process.env.BT_RANK_REFERENCE,"Use --live for compressed data");
+  console.log("Chrome simulation: 390x844, 4x CPU, 10 Mbps down, 2 Mbps up, 100 ms latency");
+}
 function median(values){
   const ordered=values.slice().sort((a,b)=>a-b);
   const half=ordered.length/2;
   return (ordered[Math.ceil(half)-1]+ordered[Math.floor(half)])/2;
 }
 async function trial(browser,url=base,rate=1){
-  const page=await browser.newPage({viewport:{width:1366,height:850}});
+  const viewport=constrained?{width:390,height:844}:{width:1366,height:850};
+  const page=await browser.newPage({viewport});
   try{
-    if(rate>1){
+    if(rate>1||constrained){
       const session=await page.context().newCDPSession(page);
-      await session.send("Emulation.setCPUThrottlingRate",{rate});
+      await session.send("Emulation.setCPUThrottlingRate",{rate:constrained?4:rate});
+      if(constrained){
+        page.setDefaultTimeout(60000);
+        await session.send("Network.enable");
+        await session.send("Network.emulateNetworkConditions",{
+          offline:false,latency:100,downloadThroughput:10000000/8,uploadThroughput:2000000/8
+        });
+      }
     }
     const errors=[];
     page.on("pageerror",error=>errors.push(error.message));
@@ -44,7 +57,8 @@ async function trial(browser,url=base,rate=1){
           return url.origin===location.origin&&/^\/(?:reference\/)?data-.*\.js$/.test(url.pathname);
         });
         const total=key=>resources.reduce((n,r)=>n+r[key],0);
-        return {ms:Math.round(performance.getEntriesByName("market-ready")[0].startTime),
+        const lastData=Math.round(Math.max(...resources.map(r=>r.responseEnd)));
+        return {lastData,ms:Math.round(performance.getEntriesByName("market-ready")[0].startTime),
           scripts:resources.length,encoded:total("encodedBodySize"),transfer:total("transferSize"),
           decoded:total("decodedBodySize"),date:snapshot.dates.at(-1)};
       });
@@ -100,7 +114,7 @@ async function trial(browser,url=base,rate=1){
     assert.equal(new Set(runs.map(([fresh])=>fresh.decoded)).size,1,"Different fresh body sizes");
     for(const [i,label] of ["fresh","reload"].entries()){
       const stat=key=>median(runs.map(run=>run[i][key]));
-      console.log(label,"medians",stat("ms"),"ms",stat("encoded"),"encoded bytes",stat("transfer"),"transfer bytes");
+      console.log(label,"medians",stat("ms"),"ms",stat("lastData"),"ms to last data response",stat("encoded"),"encoded bytes",stat("transfer"),"transfer bytes");
     }
   }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

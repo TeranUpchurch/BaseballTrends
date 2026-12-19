@@ -8,9 +8,9 @@
 
 Production uses `0b58276` and the December 18 snapshot completed at 19:12 UTC. [Release checks and rollback](docs/launch.md#december-18-release-checkpoint) · [Paired timing](docs/refinement.md#paired-cpu-replay) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
 
-1. **Next scheduled refresh.** Verify its Pacific date and completion time, both private captures and the public marker. December 18 finished around 11:15 Pacific. Check the next start against the configured 07:00 schedule before diagnosing a recurring delay.
+1. **Next scheduled refresh.** [December 18 diagnosis and proposed wake timer](docs/launch.md#morning-refresh-timing). The PC was asleep at 07:00 Pacific. The optional wake task is uninstalled pending review. Check Windows wake, scheduler dispatch, archive and public marker separately after an approved trial.
 2. **Prospective evaluation.** Preserve all six private forecast versions. Check new signing evidence and trade agreement dates. Grade a package only against a board frozen before the agreement. None qualify yet.
-3. **User experience.** Test a real phone and screen reader. Profile the first usable market result with a constrained connection before splitting more player data. Retain complete rankings, keyboard recovery and per-visit filters.
+3. **User experience.** [Constrained replay](docs/refinement.md#constrained-market-replay) showed a 9.87 s median first result with the last data response at 3.80 s. Measure unpacking, scoring and rendering separately before changing the data format. Verify on a real phone and screen reader.
 
 ## Research record
 
@@ -291,6 +291,9 @@ Start these controls with the first feature. Expand them into a private dashboar
 
 | Date | Milestone | Evidence | Next |
 |---|---|---|---|
+| 2026-12-18 | Constrained market test | 390 px, 4× CPU slowdown and 10 Mbps down. All six ranking digests matched release 50. Median reload 6.61 s with zero data-script transfer. | Separate post-download costs in local tests. |
+| 2026-12-18 | [Confirmed package review](docs/trades.md#confirmed-package-review) on dev | Daily marker, six private versions and ten signing entries verified. Two offer boards. All 118 packages lack an eligible prior board. No pending eligible agreement or scored deal. | Record verified dates for the first eligible moves and rerun the confirmed report. |
+| 2026-12-18 | Local refresh timing on dev | Windows sleep spanned 07:00. Dispatch occurred at 11:09:29. Tested a 06:50 local wake definition, hold/release and dry run without registration. | Review the optional task and observe an actual overnight cycle. |
 | 2026-12-18 | [Release #50](https://github.com/TeranUpchurch/BaseballTrends/pull/50) live | Chrome, Firefox and WebKit verified recovery and directory traversal on local and public builds. Live park history passed. Market digest matched release 49. Daily marker and signing and package archives verified. | Recheck the next scheduled publication and review new eligible outcomes. |
 | 2026-12-18 | [Release #48](https://github.com/TeranUpchurch/BaseballTrends/pull/48) live | All seven commits deployed. Verified 37 directory pages, desktop and mobile, public headers and publisher timestamp. Automated job completed at 11:15 Pacific with 10 signing records, 7,829 trade profiles and 118 older packages. Two archived boards, no eligible deals yet. | Monitor refresh timing and prospective coverage. |
 | 2026-12-18 | [Startup and keyboard recovery](docs/qa-december.md#december-18--startup-and-fallback-navigation) | Three engines passed paused downloads at 320 px, missing-script recovery and Tab order on 37 directory pages. A direct link uses its destination heading before data arrives. | Public checks passed in release 50. |
