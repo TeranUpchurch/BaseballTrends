@@ -52,5 +52,25 @@ const assert=require("node:assert/strict");
    await p.click("#loading button");
    await p.waitForSelector("#list .line");
    console.log("Blocked a data file, prevented partial results, retried successfully");
+   await p.close();
+   p=await b.newPage({viewport:{width:390,height:844}});
+   const errors=[];
+   p.on("pageerror",e=>errors.push(e.message));
+   for(const trigger of ["scroll","focus","choose","resize"]){
+     await p.goto(base+"#market");
+     await p.waitForSelector("body.ready #list .line");
+     assert(await p.evaluate(()=>!!pendingReport&&!$("detail").childElementCount));
+     const index=trigger==="choose"?2:0;
+     const expected=await p.evaluate(i=>lastRows[i].player.name,index);
+     if(trigger==="scroll")await p.locator("#inspect").scrollIntoViewIfNeeded();
+     if(trigger==="focus")await p.focus("#inspect");
+     if(trigger==="choose")await p.locator("#list .line").nth(index).click();
+     if(trigger==="resize")await p.setViewportSize({width:1280,height:850});
+     await p.waitForFunction(()=>!pendingReport&&$("detail").childElementCount>0);
+     assert.equal(await p.textContent("#name"),expected);
+     await p.goto("about:blank");
+   }
+   assert.deepEqual(errors,[]);
+   console.log("Mobile market report opens on scroll, focus, player selection and resize");
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -9,7 +9,8 @@ async function trial(browser,ids,indexed){
   try{
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
-    if(!indexed)await page.evaluate(()=>{delete snapshot.clubFitAsset});
+    await page.selectOption("#marketRegion","domestic");
+    if(!indexed)await page.evaluate(()=>{delete snapshot.clubFitAsset;delete snapshot.minorFitAsset});
     const session=await page.context().newCDPSession(page);
     await session.send("Emulation.setCPUThrottlingRate",{rate:4});
     await session.send("Network.enable");
@@ -26,7 +27,7 @@ async function trial(browser,ids,indexed){
           await new Promise(requestAnimationFrame);
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         const ms=Math.round(performance.now()-start);
-        return {ms,indexed:lastRows.some(r=>r.expand),rows:lastRows.map(r=>[r.org,r.player.id,r.score])};
+        return {ms,indexed:lastRows.some(r=>r.expand&&r.player.level!=="MLB"),rows:lastRows.map(r=>[r.org,r.player.id,r.score])};
       },id);
       assert.equal(row.indexed,indexed);
       assert(row.rows.length>0&&row.rows.every(r=>r[0]===id));

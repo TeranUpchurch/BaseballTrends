@@ -32,10 +32,13 @@ class ExportTest(unittest.TestCase):
         sample["players"].extend(dict(base, id=i, members=[111], ranks=[rank])
                                  for i, rank in enumerate([10, 30, 80], 4))
         leaders, (clubs, rows) = build_public.market_index(sample)
-        self.assertEqual(leaders, [[0, 111, 80]])
+        self.assertEqual(leaders, [[0, 111, 80], [1, 111, 80]])
         self.assertEqual(len(clubs), 30)
         self.assertEqual(rows[0][1 + clubs.index(111)], 80)
         self.assertEqual(rows[0].count(None), 29)
+        self.assertEqual(rows[1][1:], rows[0][1:])
+        sample["players"][0]["free"] = False
+        self.assertEqual(build_public.market_index(sample)[0], [[1, 111, 80]])
         sample["players"].pop()
         self.assertEqual(build_public.market_index(sample)[0], [])
 
