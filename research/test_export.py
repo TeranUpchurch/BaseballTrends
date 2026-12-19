@@ -23,6 +23,34 @@ def export_fixture():
 
 
 class ExportTest(unittest.TestCase):
+    def test_market_leaders_use_current_members_and_only_public_scores(self):
+        sample = export_fixture()
+        base = dict(sample["players"][0], bio={}, values=[0.5], ranks=[60], members=[None])
+        sample["players"] = [dict(base, free=True), dict(base, id=2, free=True, level="AAA"),
+                             dict(base, id=3, free=True, discoverable=False)]
+        # Ignore the stale org field. Three dated peers give a mean of 40.
+        sample["players"].extend(dict(base, id=i, members=[111], ranks=[rank])
+                                 for i, rank in enumerate([10, 30, 80], 4))
+        self.assertEqual(build_public.market_leaders(sample), [[0, 111, 80]])
+        sample["players"].pop()
+        self.assertEqual(build_public.market_leaders(sample), [])
+
+    def test_reject_invalid_market_leader_payload(self):
+        sample = export_fixture()
+        for bad in [[-1, 111, 80], [0, 999, 80], [0, 111, 101], [0, 111, "private"]]:
+            with patch("build_public.subprocess.check_output", return_value=json.dumps([bad])):
+                with self.assertRaisesRegex(ValueError, "Invalid market leader"):
+                    build_public.market_leaders(sample)
+
+    def test_shortest_exact_decimal_scale(self):
+        for scale in (10, 10000, 100000):
+            values = [1 / scale, -3 / scale, 0.0, 123 / scale]
+            block = build_public.pack(values)
+            self.assertEqual(block["scale"], scale)
+            self.assertEqual([v / scale for v in block["data"]], values)
+        precise = [1 / 3, 0.1, -0.00005, 9.0]
+        self.assertEqual(build_public.pack(precise), precise)
+
     def test_packed_records_round_trip_in_browser_decoder(self):
         rows=[dict(id=i,stats={"K%":i/100,"rate":0.12345678},mixed=[None,False,"0",i],
                    nested=[[i],[]],names=["A","B"] if i else []) for i in range(15)]

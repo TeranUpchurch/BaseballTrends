@@ -105,3 +105,46 @@ Run `node research/check_timing.cjs --live --constrained` with the optional loca
 Medians of three independent contexts. All six rankings matched the existing `dc9abcc230ac79c59a71` reference. Last response is the maximum Resource Timing response end among the 19 startup data scripts. It excludes supplemental files and does not say when the browser finished parsing. The interval after download also includes other scripts, layout and scheduling. Do not attribute all of it to scoring.
 
 Next, instrument data unpacking, percentile lookup, board scoring and first render separately in the disposable test runner. Compare on the same snapshot with the same CPU settings. Require ordered score and gap parity, no premature partial results and a working Retry before adopting a different startup path. Check a physical phone separately.
+
+### Mobile startup and default market leaders
+
+**Status** · Local development build, December 18. No deployment. This change speeds up the free-agent market's default board. A user opening a custom team or another tool still gets live calculations.
+
+The local profiling runner instruments a disposable Pages export. It serves gzip-compressed data scripts with cache headers and adds performance marks around data unpacking, route setup, controls, scoring, rendering and the two-frame layout estimate. The measurement ends before checks expand every row. The December 13 fixture took a median 4,262 ms to score on a fresh simulated mobile visit, versus 808 ms for unpacking. A slower connection still has to transfer the player data.
+
+**Approach** · The exporter runs the browser's metric readers, cohort logic and WideFit code in Node. It computes the winning club once per eligible available MLB player from the same snapshot used to render the site. It stores only the player array offset, club ID and full-precision score. There is no separate published list to refresh. The browser still sorts and filters the complete player pool and expands a player's actual comparisons on demand, including for CSV. A different scope, club, weight, roster date, acquisition basis or previous-club preference uses the existing browser calculation. Files without leaders use that path too.
+
+Tradeoff: the Pages build now invokes Node for up to 90 seconds to generate scores and fails on invalid output. Review in the usual disposable rehearsal before publication. No change to private model forecasts. The December 13 sample adds 2,209 gzip bytes and the December 18 candidate adds 2,160. All scripts must still finish successfully before results appear.
+
+| December 13 local Chrome | Recompute | Use exported leaders | Median paired saving | Faster pairs |
+|---|---:|---:|---:|---:|
+| Fresh | 10,083 ms | 6,079 ms | 3,921.5 ms | 6/6 |
+| Reload | 6,221 ms | 2,168.5 ms | 3,929 ms | 5/6 |
+
+The comparison alternates order and uses identical data bytes on both sides, disabling only the leader lookup in the baseline. It isolates browser work and does not estimate the transfer cost of the additional 2 KB. All 24 ordered digests matched `c76b201e00f25c8e599d`. Simulated 390 × 844 viewport, 4× CPU slowdown, 10 Mbps down, 2 Mbps up and 100 ms latency. Local desktop results and earlier public timings are separate experiments.
+
+```powershell
+$env:BT_LOCAL_PROFILE = '1'
+try {
+    python -B research/qa_site.py --suite timing --rank-baseline uncached
+} finally {
+    Remove-Item Env:BT_LOCAL_PROFILE
+}
+python -B research/qa_site.py --suite leaders --browser chrome --browser firefox --browser webkit
+```
+
+The three engines reproduced all 155 leaders, comparison gaps, peer counts, IDs and CSV bytes, then tested changes to team, scope, acquisition basis and weights. The December 18 candidate had 152 leaders and matched the public digest `dc9abcc230ac79c59a71` across six Chrome loads. It passed startup recovery, dashboard, 75 sort combinations and 46 desktop/mobile accessibility states. These runs do not cover physical phones or assistive technology.
+
+### Lossless decimal packing
+
+The December 13 domestic player chunks occupied 3,308,702 gzip bytes before the encoding experiment. Compressing individual packed columns separately identified FanGraphs fields (1,176,690 bytes) and tracking (1,035,568) as the largest contributors. These estimates omit shared compression and should not be summed. Both are used for comparisons and search.
+
+The existing packer represents a numeric column as integers with a shared decimal scale only if every value round-trips exactly. Adding the missing powers of ten lets common tenths and finer decimals use shorter integers. The existing decoder requires no change. A full local strict comparison through the browser decoder reproduced 10,135 domestic rows, 758 international rows and 5,111 transactions from the December 13 fixture. Compressed player and transaction chunks decreased by 78,122 bytes. Unit tests cover the new scales and values that must remain unscaled.
+
+| December 18 local export | Decoded data scripts | Local gzip estimate |
+|---|---:|---:|
+| Before startup changes | 16,119,694 | 3,921,072 |
+| With leader lookup | 16,123,962 | 3,923,232 |
+| With lookup and shorter exact integers | 15,430,379 | 3,845,391 |
+
+The paired mobile study above isolated the leader lookup before this encoding change. No additional speed gain is inferred from bytes alone. Next, measure on physical hardware with a constrained connection and check first interaction after changing club or basis. Preserve full precision, atomic startup, working deep links and cold CSV export. The original calculation remains available by omitting `marketLeaders` from the export.

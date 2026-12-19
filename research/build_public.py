@@ -4,6 +4,7 @@ import math
 import json
 import re
 import argparse
+import subprocess
 from pathlib import Path
 
 from discovery import HOST as PUBLIC_ORIGIN
@@ -121,7 +122,7 @@ def pack(rows):
     if len(rows)>=4 and all(type(r) is list and len(r)==len(rows[0]) for r in rows):
         return {"length":len(rows),"arrays":[pack(col) for col in zip(*rows)]}
     if len(rows)>=4 and all(type(v) in (float,int) for v in rows):
-        for scale in (1,100,1000,1000000):
+        for scale in (1, 10, 100, 1000, 10000, 100000, 1000000):
             integers=[-0.0 if v==0 and math.copysign(1,v)<0 else round(v*scale) for v in rows]
             if all(abs(n)<2**53 and n/scale==v for n,v in zip(integers,rows)):
                 return integers if scale==1 else {"scale":scale,"data":integers}
@@ -151,6 +152,30 @@ def shard_assets(output, name, records, count):
     return paths
 
 
+def market_leaders(snapshot):
+    """One snapshot, one scorer. Do not read any private forecast inputs."""
+    payload = {k: snapshot[k] for k in ("orgs", "season")}
+    fields = ("id", "members", "free", "discoverable", "role", "level", "performanceYear",
+              "bio", "tracking", "values", "ranks", "stats", "fg", "customRanks")
+    for kind in ("players", "internationalPlayers"):
+        payload[kind] = [{k: p[k] for k in fields if k in p} for p in snapshot[kind]]
+    raw = subprocess.check_output(["node", str(ROOT / "research/market_leaders.cjs")],
+                                  input=encoded(payload).encode(), timeout=90)
+    leaders = json.loads(raw)
+    seen = set()
+    clubs = set(map(int, snapshot["orgs"]))
+    for index, club, score in leaders:
+        if (type(index) is not int or not 0 <= index < len(payload["players"]) or index in seen
+                or type(club) is not int or club not in clubs
+                or type(score) not in (float, int) or not 0 <= score <= 100):
+            raise ValueError("Invalid market leader")
+        subject = payload["players"][index]
+        if not subject.get("free") or subject.get("level") != "MLB" or subject.get("discoverable") is False:
+            raise ValueError("Invalid market leader eligibility")
+        seen.add(index)
+    return leaders
+
+
 def render(snapshot, *, cloudflare=False):
     validate_snapshot(snapshot)
     if set(snapshot)-TOP_FIELDS-{"forecastHistory","minorLines","players","internationalPlayers","transactions"}:
@@ -173,6 +198,8 @@ def render(snapshot, *, cloudflare=False):
     models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
+    if models and any(p.get("free") and p.get("level") == "MLB" for p in snapshot["players"]):
+        meta["marketLeaders"] = market_leaders(snapshot)
     if models:
         assets={}
         for key in ("landing","exchange","strategy","forecast"):

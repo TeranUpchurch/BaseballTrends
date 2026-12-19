@@ -127,34 +127,6 @@ function metadata(p) {
 
 }
 
-// Parse a stat key once. League distributions and club cells repeatedly read
-// the same field across thousands of profiles.
-const statReaders=new Map();
-function statReader(key){
-  if(statReaders.has(key))return statReaders.get(key);
-  const [kind,name,index]=key.split(":");
-  let read;
-  if(kind==="track")read=p=>FitModel.profile(p,name)?.values[index]??null;
-  else if(key==="bio:birth")read=p=>p.bio.age;
-  else if(key==="bio:weight")read=p=>p.bio.weight;
-  else if(key==="bio:height")read=p=>{
-    const match=/^(\d+)'\s*(\d+)/.exec(p.bio.height||"");
-    return match?12*Number(match[1])+Number(match[2]):null;
-  };
-  else read=p=>{
-    const value=(kind==="fg"?p.fg:p.stats)?.[name];
-    if(value==null||value===""||!Number.isFinite(Number(value)))return null;
-    if(name==="inningsPitched"){
-      const [innings,outs]=String(value).split(".");
-      return Number(innings)+Number(outs||0)/3;
-    }
-    return Number(value);
-  };
-  statReaders.set(key,read);
-  return read;
-}
-function statValue(p,key){return statReader(key)(p);}
-
 function metricUnit(k,r=role) {
   if(k.startsWith("track:")){
     const [,group,i]=k.split(":");
@@ -949,6 +921,18 @@ function selectionPrompt(){
   return "";
 }
 
+// One immutable snapshot carries both the default leaders and their source rows.
+// Keep the full breakdown on demand. Custom rankings always use the live engine.
+const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score])=>
+  [snapshot.players[index],{org,score}]));
+function leaderRow(player){
+  const {org,score}=marketLeaders.get(player);
+  let detail;
+  return {player,org,score,expand(){
+    return detail??=WideFit.match(player,org,getGroups(player,"system",latestDate,"complete","all"),{});
+  }};
+}
+
 function buildRows(){
 
   destinationCache.clear();
@@ -979,11 +963,15 @@ function buildRows(){
   if(view==="roster") return pool.map(player=>({player})).sort(sortRows);
 
   const best=bestPerPlayer();
+  const useLeaders=best&&view==="market"&&dateIndex===latestDate&&preset==="complete"&&
+    $("basis").value==="system"&&$("scope").value==="all"&&!combinedMode&&!returnMode()&&
+    !Object.keys(adjustments).length;
 
   const rows=[];
   for(const p of pool){
     let row=best?null:boardMatch(p,target);
-    if(best&&freeBoard()&&preset==="complete"&&$("basis").value!=="neighbors"){
+    if(useLeaders&&marketLeaders.has(p))row=leaderRow(p);
+    else if(best&&freeBoard()&&preset==="complete"&&$("basis").value!=="neighbors"){
       const club=WideFit.best(getGroups(p),p,adjustments,returnMode()?p.previousMLB:null);
       if(club)row=boardMatch(p,club);
     }else if(best){
@@ -1237,6 +1225,7 @@ function csvCell(value){
 $("download").addEventListener("click",()=>{
   const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Acquisition window","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample",...(combinedMode?["Combined share (%)","Club rank","Return boost"]:[])];
   const rows=lastRows.map((row,i)=>{
+    if(row.expand)row=row.expand();
     const p=row.player,t=row.transaction;
     const metrics=row.columns?row.columns.map(c=>c.key).join(" / "):preset==="blend"?selectedGroups.map(g=>info(g.key,p.role)[0]+" ("+g.weight+")").join(" / "):
       info(preset,p.role)[1].replaceAll("|"," / ");
@@ -1410,7 +1399,7 @@ function percentileTable(row,names,units,groupNames,display,indices){
 function showDetail(){
   $("inspect").scrollTop=0;
 
-  const row=lastRows[chosen],p=row?.player||(view==="player"?active:null);
+  const row=lastRows[chosen]?.expand?.()??lastRows[chosen],p=row?.player||(view==="player"?active:null);
   rememberSelection(row);
 
   $("detailTabs").replaceChildren();

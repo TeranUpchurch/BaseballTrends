@@ -5,9 +5,11 @@ const launch=require("./qa_browser.cjs");
 const {createHash}=require("node:crypto");
 const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE;
 assert(base,"Use --live or run via qa_site.py");
-const constrained=process.argv.includes("--constrained");
+const profile=process.env.BT_LOCAL_PROFILE==="1";
+const constrained=process.argv.includes("--constrained")||profile;
 if(constrained){
-  assert(process.argv.includes("--live")&&!process.env.BT_RANK_REFERENCE,"Use --live for compressed data");
+  if(profile)assert.equal(new URL(base).hostname,"127.0.0.1");
+  else assert(process.argv.includes("--live")&&!process.env.BT_RANK_REFERENCE,"Use --live for compressed data");
   console.log("Chrome simulation: 390x844, 4x CPU, 10 Mbps down, 2 Mbps up, 100 ms latency");
 }
 function median(values){
@@ -67,11 +69,24 @@ async function trial(browser,url=base,rate=1){
       assert.deepEqual(errors,[]);
       // Compare full precision, including ordered rows, coverage, and per-metric gaps.
       // Compute outside the measured window and print only a digest.
-      const rows=await page.evaluate(()=>JSON.stringify(lastRows.map(r=>[
+      const rows=await page.evaluate(()=>JSON.stringify(lastRows.map(r=>{
+        if(!r.expand)return r;
+        const detail=r.expand();
+        if(detail?.score!==r.score||detail.org!==r.org)throw Error("Inconsistent expanded leader");
+        return detail;
+      }).map(r=>[
         profileKey(r.player),r.org,r.score,r.columns?.map(c=>c.key),r.average,r.gaps,r.counts
       ])));
       assert.notEqual(rows,"[]");
       sample.digest=createHash("sha256").update(rows).digest("hex").slice(0,20);
+      sample.leaders=await page.evaluate(()=>lastRows.filter(r=>r.expand).length);
+      if(profile)sample.phases=await page.evaluate(()=>{
+        const mark=name=>performance.getEntriesByName(name)[0].startTime;
+        const gap=(end,start)=>Math.round(mark(end)-mark(start));
+        return {unpack:Math.round(window.unpackTime),setup:gap("route","loaded"),
+          controls:gap("score","route"),scoring:gap("ranked","score"),
+          render:gap("ready","ranked"),layout:gap("market-ready","ready")};
+      });
       results.push(sample);
       console.log(mode,JSON.stringify(sample));
     }
@@ -98,12 +113,18 @@ async function trial(browser,url=base,rate=1){
         pairs.push(pair);
       }
       const loads=pairs.flatMap(pair=>[...pair.baseline,...pair.candidate]);
+      for(const pair of pairs){
+        assert(pair.baseline.every(r=>r.leaders===0),"Baseline unexpectedly used cached scores");
+        if(process.env.BT_COMPARE_LEADERS==="1"){
+          assert(pair.candidate.every(r=>r.leaders>0),"No eligible cached scores");
+        }
+      }
       assert.equal(new Set(loads.map(r=>[r.date,r.scripts,r.digest].join("/"))).size,1,"Different rankings");
       assert.equal(new Set(pairs.flatMap(pair=>[pair.baseline[0].decoded,pair.candidate[0].decoded])).size,1);
       for(const [i,mode] of ["fresh","reload"].entries()){
         const before=pairs.map(p=>p.baseline[i].ms),after=pairs.map(p=>p.candidate[i].ms);
         const savings=before.map((ms,j)=>ms-after[j]);
-        console.log(mode,{rate,before:median(before),after:median(after),
+        console.log(mode,{rate:profile?4:rate,before:median(before),after:median(after),
           pairedSavings:median(savings),faster:savings.filter(ms=>ms>0).length});
       }
       return;
