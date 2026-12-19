@@ -33,6 +33,15 @@ Since December 17, new successful captures can include a small offer board in th
 
 Run `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA` to check the archive read-only. The replay deduplicates observed two-sided packages and scores both directions on the most recent capture strictly before the recorded transaction date. Missing prior boards stay missing. Wrong clubs, ambiguous two-way IDs, restrictions and incomplete estimates are separate exclusions. The original overlap and nearest counts use different list sizes. Inspect the matched comparison below before interpreting them. If a verified agreement predates the transaction, put rows of `[playerId, transactionDate, agreementDate]` in the ignored `data/offer-agreements.json` with ISO dates. The earliest reviewed date for either side moves the cutoff for the entire deal. Leave the full forecast history intact. No user scenario, retained pay or override enters this evaluation. No automatic promotion.
 
+### Confirmed package review
+
+Use `python -B research/offer_archive.py --data PATH_TO_PUBLISHER_DATA --confirmed-only` for the reviewed result. This read-only mode withholds a package from both sides of scoring until at least one participant has an explicit agreement date for that transaction. Use the recorded date itself if independently confirmed. Keep the source evidence with the private review. The command cannot establish the truth of a supplied date.
+
+- `needsAgreementReview` lists each otherwise eligible package once with the two clubs, participant IDs, transaction date and provisional board date. Keep this queue local.
+- Rerun after reviewing the dates. The earliest supplied agreement controls both directions. An earlier date can move a whole package to `missing_prior_board`.
+- The default exploratory report includes unverified deals at their recorded dates and counts them as `unconfirmed`. Never treat that provisional score as confirmed accuracy. Moves predating any eligible board are excluded in both modes.
+
+
 The December 13 local fixture reproduced 7,782 eligible asset estimates (including unknowns) and 270 positional depth summaries after serialization. The extra board used 80,323 bytes with standalone gzip compression. The first three publisher captures predate this feature. Never reconstruct them as prospective evidence.
 
 ### What informed the design

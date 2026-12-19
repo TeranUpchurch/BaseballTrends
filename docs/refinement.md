@@ -92,3 +92,16 @@ Remove-Item Env:BT_CPU_RATE
 | 4× slowdown | Reload | 6,347.5 | 5,846 | 447 | 6/6 |
 
 Use the paired results in preference to the sequential pilot. Medians of differences can differ from differences of medians. All 48 loads produced `c76b201e00f25c8e599d`. CPU slowdown approximates a constrained processor in desktop Chrome. It does not measure mobile hardware or network latency. The 6.5 second simulated first result still warrants work.
+
+### Constrained market replay
+
+Run `node research/check_timing.cjs --live --constrained` with the optional local Chrome tools. This is a read-only simulation at 390 × 844, 4× CPU slowdown, 10 Mbps down, 2 Mbps up and 100 ms latency. Use the live host for its actual compressed responses. No test code ships to visitors.
+
+| December 18 release 50 | Last data response | First results | Data transfer |
+|---|---:|---:|---:|
+| Fresh | 3,795 ms | 9,869 ms | 3,808,223 B |
+| Reload | 326 ms | 6,606 ms | 0 B |
+
+Medians of three independent contexts. All six rankings matched the existing `dc9abcc230ac79c59a71` reference. Last response is the maximum Resource Timing response end among the 19 startup data scripts. It excludes supplemental files and does not say when the browser finished parsing. The interval after download also includes other scripts, layout and scheduling. Do not attribute all of it to scoring.
+
+Next, instrument data unpacking, percentile lookup, board scoring and first render separately in the disposable test runner. Compare on the same snapshot with the same CPU settings. Require ordered score and gap parity, no premature partial results and a working Retry before adopting a different startup path. Check a physical phone separately.

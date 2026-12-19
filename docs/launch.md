@@ -25,3 +25,50 @@ Use the separate public smoke tests above for the deployed UI and headers. A mat
 - Browser storage is scoped to a host. Saved shortlists, preferences and appearance do not transfer between hosts. Keep existing hash routes stable.
 - Field allowlists, source labels and secret scans are technical safeguards. They do not establish redistribution rights. Review [MLB's data notice](https://gdx.mlb.com/components/copyright.txt), [MLB's terms](https://www.mlb.com/official-information/terms-of-use), [FanGraphs terms](https://www.fangraphs.com/about/terms-of-service) and other providers' conditions before relying on the data for wider distribution or commercial use. Document any written permissions privately and replace sources that lack suitable rights.
 - Check [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) when scaling. No domain purchase or DNS changes are planned. If a custom domain is approved later, add it to this project, update verification and canonical URLs, preserve fragments and verify HTTPS and redirects.
+
+## December 18 release checkpoint
+
+The publisher on main went from `181c424` (release 48) to `b64abf2` (release 49) to `0b58276` (release 50). All three reused the verified December 18 snapshot. The refresh marker matched 19:12:07 UTC for 609 domestic and 13 international free agents. The forecast archive covers 90 signing and 662 trade forecasts across 30 clubs. These counts describe modeled subsets.
+
+Verification after release 50
+
+- HTTPS index, headers, private-path protections, refresh marker and 19 data scripts passed. The read-only daily audit confirmed six private versions, ten tracked arrivals with no review flags, 7,829 offer profiles and 118 historical packages. Two dated boards were present. No deal had an eligible prior board.
+- Chrome, Firefox and WebKit passed a blocked data script and Retry, then confirmed keyboard navigation and links on 37 script-free pages over HTTPS. All three browsers verified the ranking toggle and Boston across player changes and history. Chrome also verified mobile profile continuity, appearance and scrolling. The local release candidate passed 46 automated accessibility states. Real-device and assistive technology testing remain open.
+- Chrome market medians were 1,798 ms fresh and 1,188 ms reload over three contexts. All six ordered board digests matched release 49 on the same snapshot (`dc9abcc230ac79c59a71`). See [paired runs](refinement.md#paired-cpu-replay) for the controlled comparison.
+
+From the dev checkout with local browser dependencies, check the public build without writing to the publisher. The network interruption applies only inside the isolated browser.
+
+```powershell
+node research/check_timing.cjs --live
+node research/check_startup.cjs --live
+node research/check_directory.cjs --live
+node research/check_lab.cjs --live
+node research/check_ui.cjs --live
+```
+
+Timing and lab checks assume the current market and named test fixtures are populated. Revisit player eligibility after a new season. If release 50 needs rollback, use the prior verified release 49 deployment in Pages, verify the public marker again and prepare a corrective dev-to-main PR. Never overwrite a dated capture to repair a UI regression.
+
+## Morning refresh timing
+
+The publisher is a local Codex automation scheduled for 07:00 Pacific. Separate the Windows and Codex events from the time spent downloading data. December 18, 2026 local observations follow.
+
+| Pacific time | Evidence |
+|---|---|
+| 07:00 | Windows Power-Troubleshooter event 1 confirmed that the host was asleep at the scheduled start. |
+| 11:09:29 | Codex recorded the automation run. The 28 minutes between wake and dispatch are unexplained. December 17 dispatched at 07:02:28. |
+| 11:10:40 to 11:12:07 | Refresh stage created and database snapshot completed. This interval excludes validation and upload. |
+| 11:15:17 | Automation reported first-attempt success and verified the public marker. No retry loop. |
+
+**Review only.** The proposed helper creates no task by default. A separate, optional Windows timer wakes the signed-in publisher on AC power at 06:50 local time and requests system availability until 07:25. It never launches Codex, signs in, accesses the network or publishes. Leave the app open. It cannot handle shutdown, a signed-out user, unsupported wake timers or an unavailable scheduler. Keep the host on Pacific time. Do not enable a second publisher.
+
+From the development checkout run these non-installing checks on Windows.
+
+```powershell
+.\research\refresh_wake.ps1
+.\research\refresh_wake.ps1 -Mode Test
+.\research\refresh_wake.ps1 -Mode Install -WhatIf
+```
+
+Test builds the task in memory, checks local-time boundaries including both daylight transitions, and requests then releases a one-second system hold. After separate approval and merge, run `.\research\refresh_wake.ps1 -Mode Install` once from the trusted permanent publisher checkout. The scheduled action points to that script. Inspect the task and `powercfg /waketimers` before sleep. To roll back, remove only **Baseball Trends - morning wake** in Task Scheduler. The Codex automation remains independent.
+
+Check the next actual wake event and automation dispatch, then run the read-only daily verification above. An on-time wake with a late dispatch calls for investigating the desktop scheduler. A verified marker alone does not establish an on-time start. See Microsoft's [WakeToRun](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-waketorun) and [thread power request](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) references.
