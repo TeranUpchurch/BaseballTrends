@@ -35,8 +35,10 @@ def main():
     status, first = request(chunks[0].decode("ascii"))
     if status != 200 or not first.startswith(b"window.currentFit=") or date.encode() not in first:
         raise RuntimeError("Missing or mismatched first data file")
-    if b'"clubFitAsset"' in first:
-        asset = re.search(rb'"clubFitAsset"\s*:\s*"(data-clubfits-([a-f0-9]{12})\.json)"', first)
+    for key in (b'"clubFitAsset"', b'"minorFitAsset"'):
+        if key not in first:
+            continue
+        asset = re.search(key + rb'\s*:\s*"(data-clubfits-([a-f0-9]{12})\.json)"', first)
         if not asset:
             raise RuntimeError("Invalid club index reference")
         status, data = request(asset[1].decode("ascii"))

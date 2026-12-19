@@ -138,6 +138,7 @@ const launch=require("./qa_browser.cjs");
     assert.equal(await page.inputValue("#target"),"120");
     for(const level of ["mlb","milb"]){
       await page.selectOption("#marketRegion",level);
+      await page.waitForSelector(".work:not([aria-busy]) #list .line");
       assert(await page.evaluate(level=>lastRows.length>0&&lastRows.every(r=>FitModel.inLevel(r.player,level)),level));
     }
     await page.selectOption("#marketRegion","domestic");

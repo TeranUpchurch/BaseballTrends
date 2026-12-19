@@ -931,31 +931,47 @@ function defaultMarket(){
     !Object.keys(adjustments).length;
 }
 
-// One optional, snapshot-bound download serves every club. Decode atomically.
+// One optional download per market covers every club. Validate before merging.
 // Invalid, missing or slow data leaves the ordinary browser scorer in charge.
-function decodeClubFits([clubs,rows]){
+function decodeClubFits([clubs,rows],major){
+  const expected=[...marketLeaders.keys()].filter(p=>(p.level==="MLB")===major).length;
   if(!Array.isArray(clubs)||clubs.length!==entries.length||new Set(clubs).size!==clubs.length||
      !clubs.every(id=>Number.isInteger(id)&&Object.hasOwn(orgs,id))||
-     !Array.isArray(rows)||rows.length!==marketLeaders.size)throw Error("Invalid club fit index");
+     !Array.isArray(rows)||rows.length!==expected)throw Error("Invalid club fit index");
   const scores=new Map(clubs.map(id=>[id,new Map()]));
   for(const [index,...values] of rows){
     const player=snapshot.players[index],leader=marketLeaders.get(player);
-    if(!Number.isInteger(index)||!leader||values.length!==clubs.length||
+    if(!Number.isInteger(index)||!leader||(player.level==="MLB")!==major||values.length!==clubs.length||
        values[clubs.indexOf(leader.org)]!==leader.score||scores.get(leader.org).has(player)||
        values.some(v=>v!==null&&(!Number.isFinite(v)||v<0||v>100)))throw Error("Invalid club scores");
     clubs.forEach((id,i)=>scores.get(id).set(player,values[i]));
   }
   return scores;
 }
-let clubFits,clubRequest,marketRevision=0;
-function waitForClubFits(){
-  const target=Number($("target").value);
-  if(!target||!defaultMarket()||clubFits||!snapshot.clubFitAsset||!marketLeaders.size||
-     restoreRow||!["mlb","all","domestic"].includes($("marketRegion").value))return false;
-  if(!clubRequest){
-    clubRequest=readAsset(snapshot.clubFitAsset,850).then(decodeClubFits)
-      .catch(()=>new Map()).then(scores=>{clubFits=scores;});
+let clubFits=new Map(),marketRevision=0;
+const clubRequests=new Map(),finishedMarkets=new Set();
+function loadClubMarket(path,major){
+  if(!clubRequests.has(path)){
+    const request=readAsset(path,850).then(data=>{
+      for(const [id,rows] of decodeClubFits(data,major)){
+        if(!clubFits.has(id))clubFits.set(id,new Map());
+        const target=clubFits.get(id);
+        for(const [player,score] of rows)target.set(player,score);
+      }
+    }).catch(()=>{}).finally(()=>finishedMarkets.add(path));
+    clubRequests.set(path,request);
   }
+  return clubRequests.get(path);
+}
+function waitForClubFits(){
+  const target=Number($("target").value),region=$("marketRegion").value;
+  if(!target||!defaultMarket()||!marketLeaders.size||restoreRow||region==="international")return false;
+  const requests=[];
+  for(const [major,path] of [[true,snapshot.clubFitAsset],[false,snapshot.minorFitAsset]]){
+    if(!path||finishedMarkets.has(path)||region===(major?"milb":"mlb"))continue;
+    requests.push(loadClubMarket(path,major));
+  }
+  if(!requests.length)return false;
   const revision=marketRevision;
   lastRows=[];
   $("boardTitle").textContent="Free agents for "+orgs[target];
@@ -963,7 +979,7 @@ function waitForClubFits(){
   $("list").replaceChildren();
   $("paging").hidden=$("appliedFilters").hidden=true;
   document.querySelector(".work").setAttribute("aria-busy","true");
-  clubRequest.then(()=>{
+  Promise.all(requests).then(()=>{
     if(revision===marketRevision&&view==="market"&&Number($("target").value)===target)render();
   });
   return true;
@@ -1035,7 +1051,13 @@ function buildRows(){
 
 }
 
+let pendingReport;
+function cancelReport(){
+  pendingReport?.disconnect();
+  pendingReport=null;
+}
 function render(){
+  cancelReport();
   marketRevision++;
   document.querySelector(".work").removeAttribute("aria-busy");
   $("rankOptions").textContent=view==="market"?"Ranking & position filters":"Ranking details";
@@ -1251,9 +1273,22 @@ function render(){
 
   if(chosen===null||chosen<start||chosen>=Math.min(start+size,lastRows.length)) chosen=start;
 
-  showDetail();
-
+  // On a fresh mobile market the report is below the entire first page.
+  // Preserve the selection immediately. A click or focus always opens it now.
+  const first=lastRows[chosen];
+  if(first?.expand&&!document.body.classList.contains("ready")&&
+     window.matchMedia("(max-width:850px)").matches&&"IntersectionObserver" in window){
+    rememberSelection(first);
+    list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+    $("name").textContent=first.player.name;
+    const observer=new IntersectionObserver(entries=>{
+      if(observer===pendingReport&&entries.some(e=>e.isIntersecting))showDetail();
+    },{rootMargin:"600px 0px"});
+    pendingReport=observer;
+    observer.observe($("inspect"));
+  }else showDetail();
 }
+$("inspect").addEventListener("focusin",()=>{if(pendingReport)showDetail()});
 
 // Keyboard navigation follows the same selection path as pointer clicks.
 $("list").addEventListener("keydown",event=>{
@@ -1446,6 +1481,7 @@ function percentileTable(row,names,units,groupNames,display,indices){
 }
 
 function showDetail(){
+  cancelReport();
   $("inspect").scrollTop=0;
 
   const row=lastRows[chosen]?.expand?.()??lastRows[chosen],p=row?.player||(view==="player"?active:null);

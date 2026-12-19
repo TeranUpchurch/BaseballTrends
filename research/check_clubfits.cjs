@@ -34,6 +34,7 @@ const ready=".work:not([aria-busy]) #list .line";
     });
     await page.goto(base+"#market");
     await page.waitForSelector(ready);
+    await page.selectOption("#marketRegion","domestic");
     assert.equal(requests,0);
     await page.selectOption("#target","111");
     await Promise.race([seen,page.waitForSelector(".work[aria-busy]",{timeout:5000})]);
@@ -66,8 +67,11 @@ const ready=".work:not([aria-busy]) #list .line";
         return fast.length;
       });
     }
-    assert.equal(requests,1);
-    console.log(comparisons,"rows across 30 clubs matched exactly, one request");
+    await page.selectOption("#marketRegion","milb");
+    await verify(page,clubs.at(-1),true);
+    assert(await page.evaluate(()=>lastRows.every(r=>r.player.level!=="MLB")));
+    assert.equal(requests,2);
+    console.log(comparisons,"rows across 30 clubs matched exactly, two market files");
     await page.close();
 
     for(const kind of ["offline","corrupt","timeout","leave"]){
@@ -83,7 +87,7 @@ const ready=".work:not([aria-busy]) #list .line";
       if(kind==="leave"){
         await p.selectOption("#target","");
         await p.waitForSelector(ready);
-        await p.waitForFunction(()=>clubFits!==undefined);
+        await p.waitForFunction(()=>finishedMarkets.size===1);
         assert(await p.evaluate(()=>!$("target").value&&lastRows.some(r=>r.org!==111)&&location.hash==="#market"));
       }else{
         await verify(p,111,false);
@@ -93,6 +97,23 @@ const ready=".work:not([aria-busy]) #list .line";
       assert.equal(count,1,kind);
       await p.close();
     }
+    // MiLB failure must not discard the MLB index or block later market changes.
+    const partial=await open(async route=>{
+      const minor=await route.request().frame().page().evaluate(()=>snapshot.minorFitAsset);
+      if(route.request().url().endsWith(minor))return route.abort();
+      return route.continue();
+    });
+    await partial.goto(base+"#market");
+    await partial.waitForSelector(ready);
+    await partial.selectOption("#marketRegion","milb");
+    await partial.selectOption("#target","111");
+    await verify(partial,111,false);
+    assert.equal(await partial.evaluate(()=>finishedMarkets.size),1);
+    await partial.selectOption("#marketRegion","domestic");
+    await verify(partial,111,true);
+    assert(await partial.evaluate(()=>lastRows.some(r=>r.expand)&&
+      lastRows.every(r=>!r.expand||r.player.level==="MLB")));
+    await partial.close();
     assert.deepEqual(errors,[]);
     console.log("Rapid switches, clearing a selection, offline, corrupt and delayed assets passed");
   }finally{await browser.close()}

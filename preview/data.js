@@ -6,18 +6,26 @@ function unpackRows(block){
   if(block.scale)return block.data.map(value=>value/block.scale);
   if(block.arrays){
     const columns=block.arrays.map(unpackRows);
-    return Array.from({length:block.length},(_,i)=>columns.map(values=>values[i]));
+    const rows=new Array(block.length);
+    for(let i=0;i<rows.length;i++){
+      const row=new Array(columns.length);
+      for(let j=0;j<row.length;j++)row[j]=columns[j][i];
+      rows[i]=row;
+    }
+    return rows;
   }
   const columns=block.columns.map(unpackRows),offsets=columns.map(()=>0);
-  return block.order.map(shape=>{
-    const row={};
-    for(const i of block.shapes[shape]){
-      const key=block.keys[i];
+  const {order,shapes,keys}=block,rows=new Array(order.length);
+  for(let r=0;r<order.length;r++){
+    const row={},shape=shapes[order[r]];
+    for(let j=0;j<shape.length;j++){
+      const i=shape[j],key=keys[i];
       if(key==="__proto__"||offsets[i]>=columns[i].length)throw Error("Invalid data column");
       row[key]=columns[i][offsets[i]++];
     }
-    return row;
-  });
+    rows[r]=row;
+  }
+  return rows;
 }
 
 // The exporter names supplemental assets by content, not by a moving "latest" URL.

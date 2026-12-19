@@ -177,3 +177,20 @@ Run research/qa_site.py with --suite clubfits for exact comparisons and failure 
 ### December 18 candidate
 
 A 39,133-byte gzip transfer (82,420 raw bytes) covers 152 players and 30 clubs. Six alternating direct/indexed pairs in fresh 390 x 844 Chrome contexts used 4x CPU slowdown, 100 ms latency and 10/2 Mbps after the neutral market loaded. Measured from the change event through two animation frames after rendering. First club median fell from 1,722 to 354 ms (79%), second from 498 to 170 ms (66%). All 12 selections improved with identical player order and scores. These are local simulated interaction measurements, separate from startup and real device timings. The neutral and Boston CSV downloads each matched direct scoring byte for byte.
+
+### Release 53 public checks
+
+On December 18 the public export matched c4a5d83. The public club file passed checksum and dimension checks. The public timestamp matched the archive, with six private model versions, 90 free-agent forecasts, 662 trade forecasts, 7,829 offer profiles and 10 verified arrivals. Security headers and private-path denials passed.
+
+Three fresh 390 x 844 Chrome sessions at 4x CPU slowdown on the actual network started on the neutral market. No club file was requested before selection. First selection took 425 ms (Boston), 276 ms (Milwaukee) and 329 ms (Los Angeles Dodgers). Switching to Seattle took 357, 389 and 352 ms. Clearing took 154, 144 and 148 ms. Each session fetched the file once, used all 152 indexed rows, and showed no overflow or page exceptions. This small smoke sample uses different network conditions and clubs from the paired candidate benchmark.
+
+## Combined market and mobile startup
+
+December 18 candidate using the release 53 snapshot. Default rankings now include every eligible domestic free agent. Separate content-addressed MLB and other domestic files (39,133 and 105,917 gzip bytes) load concurrently for the combined market. Only the requested league loads for single-market searches. No scores download on the neutral board beyond the small leader summaries. Failed segments fall back independently to direct calculation. International players and custom settings still score locally.
+
+- 609 domestic free agents, 568 indexed (152 MLB plus 416 others). Keep all rows, including missing scores. All 18,270 team/player rows matched direct calculation in Chrome, Firefox and WebKit. Combined Boston CSV matched byte for byte. Chrome also confirmed identical mixed-market leaders with no club selected. The team page test now waits for the results panel to leave its busy state before validating each level.
+- Six alternating Chrome pairs after selecting MLB + MiLB on the neutral board. First club median 1,835.5 to 464.5 ms, second 658.5 to 176 ms. Each of 12 changes improved. This isolates the club index with the same leader list in both arms.
+- Local startup medians from three fresh contexts and reloads per build (390 x 844, CPU 4x, 10/2 Mbps, 100 ms latency). Release 53 baseline 6,208 / 2,116 ms. Experimental smaller data files with JSON parsing 6,154 / 2,095 ms but 95,835 extra compressed bytes. Reverted. Indexed loops and postponing the offscreen mobile report reached 5,480 / 1,994 ms, with the same ranking digest dc9abcc230ac79c59a71. Mobile report construction moves to scrolling near the report, focus, selection or a wider layout. Measure list readiness separately from opening the first profile. These are small simulated samples.
+- Startup data increased from 3,845,421 to 3,851,171 gzip bytes. Last data response at 4,154 ms still dominates. Next evaluate lossless compression and report interaction cost on a device before revisiting the data architecture.
+
+Reproduce with the publisher candidate and QA approvals using research/qa_site.py. Run --suite clubtime for combined switches or set BT_LOCAL_PROFILE=1 only for --suite timing. Run --suite startup --suite leaders --suite clubfits separately without profiling.

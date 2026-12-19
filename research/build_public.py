@@ -155,7 +155,7 @@ def shard_assets(output, name, records, count):
 def market_index(snapshot):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
-    fields = ("id", "members", "free", "discoverable", "role", "level", "performanceYear",
+    fields = ("id", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
               "bio", "tracking", "values", "ranks", "stats", "fg", "customRanks")
     for kind in ("players", "internationalPlayers"):
         payload[kind] = [{k: p[k] for k in fields if k in p} for p in snapshot[kind]]
@@ -175,7 +175,7 @@ def market_index(snapshot):
                        for v in scores) or scores[clubs.index(club)] is None):
             raise ValueError("Invalid market leader")
         subject = payload["players"][index]
-        if not subject.get("free") or subject.get("level") != "MLB" or subject.get("discoverable") is False:
+        if not subject.get("free") or subject.get("international") or subject.get("discoverable") is False:
             raise ValueError("Invalid market leader eligibility")
         seen.add(index)
         leaders.append([index, club, scores[clubs.index(club)]])
@@ -205,14 +205,17 @@ def render(snapshot, *, cloudflare=False):
     models=cloudflare and all(k in snapshot for k in ("landing","exchange","strategy"))
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
-    if models and any(p.get("free") and p.get("level") == "MLB" for p in snapshot["players"]):
+    if models and any(p.get("free") for p in snapshot["players"]):
         leaders, matrix = market_index(snapshot)
         meta["marketLeaders"] = leaders
-        if leaders:
-            raw = encoded(matrix).encode()
-            path = f"data-clubfits-{hashlib.sha256(raw).hexdigest()[:12]}.json"
-            output[path] = raw
-            meta["clubFitAsset"] = path
+        clubs, scores = matrix
+        for major, key in ((True, "clubFitAsset"), (False, "minorFitAsset")):
+            rows = [row for row in scores if (snapshot["players"][row[0]].get("level") == "MLB") == major]
+            if rows:
+                raw = encoded([clubs, rows]).encode()
+                path = f"data-clubfits-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+                output[path] = raw
+                meta[key] = path
     if models:
         assets={}
         for key in ("landing","exchange","strategy","forecast"):

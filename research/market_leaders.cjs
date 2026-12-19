@@ -12,7 +12,7 @@ for(const file of ["model.js","metrics.js","wide.js"]){
 const wide=vm.runInContext("WideFit",scope);
 const clubs=Object.keys(snapshot.orgs).map(Number),rows=[],byRole=new Map();
 for(const [index,p] of snapshot.players.entries()){
-  if(!p.free||p.discoverable===false||p.level!=="MLB")continue;
+  if(!p.free||p.discoverable===false||p.international)continue;
   if(!byRole.has(p.role)){
     byRole.set(p.role,wide.index(snapshot.players.filter(q=>q.role===p.role)));
   }
