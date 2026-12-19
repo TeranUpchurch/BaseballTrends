@@ -1,0 +1,146 @@
+"use strict";
+// Mobile click latency from cold navigation and distinct same-role selections.
+// Only runs on local exports. Both versions use the same snapshot and controls.
+const assert=require("node:assert/strict");
+const {execFileSync}=require("node:child_process");
+const launch=require("./qa_browser.cjs");
+const base=process.env.BT_TEST_BASE;
+assert.equal(new URL(base).hostname,"127.0.0.1");
+assert.equal(process.env.BT_TEST_BROWSER,"chrome");
+const revision=process.env.BT_PANEL_REFERENCE;
+if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
+const old=revision&&Object.fromEntries(["explorer.js","wide.js","explorer.css","ballpark.css"].map(name=>[
+  name,execFileSync("git",["show",revision+":preview/"+name])
+]));
+const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
+assert(Number.isInteger(rounds)&&rounds>0&&rounds<=100);
+const slow=process.env.BT_SLOW==="1";
+const readMs=Number(process.env.BT_READ_MS||0);
+assert(Number.isInteger(readMs)&&readMs>=0&&readMs<=5000);
+// First-page tests need two different players. The current default MLB
+// list has only one ranked starter, so that role uses the expanded test.
+const firstPage=process.env.BT_FIRST_PAGE==="1";
+const roles=firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const quantile=(numbers,q)=>{
+  const sorted=numbers.slice().sort((a,b)=>a-b);
+  const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
+  return Math.round(sorted[low]+(sorted[high]-sorted[low])*(offset-low));
+};
+
+async function trial(role,reference){
+  const browser=await launch();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+    page.setDefaultTimeout(90000);
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    let script=0;
+    if(old)await page.route(/\/((explorer|wide)\.js|(explorer|ballpark)\.css)(\?.*)?$/,route=>{
+      script++;
+      const file=new URL(route.request().url()).pathname.slice(1);
+      const contentType=file.endsWith(".css")?"text/css":"application/javascript";
+      return reference?route.fulfill({body:old[file],contentType}):route.continue();
+    });
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate",{rate:slow?6:4});
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
+      downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
+    await page.goto(base+"#market");
+    await page.waitForSelector("body.ready #list .line");
+    if(old)assert.equal(script,4);
+    const result=await page.evaluate(async ({role,reference,firstPage,readMs})=>{
+      const frame=()=>new Promise(done=>requestAnimationFrame(done));
+      const peers=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
+      if(peers().length)throw Error("Unexpected prefetch");
+      const expected=snapshot.peerAssets[role];
+      if($("pageSize").value!=="10")throw Error("Default page size changed");
+      const first=lastRows.findIndex(r=>r.score!=null&&r.player.role===role);
+      if(first<0||!$("list").children[first])throw Error("No rated "+role+" on first page");
+      const records=[];
+      async function measure(line){
+        const index=Number(line.dataset.index),row=lastRows[index];
+        if(readMs&&records.length)await new Promise(done=>setTimeout(done,readMs));
+        const intent=performance.now();
+        // Put the selected row under the user's finger before measuring.
+        line.scrollIntoView({block:"center",behavior:"instant"});
+        await frame();await frame();
+        const start=performance.now();
+        line.click();
+        const sync=performance.now()-start;
+        await frame();
+        await frame();
+        const frames=performance.now()-start;
+        const inView=()=>{
+          const name=$("name"),bounds=name.getBoundingClientRect();
+          return bounds.top>=0&&bounds.bottom<=innerHeight&&name.contains(
+            document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2));
+        };
+        while(!inView()&&performance.now()-start<1800)await frame();
+        const missed=!inView();
+        if(missed&&!reference){
+          const r=$("name").getBoundingClientRect();
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          throw Error("Name obscured or outside viewport "+JSON.stringify({index,r,scrollY,
+            hit:hit?.tagName,id:hit?.id,css:hit?.className,inspect:$("inspect").getBoundingClientRect().top}));
+        }
+        const visible=performance.now()-start;
+        if(chosen!==index||$("name").textContent!==row.player.name||
+           !$("detail").querySelector(".quickStats")||$("scoreDial").firstChild.textContent!==row.score.toFixed(1))
+          throw Error("Incorrect player or score");
+        while(!$("detailTabs").childElementCount&&performance.now()-start<30000)await frame();
+        if(!$("detailTabs").childElementCount)throw Error("Report timed out");
+        records.push({id:profileKey(row.player),sync,frames,missed,visible,journey:performance.now()-intent,ready:performance.now()-start});
+      }
+      await measure($("list").querySelector('[data-index="'+first+'"]'));
+      // Include all rows only after measuring the initial tap on the default list.
+      if(!firstPage){
+        $("pageSize").value="all";
+        $("pageSize").dispatchEvent(new Event("change",{bubbles:true}));
+        await frame();await frame();
+      }
+      const others=[...$("list").querySelectorAll(".line")].filter(el=>{
+        const row=lastRows[el.dataset.index];
+        return +el.dataset.index!==first&&row.score!=null&&row.player.role===role;
+      }).slice(0,10);
+      if(others.length<(firstPage?1:3))throw Error("Too few "+role+" rows");
+      for(const el of others)await measure(el);
+      const files=peers().map(e=>e.name.split("/").pop());
+      if(!expected.every(f=>files.includes(f)))throw Error("Missing role");
+      records[0].extra=files.filter(f=>!expected.includes(f)).length;
+      if(!reference&&records[0].extra)throw Error("Unrelated role loaded "+JSON.stringify({role,first,expected,files}));
+      return records;
+    },{role,reference,firstPage,readMs});
+    assert.deepEqual(errors,[]);
+    return result;
+  }finally{await browser.close()}
+}
+(async()=>{
+  const results=[];
+  for(let i=0;i<rounds;i++){
+    for(let j=0;j<roles.length;j++){
+      const role=roles[(i+j)%roles.length];
+      let ids;
+      // Alternate the order of each role's pair on successive rounds.
+      for(const reference of !old?[false]:(i+roles.indexOf(role))%2?[true,false]:[false,true]){
+        const records=await trial(role,reference);
+        const keys=records.map(r=>r.id);
+        if(ids)assert.deepEqual(keys,ids);
+        ids=keys;
+        const [first,...rest]=records;
+        results.push({role,reference,first,rest});
+        console.log("run",i+1,role,reference?"base":"new",Math.round(first.visible),
+          Math.round(first.ready),quantile(rest.map(r=>r.visible),.5));
+      }
+    }
+  }
+  for(const role of roles)for(const ref of old?[true,false]:[false]){
+    const subset=results.filter(r=>r.role===role&&r.reference===ref);
+    const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
+    for(const [key,values] of Object.entries({
+      frames:subset.map(r=>r.first.frames),preview:subset.map(r=>r.first.visible),complete:subset.map(r=>r.first.ready),
+      journey:subset.map(r=>r.first.journey),repeat:subset.flatMap(r=>r.rest.map(x=>x.visible)),sync:subset.flatMap(r=>r.rest.map(x=>x.sync))
+    }))summary[key]=[.5,.9].map(q=>quantile(values,q));
+    console.log("P50/P90",role,ref?"base":"new",JSON.stringify(summary));
+  }
+})().catch(e=>{console.error(e);process.exitCode=1});

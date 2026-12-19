@@ -35,9 +35,12 @@ async function trial(browser,role,full){
       const show=async el=>{
         const start=performance.now();
         el.click();
+        const row=lastRows[+el.dataset.index];
+        const cards=[...$("detail").querySelectorAll(".fitPreview")].map(card=>card.textContent);
         if(preview===undefined){
+          if(cards.length!==(marketLeaders.get(row.player)?.preview?.length||0))
+            throw Error("Missing or unexpected first-frame highlights");
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-          const row=lastRows[+el.dataset.index];
           if($("name").textContent!==row.player.name||!$("detail").querySelector(".quickStats")||
              row.score!=null&&$("scoreDial").firstChild.textContent!==row.score.toFixed(1))
             throw Error("First frames did not show the correct summary");
@@ -49,6 +52,10 @@ async function trial(browser,role,full){
         const ms=Math.round(performance.now()-start);
         if(!$("detailTabs").childElementCount||chosen!==+el.dataset.index||
             $("name").textContent!==lastRows[chosen].player.name)throw Error("Wrong selection");
+        if(cards.length){
+          const fullCards=[...$("detail").querySelectorAll(".fitBrief button")].map(card=>card.textContent);
+          if(!cards.every((text,i)=>fullCards[i]?.startsWith(text)))throw Error("Preview changed on arrival");
+        }
         return ms;
       };
       if(full){

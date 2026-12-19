@@ -295,3 +295,47 @@ Published 44ad4f7 on the same December 19 snapshot. The expanded checks passed f
 Exploratory loopback runs used 2 Mbps down, 180 ms latency and 6× CPU slowdown. Six alternating pairs per role gave median first completions of 4.25, 3.77 and 4.80 seconds respectively versus 10.36, 10.54 and 10.63 seconds with every role. Hitters used the default list. Pitchers used all rows because the default list lacked two starters.
 
 To isolate the slow preview, repeat the role-only timing trial twice in separate contexts per fresh Chrome process with all rows. Across six launches per role the first trial took 646–837 ms to show the summary and the second 129–203 ms. Repeating with a 1.5 second pause before input gave first previews of 110–160 ms. Moving throttling before navigation, using gzip for startup and comparison data, and removing that pause gave 159–646 ms in 18 fresh launches. These are ranges across exploratory tests. Browser startup and the timing of input affect this measurement. No deliberate delay was added to the site. Confirm cold performance on hardware.
+
+## Mobile selection and repeat reports
+
+An early name update could finish while the browser was still scrolling through hundreds of rows. On a 390 × 844 viewport one jump finished with the name 355 pixels above the screen. In WebKit a tap on a starter hit the next row after new row heights replaced estimates. A separate issue appeared near the end of the default list. The previous 600 px preload margin fetched hitter data as a reader approached a pitcher.
+
+The list now jumps directly below the measured header and returns focus to the selected result. Lists of up to 1,000 rows keep their actual heights. Longer lists still render offscreen rows on demand. A short-lived resize observer follows the initial correction until another input or 1.2 seconds. Clicks and focus initiate immediate reports. Passive scrolling waits for at least a quarter of the report to be visible.
+
+The export reuses the interactive category breakdown for a free agent's leading club. Show the strongest and weakest groups only when both have three or more measured metrics and different displayed scores. A filtered club never inherits another club's labels. This cost 4,977 additional gzip bytes on December 19 and matched all 545 qualifying rows. While someone reads, browsers with idle callbacks can prepare existing measurements for at most two upcoming players of the same role on the same page. This work makes no network requests. It stops on navigation, a new selection, a hidden document or the bounded work budget. The scoring cache now distinguishes separate measured lines with the same player ID.
+
+### Reproduce the switch test
+
+Use the development checkout, local browser dependencies and an approved publisher candidate per the QA guide. The harness serves the current snapshot on loopback and substitutes only the previous explorer, scorer and styles in the reference. It never sends data to the reference commit. Run one timing suite at a time.
+
+```powershell
+$env:BT_PANEL_REFERENCE = "44ad4f7"
+$env:BT_SWITCH_ROUNDS = "8"
+$env:BT_READ_MS = "1200"
+$env:BT_FIRST_PAGE = "1"
+$env:BT_SLOW = "0"
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --suite switchtime
+```
+
+Set BT_FIRST_PAGE to 0 to expand to All after the first selection and test ten other players per role. The default ten rows had six hitters, one starter and three relievers. Only hitters and relievers have repeated default-page measurements. BT_SLOW selects 6× CPU, 2 Mbps down and 180 ms latency instead of 4× CPU, 10 Mbps down and 100 ms. Each trial launches a new Chrome process with throttling before navigation. Trials alternate control order per role and check player identity and score. A separate reporttouch suite uses emulated touch events across five viewport sizes, both motion preferences, both domestic markets and organization targets.
+
+Preview time starts with a programmatic row click and requires two frames plus a hit test at the correct name. Visibility failures count at the 1.8 s cutoff. Complete additionally requires report tabs. Repeat measures name visibility on another player of the same role after 1.2 s reading time. These medians exclude startup and the time to reach the row. They are simulated interactions on a fixed roster, not a sample of real user traffic. Release 60 could start downloading the default hitter before a click, so it had a head start for hitters and wasted two requests for a pitcher. Keep the full-report tradeoff visible.
+
+### Switching results on December 19
+
+Release 60 → candidate, median milliseconds. The first player is always selected on the default ten. The board size indicates where subsequent selections occurred. The two runs at 10 Mbps are independent samples.
+
+| Network · repeat board | Role | First visible | Full report | Repeat visible | Repeat p90 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10 Mbps · 10 | Hitter | 388 → 74 | 845 → 1,232 | 160 → 67 | 455 → 306 |
+| 10 Mbps · 10 | Reliever | 374 → 92 | 1,707 → 1,434 | 114 → 77 | 144 → 116 |
+| 10 Mbps · All | Hitter | 383 → 78 | 834 → 1,236 | 1,053 → 75 | 1,365 → 131 |
+| 10 Mbps · All | Starter | 369 → 98 | 1,442 → 1,152 | 1,002 → 71 | 1,076 → 94 |
+| 10 Mbps · All | Reliever | 370 → 104 | 1,707 → 1,437 | 1,027 → 69 | 1,071 → 108 |
+| 2 Mbps · All | Hitter | 403 → 144 | 3,695 → 4,129 | 1,143 → 143 | 1,628 → 236 |
+| 2 Mbps · All | Starter | 404 → 428 | 6,022 → 3,558 | 1,073 → 125 | 1,187 → 170 |
+| 2 Mbps · All | Reliever | 398 → 142 | 7,232 → 4,652 | 1,111 → 123 | 1,190 → 206 |
+
+Eight paired launches per role on the default board produced 40 hitter and 16 reliever repeats per version. All used 12 pairs per role at 10 Mbps and seven pairs at 2 Mbps, with ten repeat selections each. Across the two All runs, 31 control observations reached the visibility cutoff and none did on the candidate. A late control request still in flight at the end of a trial may be absent from resource timing. Treat percentiles on small samples as descriptive.
+
+The long-list gains primarily reflect getting the correct player into view without animating through the whole list. Median synchronous reliever selection on All fell from 67 to 45 ms at 10 Mbps. The slower network's starter preview regressed by 24 ms even though the tabs arrived much sooner. The old default hitter prefetch traded worse pitcher downloads for earlier hitter tabs. A future test should aim to reduce first-role work while preserving the zero unrelated requests check. Confirm on real hardware before making a handset speed claim.

@@ -101,7 +101,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','roles','reporttime','profileload','panels','reporttouch'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
@@ -133,7 +133,10 @@ def main():
                     source = subprocess.check_output(
                         ["git", "show", f"{args.rank_baseline}:preview/{name}"], cwd=ROOT)
                     (reference / name).write_bytes(source)
-        if "reporttime" in (args.suite or []):
+        if "switchtime" in (args.suite or []):
+            for asset in Path(tmp).glob("data-*.js"):
+                asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
+        if {"reporttime", "switchtime"}.intersection(args.suite or []):
             for asset in Path(tmp).glob("data-peers-*.json"):
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if "clubtime" in (args.suite or []):

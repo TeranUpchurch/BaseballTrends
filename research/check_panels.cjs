@@ -8,7 +8,9 @@ const base=process.env.BT_TEST_BASE;
 assert.equal(new URL(base).hostname,"127.0.0.1");
 const revision=process.env.BT_PANEL_REFERENCE;
 if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
-const old=revision&&execFileSync("git",["show",revision+":preview/explorer.js"]);
+const old=revision&&Object.fromEntries(["explorer","wide"].map(name=>[
+  name,execFileSync("git",["show",revision+":preview/"+name+".js"])
+]));
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)].toFixed(2);
 
 async function replay(browser,source){
@@ -17,13 +19,13 @@ async function replay(browser,source){
   try{
     let replaced=0;
     page.on("pageerror",e=>errors.push(e.message));
-    if(source)await page.route(/\/explorer[^/]*\.js(\?.*)?$/,route=>{
+    if(source)await page.route(/\/(explorer|wide)\.js(\?.*)?$/,route=>{
       replaced++;
-      return route.fulfill({body:source,contentType:"application/javascript"});
+      return route.fulfill({body:source[new URL(route.request().url()).pathname.slice(1,-3)],contentType:"application/javascript"});
     });
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
-    assert.equal(replaced,source?1:0);
+    assert.equal(replaced,source?2:0);
     await page.selectOption("#marketRegion","domestic");
     await page.selectOption("#pageSize","all");
     await page.evaluate(()=>loadPeers());
@@ -43,6 +45,12 @@ async function replay(browser,source){
           if(chosen!==+el.dataset.index||$("name").textContent!==row.player.name||
              tab("Fit")?.getAttribute("aria-pressed")!=="true")throw Error("Wrong report");
           const parts=[$("detail").innerHTML];
+          for(const slice of $("detail").querySelectorAll(".fitSlices details")){
+            slice.open=true;
+            slice.dispatchEvent(new Event("toggle"));
+            if(!slice.querySelector("tbody tr"))throw Error("Empty metric section");
+          }
+          parts.push($("detail").innerHTML);
           const time=performance.now();
           tab("Stats").click();
           const stats=performance.now()-time;

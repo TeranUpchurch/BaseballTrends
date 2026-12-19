@@ -36,3 +36,28 @@ assert.equal(wide.best(indexed,p,{},null),111);
 assert.equal(wide.match(p,111,indexed,{}).score,match().score);
 assert.equal(wide.match(p,111,wide.forPlayer(shared,p,"complete",true),{}).score,
   wide.match(p,111,wide.build(peers,p,"complete",true),{}).score);
+
+// Indexed totals must only count measured peers, including after exclusion.
+const sparse=[player(5,10,null,null),player(6,20,null,null),player(7,30,null,null),
+  player(8,null,70,null),player(9,null,60,null)];
+for(const subject of [p,sparse[0]])for(const nearest of [false,true]){
+  const fast=wide.forPlayer(wide.index(sparse),subject,"complete",nearest);
+  const full=wide.build(sparse,subject,"complete",nearest);
+  assert.deepEqual(wide.match(subject,111,fast,{}),wide.match(subject,111,full,{}));
+}
+const sparseResult=wide.match(p,111,wide.forPlayer(wide.index(sparse),p,"complete",false),{});
+assert.deepEqual([...sparseResult.ids],[5,6,7]);
+assert.equal(sparseResult.average[0],20);
+
+const breakdown=gaps=>wide.breakdown({
+  gaps,columns:gaps.map((_,i)=>({category:["overall","arsenal","motion"][Math.floor(i/3)]}))
+}).highlights;
+assert.equal(breakdown([1,1,1,2,2]).length,0);
+assert.equal(breakdown([1,1,1,1.01,1,1]).length,0);
+const best=breakdown([10,20,30,4,5,6,60,60,60]);
+assert.equal(best[0].key,"arsenal");
+assert.equal(best[0].score,95);
+assert.equal(best[1].key,"motion");
+assert.equal(best[1].score,40);
+const alternate=player(1,100,null,null);
+assert.equal(wide.match(alternate,111,wide.build(sparse,alternate,"complete",false),{}).score,20);

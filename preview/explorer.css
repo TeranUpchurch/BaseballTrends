@@ -360,7 +360,8 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .sectionArt .hot{stroke:var(--signal);fill:var(--signal)}
 .panelhead>label{flex-basis:88px}
 #pageSize{padding-left:10px}
-#list.continuous .line{content-visibility:auto;contain-intrinsic-block-size:auto 84px}
+#list.virtualRows .line{content-visibility:auto;contain-intrinsic-block-size:auto 64px}
+
 #list.continuous .track i{animation:none}
 #list.continuous .line{grid-template-columns:2.6em minmax(80px,1.6fr) minmax(34px,1fr) 3em}
 #detailTabs{gap:1px;padding-inline:7px}

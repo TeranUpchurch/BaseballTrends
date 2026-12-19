@@ -194,7 +194,8 @@ def market_index(snapshot):
             or sorted(clubs) != sorted(map(int, snapshot["orgs"]))):
         raise ValueError("Invalid market club list")
     leaders, rows, seen = [], [], set()
-    for index, club, scores in result["rows"]:
+    categories = {"overall", "arsenal", "motion", "execution", "approach", "impact", "running", "body", "fielding"}
+    for index, club, scores, preview in result["rows"]:
         if (type(index) is not int or not 0 <= index < len(payload["players"]) or index in seen
                 or type(club) is not int or club not in clubs
                 or not isinstance(scores, list) or len(scores) != len(clubs)
@@ -205,7 +206,16 @@ def market_index(snapshot):
         if not subject.get("free") or subject.get("international") or subject.get("discoverable") is False:
             raise ValueError("Invalid market leader eligibility")
         seen.add(index)
-        leaders.append([index, club, scores[clubs.index(club)]])
+        leader = [index, club, scores[clubs.index(club)]]
+        if preview:
+            if (not isinstance(preview, list) or len(preview) != 2
+                    or any(key not in categories or type(score) not in (float, int)
+                           or not 0 <= score <= 100 or type(count) is not int or count < 3
+                           for key, score, count in preview)
+                    or preview[0][0] == preview[1][0] or preview[0][1] <= preview[1][1]):
+                raise ValueError("Invalid market highlights")
+            leader.append(preview)
+        leaders.append(leader)
         rows.append([index, *scores])
     return leaders, [clubs, rows]
 
