@@ -47,3 +47,28 @@ node research/check_ui.cjs --live
 ```
 
 Timing and lab checks assume the current market and named test fixtures are populated. Revisit player eligibility after a new season. If release 50 needs rollback, use the prior verified release 49 deployment in Pages, verify the public marker again and prepare a corrective dev-to-main PR. Never overwrite a dated capture to repair a UI regression.
+
+## Morning refresh timing
+
+The publisher is a local Codex automation scheduled for 07:00 Pacific. Separate the Windows and Codex events from the time spent downloading data. December 18, 2026 local observations follow.
+
+| Pacific time | Evidence |
+|---|---|
+| 07:00 | Windows Power-Troubleshooter event 1 confirmed that the host was asleep at the scheduled start. |
+| 11:09:29 | Codex recorded the automation run. The 28 minutes between wake and dispatch are unexplained. December 17 dispatched at 07:02:28. |
+| 11:10:40 to 11:12:07 | Refresh stage created and database snapshot completed. This interval excludes validation and upload. |
+| 11:15:17 | Automation reported first-attempt success and verified the public marker. No retry loop. |
+
+**Review only.** The proposed helper creates no task by default. A separate, optional Windows timer wakes the signed-in publisher on AC power at 06:50 local time and requests system availability until 07:25. It never launches Codex, signs in, accesses the network or publishes. Leave the app open. It cannot handle shutdown, a signed-out user, unsupported wake timers or an unavailable scheduler. Keep the host on Pacific time. Do not enable a second publisher.
+
+From the development checkout run these non-installing checks on Windows.
+
+```powershell
+.\research\refresh_wake.ps1
+.\research\refresh_wake.ps1 -Mode Test
+.\research\refresh_wake.ps1 -Mode Install -WhatIf
+```
+
+Test builds the task in memory, checks local-time boundaries including both daylight transitions, and requests then releases a one-second system hold. After separate approval and merge, run `.\research\refresh_wake.ps1 -Mode Install` once from the trusted permanent publisher checkout. The scheduled action points to that script. Inspect the task and `powercfg /waketimers` before sleep. To roll back, remove only **Baseball Trends - morning wake** in Task Scheduler. The Codex automation remains independent.
+
+Check the next actual wake event and automation dispatch, then run the read-only daily verification above. An on-time wake with a late dispatch calls for investigating the desktop scheduler. A verified marker alone does not establish an on-time start. See Microsoft's [WakeToRun](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-waketorun) and [thread power request](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) references.
