@@ -69,6 +69,17 @@ async function trial(browser,url=base,rate=1){
       assert.deepEqual(errors,[]);
       // Compare full precision, including ordered rows, coverage, and per-metric gaps.
       // Compute outside the measured window and print only a digest.
+      if(await page.evaluate(()=>Boolean(snapshot.peerAssets))){
+        assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource")
+          .filter(r=>r.name.includes("data-peers-")).length),0);
+        const cost=await page.evaluate(async()=>{
+          const start=performance.now();
+          await loadPeers();
+          const files=performance.getEntriesByType("resource").filter(r=>r.name.includes("data-peers-"));
+          return {ms:Math.round(performance.now()-start),bytes:files.reduce((s,r)=>s+r.encodedBodySize,0)};
+        });
+        console.log("Peer loading after list",cost);
+      }
       const rows=await page.evaluate(()=>JSON.stringify(lastRows.map(r=>{
         if(!r.expand)return r;
         const detail=r.expand();

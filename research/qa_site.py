@@ -70,7 +70,7 @@ def export(folder, checkout, cache):
 
 def instrument(folder):
     """Instrument only the disposable export, never the publisher."""
-    for script in folder.glob("data-*.js"):
+    for script in [*folder.glob("data-*.js"), *folder.glob("data-peers-*.json")]:
         script.with_suffix(".gz").write_bytes(gzip.compress(script.read_bytes(), 6))
 
     def insert(name, token, replacement):
@@ -91,7 +91,7 @@ function decodeBlock(block){""")
     path = folder / "data.js"
     path.write_text(path.read_text(encoding="utf8").replace(".map(unpackRows)", ".map(decodeBlock)"), encoding="utf8")
     insert("model.js", '"use strict";', '"use strict";performance.mark("loaded");')
-    insert("explorer.js", "\nrouteFromHash();", '\nperformance.mark("route");routeFromHash();')
+    insert("explorer.js", "\n  routeFromHash();", '\nperformance.mark("route");routeFromHash();')
     insert("explorer.js", "lastRows=buildRows();",
            'performance.mark("score");lastRows=buildRows();performance.mark("ranked");')
     insert("explorer.js", 'document.body.classList.add("ready");',
@@ -101,7 +101,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")

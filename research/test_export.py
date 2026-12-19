@@ -54,6 +54,33 @@ class ExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Invalid market leader"):
                     build_public.market_index(sample)
 
+    def test_deferred_peer_metrics_round_trip_and_atomic_failure(self):
+        rows = [dict(id=i, free=i % 11 == 0, fg={"WAR": i/10},
+                     tracking={"x": {"values": [None, i], "ranks": [10, i/30]}},
+                     statcastSplits=[i, 12.3]) for i in range(2800)]
+        rows[2]["customRanks"] = {"a": 0.001}
+        rows[3] = dict(id=3, free=False)
+        expected = json.loads(json.dumps(rows))
+        output = {}
+        paths = build_public.split_metrics(output, rows)
+        self.assertEqual(len(paths), 2)
+        self.assertEqual(rows[0], expected[0])
+        self.assertNotIn("fg", rows[1])
+        blocks = [json.loads(output[k]) for k in paths]
+        script = r"""
+        const fs=require("fs"),assert=require("assert/strict");
+        const [players,blocks]=JSON.parse(fs.readFileSync(0));
+        const apply=require("vm").runInThisContext(fs.readFileSync("preview/data.js","utf8")+"\napplyPeerMetrics");
+        const before=JSON.stringify(players);
+        assert.throws(()=>apply(players,[blocks[0],[{index:0,fg:{}}]]));
+        assert.equal(JSON.stringify(players),before);
+        apply(players,blocks);
+        process.stdout.write(JSON.stringify(players));
+        """
+        actual = subprocess.check_output(["node","-e",script], cwd=build_public.ROOT,
+                                         input=json.dumps([rows,blocks]).encode())
+        self.assertEqual(json.loads(actual), expected)
+
     def test_shortest_exact_decimal_scale(self):
         for scale in (10, 10000, 100000):
             values = [1 / scale, -3 / scale, 0.0, 123 / scale]

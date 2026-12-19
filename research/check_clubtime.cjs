@@ -10,6 +10,7 @@ async function trial(browser,ids,indexed){
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
     await page.selectOption("#marketRegion","domestic");
+    await page.evaluate(()=>loadPeers());
     if(!indexed)await page.evaluate(()=>{delete snapshot.clubFitAsset;delete snapshot.minorFitAsset});
     const session=await page.context().newCDPSession(page);
     await session.send("Emulation.setCPUThrottlingRate",{rate:4});

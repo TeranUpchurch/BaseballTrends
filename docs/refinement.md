@@ -202,3 +202,19 @@ December 18, merge 92318d1. Three fresh 390 x 844 Chrome sessions with CPU slowd
 Immediately after release the forced revalidation saw current HTML while an ordinary check reported just the MLB file. Repeating the ordinary check verified both files, the security headers and private path denials. The follow-up publisher check retries when ordinary HTML or either generated market file differs from the candidate. This samples a single connection and cannot guarantee propagation to every edge location.
 
 A read-only run matched the complete candidate HTML and both club files against production. Live Chrome checks passed 75 sort combinations, 30 destinations and 23 pages at five widths, plus startup fault recovery and report opening by scroll, focus, selection and resize. The follow-up only affects publication verification and requires no asset upload.
+
+## Mobile market peer data
+
+The December 18 export keeps all free agents intact. For other domestic players it separates four already reviewed fields (FanGraphs, tracking, custom ranks and Statcast splits) into five content-addressed JSON files. Phones up to 850 CSS pixels opening the neutral market or a team market can browse with exported scores. Existing rankings still come from WideFit. The first report, CSV, custom calculation or other section loads the comparison records. Desktop and other entry routes request those files alongside the roster. Only complete validated data can update the player objects. Retry reuses successful files.
+
+| December 18 local Chrome | Release 54 | Split export |
+| --- | ---: | ---: |
+| Startup data, gzip bytes | 3,851,171 | 1,694,475 |
+| Startup data scripts | 19 | 17 |
+| First market list | 5,480 ms | 3,707 ms |
+| Reloaded list | 1,994 ms | 1,636 ms |
+| Last startup data response | 4,154 ms | 2,419 ms |
+
+Three fresh contexts and reloads per build, same snapshot and timing harness, 390 x 844, CPU 4x, 10/2 Mbps and 100 ms latency. Results are separate runs, not a paired trial. The ordered score and evidence digest remained dc9abcc230ac79c59a71. The 2,187,219 gzip bytes of deferred data took a median 2,429 ms cold or 674 ms cached to load and apply after list readiness. This excludes report rendering. Full usage transfers slightly more bytes than before. Next test fetching only the subject role if all comparison cohorts and similarity calculations remain exact.
+
+Run the existing constrained timing command, then --suite peers --suite startup --suite clubfits --suite leaders without profiling. Test a corrupted response, retry, rapid selection changes, profile opening by focus and scroll, and team rankings before and after loading peers. The export unit test also checks late-batch failure and missing fields.

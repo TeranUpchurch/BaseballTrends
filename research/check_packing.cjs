@@ -9,6 +9,10 @@ for(const [,name] of read(root+"index.html").matchAll(/src="(data-\d+-[a-f0-9]+\
   vm.runInContext(read(root+name),ctx);
 }
 const actual=ctx.window.currentFit;
+if(actual.peerAssets){
+  ctx.applyPeerMetrics(actual.players,actual.peerAssets.map(path=>JSON.parse(read(root+path))));
+  delete actual.peerAssets;
+}
 if(actual.models){
   const rows=ctx.unpackRows(JSON.parse(read(root+actual.models.forecast)));
   for(const [index,forecast] of rows)actual.players[index].forecast=forecast;

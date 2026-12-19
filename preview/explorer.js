@@ -4,6 +4,38 @@ const snapshot = window.currentFit;
 if(startupFailed||!snapshot)throw new Error("Incomplete site download");
 
 const {orgs} = snapshot;
+
+// Mobile market browsing uses exact exported scores. Peer evidence is required
+// before calculating any new scores, opening a report or exporting a CSV.
+let peerLoad,peerIntent=0;
+function loadPeers(){
+  if(!snapshot.peerAssets)return Promise.resolve();
+  if(!peerLoad)peerLoad=requestPeerBlocks(snapshot.peerAssets)
+    .then(blocks=>{
+      applyPeerMetrics(snapshot.players,blocks);
+      delete snapshot.peerAssets;
+      peerBlocks.clear();
+      peerLoad=null;
+    });
+  return peerLoad;
+}
+function withPeers(resume){
+  cancelReport();
+  const intent=++peerIntent;
+  const status=$("peerStatus");
+  status.hidden=false;
+  status.textContent="Loading comparison stats…";
+  return loadPeers().then(()=>{
+    status.hidden=true;
+    if(intent===peerIntent)resume();
+  },()=>{
+    if(intent!==peerIntent)return;
+    status.replaceChildren("Comparison stats unavailable. ",button("Retry",()=>{
+      peerLoad=null;
+      withPeers(resume);
+    }));
+  });
+}
 const players=[...snapshot.players,...(snapshot.internationalPlayers||[])];
 const transactionModel=TransactionModel.create(snapshot);
 
@@ -336,6 +368,7 @@ function setDate(i){
 }
 
 function pickPlayer(p) {
+  if(snapshot.peerAssets)return withPeers(()=>pickPlayer(p));
 
   const previous=view==="player"?boardVisits.get(history.state?.boardVisit):null;
   const sameRole=previous&&active?.role===p.role;
@@ -356,6 +389,7 @@ function pickPlayer(p) {
 
 let pendingSearch="",developmentOrigin=null;
 function navigate(next,keep=false,explicit=false,part="",setup){
+  if(snapshot.peerAssets&&next!=="market")return withPeers(()=>navigate(next,keep,explicit,part,setup));
   document.querySelector(".briefBack")?.remove();
   pendingNavigation?.remove();
   pendingNavigation=null;
@@ -531,6 +565,7 @@ $("addGroupButton").addEventListener("click",()=>{
 $("resetBlend").addEventListener("click",()=>{adjustments={};selectedGroups.forEach(g=>g.weight=1);weightEditor();renderBlend();page=0;chosen=null;render();});
 
 function setPreset(key){
+  if(snapshot.peerAssets&&key!=="complete")return withPeers(()=>setPreset(key));
   if(key==="combined"&&snapshot.models)return withModels(()=>setPreset(key),controls);
   combinedMode=key==="combined";
   if(combinedMode){
@@ -1027,7 +1062,10 @@ function buildRows(){
   const rows=[];
   for(const p of pool){
     let row=null;
-    if(!best){
+    if(snapshot.peerAssets&&!marketLeaders.has(p)){
+      // The export examined every available domestic player, including unrated rows.
+      row=null;
+    }else if(!best){
       if(indexed?.has(p)){
         const score=indexed.get(p);
         if(score!==null)row=leaderRow(p,{org:target,score});
@@ -1058,6 +1096,8 @@ function cancelReport(){
 }
 function render(){
   cancelReport();
+  peerIntent++;
+  $("peerStatus").hidden=true;
   marketRevision++;
   document.querySelector(".work").removeAttribute("aria-busy");
   $("rankOptions").textContent=view==="market"?"Ranking & position filters":"Ranking details";
@@ -1131,6 +1171,19 @@ function render(){
   if(prompt){restoreRow=null;$("levelTabs").hidden=true;lastRows=[];return;}
 
   if(waitForClubFits())return;
+  if(snapshot.peerAssets){
+    const target=Number($("target").value),region=$("marketRegion").value;
+    const indexed=clubFits?.get(target);
+    const complete=!target||[...marketLeaders.keys()].every(p=>
+      !FitModel.inLevel(p,region)||indexed?.has(p));
+    if(!defaultMarket()||!complete||!["mlb","domestic","milb"].includes(region)||
+       signedMarket()||activeSkill()||$("sort").value!=="fit"){
+      lastRows=[];
+      $("list").replaceChildren();
+      document.querySelector(".work").setAttribute("aria-busy","true");
+      return withPeers(render);
+    }
+  }
   lastRows=buildRows();
   const all=$("pageSize").value==="all";
   const size=all?Math.max(lastRows.length,1):Number($("pageSize").value);
@@ -1276,8 +1329,8 @@ function render(){
   // On a fresh mobile market the report is below the entire first page.
   // Preserve the selection immediately. A click or focus always opens it now.
   const first=lastRows[chosen];
-  if(first?.expand&&!document.body.classList.contains("ready")&&
-     window.matchMedia("(max-width:850px)").matches&&"IntersectionObserver" in window){
+  if(first&&(snapshot.peerAssets||(!document.body.classList.contains("ready")&&
+     window.matchMedia("(max-width:850px)").matches))&&"IntersectionObserver" in window){
     rememberSelection(first);
     list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     $("name").textContent=first.player.name;
@@ -1306,7 +1359,8 @@ function csvCell(value){
   if(typeof value==="string"&&/^\s*[=+@-]/.test(text))text="'"+text;
   return '"'+text.replaceAll('"','""')+'"';
 }
-$("download").addEventListener("click",()=>{
+$("download").addEventListener("click",function downloadBoard(){
+  if(snapshot.peerAssets)return withPeers(downloadBoard);
   const header=["Order","Player","WAR","Projected WAR","Estimated years","Estimated AAV","Estimated total","Role","Level","Position","Performance year","Roster date","Affiliation","Organization compared","Fit","Contributors","Basis","Acquisition window","Scope","Metrics","Emphasis","Move date","Move","Destination","Small sample",...(combinedMode?["Combined share (%)","Club rank","Return boost"]:[])];
   const rows=lastRows.map((row,i)=>{
     if(row.expand)row=row.expand();
@@ -1482,6 +1536,14 @@ function percentileTable(row,names,units,groupNames,display,indices){
 
 function showDetail(){
   cancelReport();
+  if(snapshot.peerAssets&&lastRows[chosen]){
+    const selected=lastRows[chosen];
+    $("name").textContent=selected.player.name;
+    for(const line of $("list").querySelectorAll(".line"))
+      line.setAttribute("aria-pressed",String(+line.dataset.index===chosen));
+    rememberSelection(selected);
+    return withPeers(showDetail);
+  }
   $("inspect").scrollTop=0;
 
   const row=lastRows[chosen]?.expand?.()??lastRows[chosen],p=row?.player||(view==="player"?active:null);
@@ -1846,6 +1908,7 @@ document.querySelectorAll("[data-view],.brand,.footerbrand").forEach(a=>a.addEve
 }));
 
 function routeFromHash(){
+  if(snapshot.peerAssets&&!marketEntry())return withPeers(routeFromHash);
   if(revisitBoard())return;
   const startClub=preference("bt.startClub");
   if(!location.hash&&Object.hasOwn(orgs,startClub))history.replaceState(null,"","#home/"+startClub);
@@ -1970,7 +2033,15 @@ $("marketCoverage").textContent=(snapshot.marketCoverage||"Dated market snapshot
 const pitchCoverage=snapshot.coverage.statcast;
 $("coverage").textContent=(pitchCoverage?Object.entries(pitchCoverage).map(([level,d])=>level+" · "+d.pitches.toLocaleString()+" pitch records in "+d.games.toLocaleString()+" games").join(" / "):"Triple-A · "+snapshot.coverage.pitches.toLocaleString()+" pitch records")+". Season profiles require 100 PA or BF." ;
 
-routeFromHash();
+function startBoard(){
+  if(startupFailed)return;
+  routeFromHash();
+  document.body.classList.add("ready");
+  $("loading").hidden=true;
+}
+if(snapshot.peerAssets&&(!marketEntry()||!marketLeaders.size)){
+  loadPeers().then(startBoard).catch(()=>startupNotice("Could not load comparison stats.",true));
+}else startBoard();
 
 
 async function checkForRefresh() {
@@ -1989,8 +2060,3 @@ async function checkForRefresh() {
 }
 setInterval(checkForRefresh,60000);
 document.addEventListener("visibilitychange",checkForRefresh);
-
-if(!startupFailed){
-  document.body.classList.add("ready");
-  document.getElementById("loading").hidden=true;
-}

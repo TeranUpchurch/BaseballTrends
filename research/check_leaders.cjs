@@ -31,7 +31,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const count=await cached();
     assert(count>0);
     await page.locator("#list .line").nth(2).click();
-    assert(await page.locator("#detailTabs button").count()>1);
+    await page.waitForSelector("#detailTabs button:nth-child(2)");
     const expected=await board(),original=await csv();
     await page.selectOption("#marketRegion","domestic");
     const combined=await board();
