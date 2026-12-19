@@ -194,3 +194,11 @@ December 18 candidate using the release 53 snapshot. Default rankings now includ
 - Startup data increased from 3,845,421 to 3,851,171 gzip bytes. Last data response at 4,154 ms still dominates. Next evaluate lossless compression and report interaction cost on a device before revisiting the data architecture.
 
 Reproduce with the publisher candidate and QA approvals using research/qa_site.py. Run --suite clubtime for combined switches or set BT_LOCAL_PROFILE=1 only for --suite timing. Run --suite startup --suite leaders --suite clubfits separately without profiling.
+
+### Release 54 public checks
+
+December 18, merge 92318d1. Three fresh 390 x 844 Chrome sessions with CPU slowdown selected MLB + MiLB, switched teams, then cleared the team. Each displayed 609 players, 568 scored, and two successful index fetches with none before selection. Separate constrained live timing runs reached list readiness in 5,286 / 5,378 / 5,421 ms. Median reload 2,135 ms. The median final startup data response was 3,740 ms with 3,737,469 compressed bytes. Ranking digest unchanged. These simulations do not measure real handset interactions.
+
+Immediately after release the forced revalidation saw current HTML while an ordinary check reported just the MLB file. Repeating the ordinary check verified both files, the security headers and private path denials. The follow-up publisher check retries when ordinary HTML or either generated market file differs from the candidate. This samples a single connection and cannot guarantee propagation to every edge location.
+
+A read-only run matched the complete candidate HTML and both club files against production. Live Chrome checks passed 75 sort combinations, 30 destinations and 23 pages at five widths, plus startup fault recovery and report opening by scroll, focus, selection and resize. The follow-up only affects publication verification and requires no asset upload.
