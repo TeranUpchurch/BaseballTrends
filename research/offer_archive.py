@@ -98,13 +98,14 @@ def dated_context(db, day, folder):
     return info, ctx
 
 
-def review(db, folder=None, agreements=None):
+def review(db, folder=None, agreements=None, *, confirmed_only=False):
     """Use only deals observed on or after transaction day and the immediately preceding capture."""
     from release_review import pacific_today
     days = [d for d, in db.execute("SELECT day FROM days WHERE day<=? ORDER BY day",
                                    (pacific_today().isoformat(),))]
     agreements = agreements or {}
     pending = defaultdict(list)
+    needs_review = []
     seen = set()
     report = Counter(captures=len(days), boards=0, deals=0)
 
@@ -124,13 +125,22 @@ def review(db, folder=None, agreements=None):
                 continue
             seen.add(key)
             # An earlier agreement for either side moves the entire package cutoff.
-            cutoff = min(agreements.get((pid, moved), moved) for pid in left + right)
+            reviewed = [agreements[pid, moved] for pid in left + right if (pid, moved) in agreements]
+            cutoff = min(reviewed, default=moved)
             if cutoff < moved:
                 report["earlier_agreements"] += 1
             idx = bisect_left(days, cutoff)
             if not idx or days[idx-1] not in available:
                 report["missing_prior_board"] += 1
                 continue
+            # Queue only packages that could have a prior board. Earlier agreements
+            # can remove eligibility, never make a pre-archive move eligible.
+            if not reviewed:
+                report["unconfirmed"] += 1
+                if confirmed_only:
+                    needs_review.append(dict(moved=moved, clubs=[a, b], players=[left, right],
+                                             provisionalBoard=days[idx-1]))
+                    continue
             pending[days[idx-1]].append([moved, a, b, left, right])
     for day, deals in pending.items():
         _, ctx = dated_context(db, day, folder)
@@ -140,7 +150,10 @@ def review(db, folder=None, agreements=None):
         raw = subprocess.check_output(["node", str(ROOT / "research/replay_board.cjs")],
                                       input=json.dumps(payload, allow_nan=False).encode())
         report.update(json.loads(raw))
-    return dict(report)
+    result = dict(report)
+    if confirmed_only:
+        result["needsAgreementReview"] = needs_review
+    return result
 
 
 if __name__ == "__main__":
@@ -148,9 +161,13 @@ if __name__ == "__main__":
     from release_review import agreements, readonly
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
+    parser.add_argument("--confirmed-only", action="store_true",
+                        help="Score only reviewed agreement dates and list pending packages")
     parser.add_argument("--initialize-today", action="store_true",
                         help="Add a separate same-day board when the forecast predates this feature")
     args = parser.parse_args()
+    if args.confirmed_only and args.initialize_today:
+        parser.error("Confirmed review is read-only")
     folder = args.data / "offer-boards"
     with closing(readonly(args.data / "prospective.sqlite3")) as db:
         if args.initialize_today:
@@ -159,4 +176,4 @@ if __name__ == "__main__":
                 parser.error("Initialize only from the publisher checkout")
             print("Recorded", supplement(db, folder, checked_snapshot()).name)
         dates = agreements(args.data / "offer-agreements.json")
-        print(json.dumps(review(db, folder, dates), indent=2))
+        print(json.dumps(review(db, folder, dates, confirmed_only=args.confirmed_only), indent=2))

@@ -61,6 +61,32 @@ class Offers(unittest.TestCase):
         dates[1, "2025-11-03"] = "2025-11-01"
         self.assertEqual(review(self.db, agreements=dates)["missing_prior_board"], 1)
 
+    @patch("release_review.pacific_today", return_value=date(2025, 11, 3))
+    def test_review_queue_is_deduplicated_and_does_not_score_unconfirmed_deals(self, today):
+        prior = board(fixture())
+        self.add("2025-11-01", prior)
+        moved = "2025-11-02"
+        after = dict(prior, deals=[[moved, 108, 111, [1], [2]],
+                                  ["2025-10-31", 108, 111, [1], [2]]])
+        self.add(moved, after)
+        self.add("2025-11-03", after)
+        with patch("offer_archive.subprocess.check_output") as replay:
+            pending = review(self.db, confirmed_only=True)
+            replay.assert_not_called()
+        self.assertEqual(pending["deals"], 0)
+        self.assertEqual(pending["missing_prior_board"], 1)
+        self.assertEqual(pending["unconfirmed"], 1)
+        self.assertEqual(pending["needsAgreementReview"], [
+            dict(moved=moved, clubs=[108, 111], players=[[1], [2]], provisionalBoard="2025-11-01")])
+        self.assertEqual(review(self.db)["deals"], 1)
+        verified = review(self.db, agreements={(2, moved): moved}, confirmed_only=True)
+        self.assertEqual(verified["needsAgreementReview"], [])
+        self.assertEqual(verified["pairedDeals"], 1)
+        earlier = review(self.db, agreements={(2, moved): moved, (1, moved): "2025-11-01"},
+                         confirmed_only=True)
+        self.assertEqual(earlier["deals"], 0)
+        self.assertEqual(earlier["missing_prior_board"], 2)
+
     def test_gap_never_borrows_an_old_board(self):
         self.add("2025-11-01", board(fixture()))
         self.add("2025-11-02")
