@@ -36,6 +36,19 @@ class PublishingTests(unittest.TestCase):
     @patch("pages.time.sleep")
     @patch("pages.subprocess.check_output")
     def test_same_day_publish_also_checks_ui(self, fetch, sleep):
-        fetch.side_effect = [b"today", b"old", b"today", b"new"]
+        fetch.side_effect = [b"today", b"old", b"today", b"new", b"new"]
         pages.verify({"refresh.json": b"today", "index.html": b"new"})
         sleep.assert_called_once()
+
+    @patch("pages.time.sleep")
+    @patch("pages.subprocess.check_output")
+    def test_stale_edge_and_partial_index_rollout(self, fetch, sleep):
+        files = {"refresh.json": b"today", "index.html": b"new",
+                 "data-clubfits-a.json": b"mlb", "data-clubfits-b.json": b"minor"}
+        fetch.side_effect = [b"today", b"new", b"old",
+                             b"today", b"new", b"new", b"mlb", b"old",
+                             b"today", b"new", b"new", b"mlb", b"minor"]
+        pages.verify(files)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertIn("--header", fetch.call_args_list[1].args[0])
+        self.assertNotIn("--header", fetch.call_args_list[2].args[0])

@@ -55,17 +55,23 @@ def check_target(projects, deployments):
 
 def verify(files):
     # Use system curl so Windows uses the same trust store as the browser.
-    def fetch(path):
+    # The origin can be current while ordinary requests still see the previous UI.
+    indexes = sorted(name for name in files if name.startswith("data-clubfits-") and name.endswith(".json"))
+
+    def fetch(path, revalidate=True):
+        headers = ["--header", "Cache-Control: no-cache"] if revalidate else []
         return subprocess.check_output([
             "curl", "--fail", "--silent", "--show-error", "--max-time", "20",
-            "--header", "Cache-Control: no-cache", URL + path,
+            *headers, URL + path,
         ], cwd=ROOT)
 
     for attempt in range(6):
         try:
             if (fetch("refresh.json") == files["refresh.json"] and
-                    fetch("") == files["index.html"]):
-                print("Verified the public index and refresh marker at", URL)
+                    fetch("") == files["index.html"] and
+                    fetch("", False) == files["index.html"] and
+                    all(fetch(name, False) == files[name] for name in indexes)):
+                print("Verified ordinary and revalidated HTML, club indexes and refresh marker at", URL)
                 return
         except subprocess.CalledProcessError:
             pass
