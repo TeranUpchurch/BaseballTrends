@@ -131,30 +131,28 @@ def pack(rows):
 
 def split_metrics(output, rows):
     """Keep free agents complete. Move only reviewed peer fields into hash-bound packs."""
-    paths = []
-    def write(batch):
+    paths = {}
+    def write(role, batch):
         raw = encoded(pack(batch)).encode()
         if len(raw) > 4_800_000 and len(batch) > 1:
             mid = len(batch) // 2
-            write(batch[:mid])
-            write(batch[mid:])
+            write(role, batch[:mid])
+            write(role, batch[mid:])
             return
         path = f"data-peers-{hashlib.sha256(raw).hexdigest()[:12]}.json"
         output[path] = raw
-        paths.append(path)
+        paths.setdefault(role, []).append(path)
 
-    batch = []
+    batches = {}
     for i, row in enumerate(rows):
         if row.get("free"):
             continue
         fields = {k: row.pop(k) for k in ("fg", "tracking", "customRanks", "statcastSplits") if k in row}
         if fields:
-            batch.append(dict(index=i, **fields))
-        if len(batch) == 2500:
-            write(batch)
-            batch = []
-    if batch:
-        write(batch)
+            batches.setdefault(row["role"], []).append(dict(index=i, **fields))
+    for role, batch in batches.items():
+        for start in range(0, len(batch), 2500):
+            write(role, batch[start:start+2500])
     return paths
 
 
@@ -312,8 +310,7 @@ def render(snapshot, *, cloudflare=False):
                     if assets:
                         meta["peerAssets"] = assets
                         chunks[0] = ("window.currentFit=" + encoded(meta) + ";\n"
-                                     'if(typeof document!=="undefined"&&!marketEntry())'
-                                     'requestPeerBlocks(window.currentFit.peerAssets).catch(()=>{});\n')
+                                     'if(typeof document!=="undefined")prefetchPeers(window.currentFit.peerAssets);\n')
         for start in range(0,len(rows),3000):
             chunks.extend(row_chunks(kind,rows[start:start+3000]))
     scripts=[]

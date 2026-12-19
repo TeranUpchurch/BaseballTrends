@@ -29,6 +29,7 @@ try {
     ResumeEvidencePacific=$wake
 } | Format-List
 $arguments = @('-B', (Join-Path $PSScriptRoot 'verify_daily.py'))
+if ((Get-Date) -lt $dispatch) { $arguments += "--before-dispatch" }
 if ($Data) { $arguments += @('--data', $Data) }
 if ($Live) { $arguments += '--live' }
 & python @arguments

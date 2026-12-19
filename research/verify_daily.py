@@ -1,5 +1,6 @@
 """Verify one completed publisher day without writing or recreating missing evidence."""
 import argparse
+from datetime import timedelta
 from contextlib import closing
 import json
 from pathlib import Path
@@ -40,13 +41,18 @@ def models(public, private, day):
     return versions
 
 
-def run(root, live=False):
-    day = pacific_today().isoformat()
+def run(root, live=False, *, before_dispatch=False):
+    today = pacific_today()
+    day = today.isoformat()
     with closing(readonly(root / "fit.sqlite3")) as db:
         row = db.execute("SELECT value FROM refresh_meta WHERE key='refresh'").fetchone()
         if not row:
             raise ValueError("Missing database refresh marker")
         refresh = json.loads(row[0])
+    previous = (today - timedelta(days=1)).isoformat()
+    pending = before_dispatch and refresh.get("asOf") == previous
+    if pending:
+        day = previous
     completed = refresh["completedAt"]
     verify_stamp(refresh, day, completed, "Database")
     stage = matching_stage({"refresh": refresh}, root)
@@ -64,6 +70,8 @@ def run(root, live=False):
     result = dict(day=day, completedAt=completed, free=info["free"], trades=info["trades"],
                   clubs=info["clubs"], models=versions, offerRows=len(board["rows"]),
                   packages=len(board["deals"]), arrivals=ledger(stage, root / "transition-study"))
+    if pending:
+        result["schedule"] = "Pending 07:00 Pacific dispatch. Verified previous day only."
     if live:
         from verify_public import request
         status, marker = request("refresh.json")
@@ -78,5 +86,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path(__file__).resolve().parents[1] / "data")
     parser.add_argument("--live", action="store_true", help="Also compare the public HTTPS refresh timestamp")
+    parser.add_argument("--before-dispatch", action="store_true",
+                        help="Morning diagnostic only. Allow the previous Pacific day before the scheduled run.")
     args = parser.parse_args()
-    print(json.dumps(run(args.data, args.live), indent=2))
+    print(json.dumps(run(args.data, args.live, before_dispatch=args.before_dispatch), indent=2))

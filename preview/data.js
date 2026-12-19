@@ -43,6 +43,18 @@ function marketEntry(){
   return matchMedia("(max-width:850px)").matches&&
     (/^#market(?:\/\d+)?$/.test(location.hash)||(!location.hash&&!preference("bt.startClub")));
 }
+function mobilePlayerEntry(){
+  return matchMedia("(max-width:850px)").matches&&location.hash.startsWith("#player/");
+}
+function prefetchPeers(assets){
+  if(marketEntry())return;
+  if(mobilePlayerEntry()){
+    const suffix=location.hash.split(/%2f/i)[1];
+    if(suffix&&Object.hasOwn(assets,suffix))requestPeerBlocks(assets[suffix]).catch(()=>{});
+    return;
+  }
+  requestPeerBlocks(Object.values(assets).flat()).catch(()=>{});
+}
 const peerBlocks=new Map();
 function requestPeerBlocks(paths){
   return Promise.all(paths.map(path=>{
@@ -56,17 +68,16 @@ function requestPeerBlocks(paths){
   }));
 }
 // Validate every pack before changing any player. Keep identity for search and history.
-function applyPeerMetrics(players,blocks){
-  const patches=[];
-  let previous=-1;
-  for(const block of blocks){
+function applyPeerMetrics(players,blocks,roles){
+  const patches=[],seen=new Set();
+  for(const [i,block] of blocks.entries()){
     for(const {index,...fields} of unpackRows(block)){
       const player=players[index];
-      if(!Number.isInteger(index)||index<=previous||!player||player.free||
+      if(!Number.isInteger(index)||seen.has(index)||!player||player.free||player.role!==roles[i]||
          Object.keys(fields).some(k=>!["fg","tracking","customRanks","statcastSplits"].includes(k)||Object.hasOwn(player,k)))
         throw Error("Invalid peer metric pack");
       patches.push([player,fields]);
-      previous=index;
+      seen.add(index);
     }
   }
   for(const [player,fields] of patches)Object.assign(player,fields);
