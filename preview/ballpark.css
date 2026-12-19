@@ -867,3 +867,6 @@ body:not(.ready) header .mast > :not(.brand),body:not(.ready) .skip{display:none
 .ready #startupDirectory{display:none}
 #startupDirectory{display:inline-block;padding-block:12px;color:var(--green);text-underline-offset:3px}
 #startupProgress{accent-color:var(--green);height:10px;max-width:100%}
+
+/* Keep the selected team's heading and current filters available while loading. */
+.work[aria-busy="true"] :is(#inspect,.chartlegend,#fitGraph){visibility:hidden}

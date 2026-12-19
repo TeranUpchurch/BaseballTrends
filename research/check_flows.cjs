@@ -51,7 +51,9 @@ const url=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":pr
     await choose("marketRegion",region);await results();
   }
   for(const id of await p.locator("#target option").evaluateAll(opts=>opts.map(o=>o.value))){
-    await choose("target",id);await results();
+    await choose("target",id);
+    await p.waitForSelector(".work:not([aria-busy]) #list .line");
+    await results();
     if(id)assert(await p.evaluate(id=>lastRows.every(r=>r.org===Number(id)),id));
   }
   await p.fill("#filter","NoSuchPlayer999");

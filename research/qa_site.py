@@ -28,12 +28,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         path = Path(self.translate_path(self.path))
-        if (os.environ.get("BT_LOCAL_PROFILE") == "1" and path.name.startswith("data-")
-                and path.suffix == ".js" and "gzip" in self.headers.get("Accept-Encoding", "")
+        if (path.name.startswith("data-")
+                and path.suffix in (".js", ".json") and "gzip" in self.headers.get("Accept-Encoding", "")
                 and path.with_suffix(".gz").is_file()):
             raw = path.with_suffix(".gz")
             self.send_response(200)
-            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Type", "application/json" if path.suffix == ".json" else "text/javascript")
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(raw.stat().st_size))
             self.send_header("Cache-Control", "public, max-age=3600, immutable")
@@ -101,7 +101,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
@@ -133,6 +133,11 @@ def main():
                     source = subprocess.check_output(
                         ["git", "show", f"{args.rank_baseline}:preview/{name}"], cwd=ROOT)
                     (reference / name).write_bytes(source)
+        if "clubtime" in (args.suite or []):
+            for asset in Path(tmp).glob("data-clubfits-*.json"):
+                packed = gzip.compress(asset.read_bytes(), 6)
+                asset.with_suffix(".gz").write_bytes(packed)
+                print("Club fits bytes", asset.stat().st_size, "gzip", len(packed), flush=True)
         if os.environ.get("BT_LOCAL_PROFILE") == "1":
             if args.suite != ["timing"]:
                 parser.error("Local profiling requires --suite timing")

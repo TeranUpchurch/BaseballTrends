@@ -31,16 +31,25 @@ class ExportTest(unittest.TestCase):
         # Ignore the stale org field. Three dated peers give a mean of 40.
         sample["players"].extend(dict(base, id=i, members=[111], ranks=[rank])
                                  for i, rank in enumerate([10, 30, 80], 4))
-        self.assertEqual(build_public.market_leaders(sample), [[0, 111, 80]])
+        leaders, (clubs, rows) = build_public.market_index(sample)
+        self.assertEqual(leaders, [[0, 111, 80]])
+        self.assertEqual(len(clubs), 30)
+        self.assertEqual(rows[0][1 + clubs.index(111)], 80)
+        self.assertEqual(rows[0].count(None), 29)
         sample["players"].pop()
-        self.assertEqual(build_public.market_leaders(sample), [])
+        self.assertEqual(build_public.market_index(sample)[0], [])
 
     def test_reject_invalid_market_leader_payload(self):
         sample = export_fixture()
-        for bad in [[-1, 111, 80], [0, 999, 80], [0, 111, 101], [0, 111, "private"]]:
-            with patch("build_public.subprocess.check_output", return_value=json.dumps([bad])):
+        sample["players"][0]["free"] = True
+        clubs = sorted(map(int, sample["orgs"]))
+        scores = [80] * len(clubs)
+        for bad in [[-1, 111, scores], [0, 999, scores], [0, 111, [101] * 30],
+                    [0, 111, [None] * 30], [0, 111, scores[:-1]], [0, 111, ["private"] * 30]]:
+            with patch("build_public.subprocess.check_output",
+                       return_value=json.dumps(dict(clubs=clubs, rows=[bad]))):
                 with self.assertRaisesRegex(ValueError, "Invalid market leader"):
-                    build_public.market_leaders(sample)
+                    build_public.market_index(sample)
 
     def test_shortest_exact_decimal_scale(self):
         for scale in (10, 10000, 100000):

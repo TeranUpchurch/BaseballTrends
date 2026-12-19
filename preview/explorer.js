@@ -925,8 +925,50 @@ function selectionPrompt(){
 // Keep the full breakdown on demand. Custom rankings always use the live engine.
 const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score])=>
   [snapshot.players[index],{org,score}]));
-function leaderRow(player){
-  const {org,score}=marketLeaders.get(player);
+function defaultMarket(){
+  return view==="market"&&dateIndex===latestDate&&preset==="complete"&&
+    $("basis").value==="system"&&$("scope").value==="all"&&!combinedMode&&!returnMode()&&
+    !Object.keys(adjustments).length;
+}
+
+// One optional, snapshot-bound download serves every club. Decode atomically.
+// Invalid, missing or slow data leaves the ordinary browser scorer in charge.
+function decodeClubFits([clubs,rows]){
+  if(!Array.isArray(clubs)||clubs.length!==entries.length||new Set(clubs).size!==clubs.length||
+     !clubs.every(id=>Number.isInteger(id)&&Object.hasOwn(orgs,id))||
+     !Array.isArray(rows)||rows.length!==marketLeaders.size)throw Error("Invalid club fit index");
+  const scores=new Map(clubs.map(id=>[id,new Map()]));
+  for(const [index,...values] of rows){
+    const player=snapshot.players[index],leader=marketLeaders.get(player);
+    if(!Number.isInteger(index)||!leader||values.length!==clubs.length||
+       values[clubs.indexOf(leader.org)]!==leader.score||scores.get(leader.org).has(player)||
+       values.some(v=>v!==null&&(!Number.isFinite(v)||v<0||v>100)))throw Error("Invalid club scores");
+    clubs.forEach((id,i)=>scores.get(id).set(player,values[i]));
+  }
+  return scores;
+}
+let clubFits,clubRequest,marketRevision=0;
+function waitForClubFits(){
+  const target=Number($("target").value);
+  if(!target||!defaultMarket()||clubFits||!snapshot.clubFitAsset||!marketLeaders.size||
+     restoreRow||!["mlb","all","domestic"].includes($("marketRegion").value))return false;
+  if(!clubRequest){
+    clubRequest=readAsset(snapshot.clubFitAsset,850).then(decodeClubFits)
+      .catch(()=>new Map()).then(scores=>{clubFits=scores;});
+  }
+  const revision=marketRevision;
+  lastRows=[];
+  $("boardTitle").textContent="Free agents for "+orgs[target];
+  $("boardInfo").textContent="Calculating fits…";
+  $("list").replaceChildren();
+  $("paging").hidden=$("appliedFilters").hidden=true;
+  document.querySelector(".work").setAttribute("aria-busy","true");
+  clubRequest.then(()=>{
+    if(revision===marketRevision&&view==="market"&&Number($("target").value)===target)render();
+  });
+  return true;
+}
+function leaderRow(player,{org,score}=marketLeaders.get(player)){
   let detail;
   return {player,org,score,expand(){
     return detail??=WideFit.match(player,org,getGroups(player,"system",latestDate,"complete","all"),{});
@@ -963,14 +1005,18 @@ function buildRows(){
   if(view==="roster") return pool.map(player=>({player})).sort(sortRows);
 
   const best=bestPerPlayer();
-  const useLeaders=best&&view==="market"&&dateIndex===latestDate&&preset==="complete"&&
-    $("basis").value==="system"&&$("scope").value==="all"&&!combinedMode&&!returnMode()&&
-    !Object.keys(adjustments).length;
+  const standard=defaultMarket();
+  const indexed=standard&&target?clubFits?.get(target):null;
 
   const rows=[];
   for(const p of pool){
-    let row=best?null:boardMatch(p,target);
-    if(useLeaders&&marketLeaders.has(p))row=leaderRow(p);
+    let row=null;
+    if(!best){
+      if(indexed?.has(p)){
+        const score=indexed.get(p);
+        if(score!==null)row=leaderRow(p,{org:target,score});
+      }else row=boardMatch(p,target);
+    }else if(standard&&marketLeaders.has(p))row=leaderRow(p);
     else if(best&&freeBoard()&&preset==="complete"&&$("basis").value!=="neighbors"){
       const club=WideFit.best(getGroups(p),p,adjustments,returnMode()?p.previousMLB:null);
       if(club)row=boardMatch(p,club);
@@ -990,6 +1036,8 @@ function buildRows(){
 }
 
 function render(){
+  marketRevision++;
+  document.querySelector(".work").removeAttribute("aria-busy");
   $("rankOptions").textContent=view==="market"?"Ranking & position filters":"Ranking details";
   $("boostBox").hidden=!combinedMode||!(view==="market"||view==="player"&&active?.free||view==="shortlist"||view==="target"&&$("pool").value==="free");
   $("rankBoost").checked=$("forecastReturn").checked;
@@ -1060,6 +1108,7 @@ function render(){
   $("download").hidden=true;
   if(prompt){restoreRow=null;$("levelTabs").hidden=true;lastRows=[];return;}
 
+  if(waitForClubFits())return;
   lastRows=buildRows();
   const all=$("pageSize").value==="all";
   const size=all?Math.max(lastRows.length,1):Number($("pageSize").value);
