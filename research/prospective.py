@@ -164,6 +164,7 @@ def download_depth(folder):
         except HTTPError as exc:
             if exc.code != 429:
                 raise
+            exc.close()
             now = time.time()
             until = throttle_until(exc.headers.get("Retry-After") if exc.headers else None, now)
             temp = marker.with_suffix(".part")
