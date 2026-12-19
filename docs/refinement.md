@@ -281,3 +281,17 @@ The six-pair local test per role repeated with December 19 data. The variable is
 | Hitter | 2,791.5 | 1,341.5 | 78 | 97.5 |
 | Starter | 2,870 | 1,331 | 76 | 89 |
 | Reliever | 2,900.5 | 1,571 | 141.5 | 180 |
+
+## Release 60 and cold launch checks
+
+Published 44ad4f7 on the same December 19 snapshot. The expanded checks passed for all 17 startup and four comparison files. Live constrained startup measured 1,644,685 encoded bytes, 3,232 ms fresh and 1,681 ms on reload. The three-run live report check measured these medians in ms.
+
+| Role | Preview | Complete | Repeat |
+| --- | ---: | ---: | ---: |
+| Hitter | 90 | 1,437 | 103 |
+| Starter | 87 | 1,349 | 85 |
+| Reliever | 89 | 1,624 | 178 |
+
+Exploratory loopback runs used 2 Mbps down, 180 ms latency and 6× CPU slowdown. Six alternating pairs per role gave median first completions of 4.25, 3.77 and 4.80 seconds respectively versus 10.36, 10.54 and 10.63 seconds with every role. Hitters used the default list. Pitchers used all rows because the default list lacked two starters.
+
+To isolate the slow preview, repeat the role-only timing trial twice in separate contexts per fresh Chrome process with all rows. Across six launches per role the first trial took 646–837 ms to show the summary and the second 129–203 ms. Repeating with a 1.5 second pause before input gave first previews of 110–160 ms. Moving throttling before navigation, using gzip for startup and comparison data, and removing that pause gave 159–646 ms in 18 fresh launches. These are ranges across exploratory tests. Browser startup and the timing of input affect this measurement. No deliberate delay was added to the site. Confirm cold performance on hardware.

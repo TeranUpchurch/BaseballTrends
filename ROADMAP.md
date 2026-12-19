@@ -4,13 +4,13 @@
 
 ## Current release · December 19
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 59](https://github.com/TeranUpchurch/BaseballTrends/pull/59)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 60](https://github.com/TeranUpchurch/BaseballTrends/pull/60)
 
-The public site serves the December 19 snapshot completed at 15:00 UTC. Release 59 includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
+The public site serves the December 19 snapshot completed at 15:00 UTC. Release 60 (44ad4f7) includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
 
 1. **Next scheduled refresh.** December 19's wake task ran at 06:50:50 Pacific, completed with result 0 and returned to Ready by 07:25. No sleep boundary was observed. Staging began at 06:59:15. [Depth chart throttling](docs/launch.md#depth-chart-throttling) stopped the original archive after 28 clubs. The paced queue recovered the two missing inputs. Verify the next unattended archive, delivery and an actual resume separately.
 2. **Prospective evaluation.** Verified 90 free agents, 662 trade candidates, 30 clubs and six private forecast versions. Eleven international signings reviewed with no pending events. Seven captures contain three distinct boards. All 118 historical packages lack a qualifying pre-agreement board. No agreement dates await review. Preserve every dated board and grade only eligible outcomes.
-3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.22 s to the list and 1.40–1.64 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. Next, check the first-frame outlier and repeat reliever cost on real devices when available.
+3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.23 s to the list and 1.35–1.62 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. The [cold-launch control](docs/refinement.md#release-60-and-cold-launch-checks) reproduced slow previews across roles. Next, measure a real handset from first navigation through selection, including repeated relievers. Preserve immediate access and report cold and settled taps separately.
 
 ## Research record
 
