@@ -82,3 +82,9 @@ The new export uses Node for the default ranking step. Keep Node available to th
 ## Morning coverage diagnostics
 
 Run `.\research\verify_morning.ps1 -Live` on the publisher to include the dated private roster and affiliate counts. The strict daily archive command also accepts `--coverage`. These summaries are advisory. Missing or mismatched reports appear as unavailable. A limited audit lacks the new cross-role assignment count. Limited history means fewer than three comparable prior reports. Check the dated private reports under data/coverage and data/affiliate-audits for the underlying groups. Count profiles by role, including both entries of two-way players. A player on two raw feeds can resolve to a single club. Investigate conflictingCurrent when different roles still show different active clubs.
+
+## Depth chart throttling
+
+December 19's early run built the current roster but could not freeze the forecast archive. Two of 30 depth charts were missing after rate limiting. A completed base snapshot alone does not establish successful publication.
+
+The dated chart queue requests one missing file at a time, two seconds apart. A 429 stops the batch and records the source's Retry-After deadline with a two-minute minimum in the private staging folder. Wait for that deadline before resuming. A restart waits up to five minutes and otherwise exits with the remaining delay. Preserve the completed charts and the marker. Only for today's validated local base, resume with `python -B research/run_daily.py --reuse-current --archive-today`. Never backdate a forecast. Confirm the archive before publishing and run the live morning diagnostic afterward.
