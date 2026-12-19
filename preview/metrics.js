@@ -54,7 +54,15 @@ function rankReader(key){
         if(!Number.isFinite(value))return null;
         const members=cohortMembers(q,bio);
         if(!distributions.has(members)){
-          distributions.set(members,Float64Array.from(members.map(read).filter(Number.isFinite)).sort());
+          // Fill once. Copy just the measured prefix for sparse columns so a
+          // small cached distribution never retains a cohort-sized buffer.
+          const values=new Float64Array(members.length);
+          let count=0;
+          for(const member of members){
+            const observed=read(member);
+            if(Number.isFinite(observed))values[count++]=observed;
+          }
+          distributions.set(members,(count===members.length?values:values.slice(0,count)).sort());
         }
         return midrank(distributions.get(members),value);
       };

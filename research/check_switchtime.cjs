@@ -9,7 +9,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
 assert.equal(process.env.BT_TEST_BROWSER,"chrome");
 const revision=process.env.BT_PANEL_REFERENCE;
 if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
-const old=revision&&Object.fromEntries(["explorer.js","wide.js","explorer.css","ballpark.css"].map(name=>[
+const old=revision&&Object.fromEntries(["explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
@@ -35,7 +35,7 @@ async function trial(role,reference){
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     let script=0;
-    if(old)await page.route(/\/((explorer|wide)\.js|(explorer|ballpark)\.css)(\?.*)?$/,route=>{
+    if(old)await page.route(/\/((explorer|wide|metrics)\.js|(explorer|ballpark)\.css)(\?.*)?$/,route=>{
       script++;
       const file=new URL(route.request().url()).pathname.slice(1);
       const contentType=file.endsWith(".css")?"text/css":"application/javascript";
@@ -48,7 +48,7 @@ async function trial(role,reference){
       downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
-    if(old)assert.equal(script,4);
+    if(old)assert.equal(script,5);
     const result=await page.evaluate(async ({role,reference,firstPage,readMs})=>{
       const frame=()=>new Promise(done=>requestAnimationFrame(done));
       const peers=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));

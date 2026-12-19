@@ -332,10 +332,22 @@ Release 60 → candidate, median milliseconds. The first player is always select
 | 10 Mbps · All | Hitter | 383 → 78 | 834 → 1,236 | 1,053 → 75 | 1,365 → 131 |
 | 10 Mbps · All | Starter | 369 → 98 | 1,442 → 1,152 | 1,002 → 71 | 1,076 → 94 |
 | 10 Mbps · All | Reliever | 370 → 104 | 1,707 → 1,437 | 1,027 → 69 | 1,071 → 108 |
+| 2 Mbps · 10 | Hitter | 410 → 128 | 3,711 → 4,095 | 220 → 110 | 728 → 629 |
+| 2 Mbps · 10 | Reliever | 406 → 446 | 7,333 → 4,694 | 192 → 190 | 251 → 239 |
 | 2 Mbps · All | Hitter | 403 → 144 | 3,695 → 4,129 | 1,143 → 143 | 1,628 → 236 |
 | 2 Mbps · All | Starter | 404 → 428 | 6,022 → 3,558 | 1,073 → 125 | 1,187 → 170 |
 | 2 Mbps · All | Reliever | 398 → 142 | 7,232 → 4,652 | 1,111 → 123 | 1,190 → 206 |
 
-Eight paired launches per role on the default board produced 40 hitter and 16 reliever repeats per version. All used 12 pairs per role at 10 Mbps and seven pairs at 2 Mbps, with ten repeat selections each. Across the two All runs, 31 control observations reached the visibility cutoff and none did on the candidate. A late control request still in flight at the end of a trial may be absent from resource timing. Treat percentiles on small samples as descriptive.
+The default board used eight paired launches per role at 10 Mbps (40 hitter and 16 reliever repeats per version) and ten at 2 Mbps (50 and 20). The slow default reliever preview took 40 ms longer, with little change in repeat medians. All used 12 pairs per role at 10 Mbps and seven pairs at 2 Mbps, with ten repeat selections each. Across the two All runs, 31 control observations reached the visibility cutoff and none did on the candidate. A late control request still in flight at the end of a trial may be absent from resource timing. Treat percentiles on small samples as descriptive.
 
 The long-list gains primarily reflect getting the correct player into view without animating through the whole list. Median synchronous reliever selection on All fell from 67 to 45 ms at 10 Mbps. The slower network's starter preview regressed by 24 ms even though the tabs arrived much sooner. The old default hitter prefetch traded worse pitcher downloads for earlier hitter tabs. A future test should aim to reduce first-role work while preserving the zero unrelated requests check. Confirm on real hardware before making a handset speed claim.
+
+### Release 61 public checks
+
+Release ecd9b61 used the verified December 19 snapshot. Anonymous checks verified 17 startup assets, four comparison assets, both team indexes, security headers and the public marker. Three fresh simulated Chrome sessions measured median startup at 3,456 ms with 1,649,744 encoded bytes. Cached data transfer was zero and reload took 1,777 ms. The role-only public check measured first completions of 1,371 / 1,363 / 1,641 ms and repeats of 88 / 91 / 150 ms for hitters, starters and relievers. This test clicks directly after list setup and waits for the tabs. Use the separate paired benchmark above to assess actual name visibility.
+
+### Next experiment · first dense hitter cohort
+
+The largest remaining repeat delay in the slow default-board replay occurred on the first detailed 2026 hitter after three much sparser 2025 profiles. In a diagnostic run, 447 rank reads took 464 ms out of a 629 ms synchronous selection. This is a trace with instrumentation overhead. A disposable 500 ms idle budget with up to 120 slices did not consistently outperform the 100 ms budget and 30 slices. Keep the original budget.
+
+A second disposable experiment replaced map/filter/Float64Array.from with a single typed buffer and a sorted subarray. Six paired launches at 2 Mbps with 1.2 s between selections gave 30 hitter repeats per version. Median / p90 changed from 127 / 647 to 106 / 579 ms. The prototype kept unused backing storage on sparse columns. Dev trims the allocation before caching. These measurements do not establish the performance of the trimmed version. Compare against ecd9b61, including metrics.js in reference substitutions. Chrome, Firefox and WebKit each matched 601 domestic panel digests, 545 qualifying highlight pairs and 18,030 club scores. Verify memory and paired timings before release.

@@ -4,13 +4,13 @@
 
 ## Current release · December 19
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 60](https://github.com/TeranUpchurch/BaseballTrends/pull/60)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 61](https://github.com/TeranUpchurch/BaseballTrends/pull/61)
 
-The public site serves the December 19 snapshot completed at 15:00 UTC. Release 60 (44ad4f7) includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
+The public site serves the December 19 snapshot completed at 15:00 UTC. Release 61 (ecd9b61) includes [mobile report improvements](docs/refinement.md#switching-results-on-december-19), [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
 
 1. **Next scheduled refresh.** December 19's wake task ran at 06:50:50 Pacific, completed with result 0 and returned to Ready by 07:25. No sleep boundary was observed. Staging began at 06:59:15. [Depth chart throttling](docs/launch.md#depth-chart-throttling) stopped the original archive after 28 clubs. The paced queue recovered the two missing inputs. Verify the next unattended archive, delivery and an actual resume separately.
 2. **Prospective evaluation.** Verified 90 free agents, 662 trade candidates, 30 clubs and six private forecast versions. Eleven international signings reviewed with no pending events. Seven captures contain three distinct boards. All 118 historical packages lack a qualifying pre-agreement board. No agreement dates await review. Preserve every dated board and grade only eligible outcomes.
-3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.23 s to the list and 1.35–1.62 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. The [cold-launch control](docs/refinement.md#release-60-and-cold-launch-checks) reproduced slow previews across roles. Next, measure a real handset from first navigation through selection, including repeated relievers. Preserve immediate access and report cold and settled taps separately.
+3. **Mobile reports.** [Release 61 public checks](docs/refinement.md#release-61-public-checks) measured 1.65 MB encoded, 3.46 s cold list readiness and 1.36–1.64 s for complete first reports on simulated mobile. Keep the paired visibility test separate from the public two-frame smoke test. Next, repeat the cold and settled checks on hardware.
 
 ## Current work · mobile report switching
 
@@ -21,7 +21,11 @@ The public site serves the December 19 snapshot completed at 15:00 UTC. Release 
 - [x] Recorded WebKit changing the player underneath a tap when it replaced estimated row heights. Measure boards with up to 1,000 rows directly. Keep virtual rendering for larger lists and check focus return on organization targets. Direct WebKit navigation passed.
 - [x] December 19 matched reviews remain in collection. No eligible free-agent signing, winter package or pre-agreement trade board justifies changing a public model.
 - [x] Chrome, Firefox and WebKit matched the full candidate against release 60, including all 601 domestic panel digests, 545 category pairs, 18,030 club scores per engine, navigation, keyboard, touch, trade offers and recovery. No changes to public prediction models.
-- [ ] Verify delivery and compare cold taps on a physical handset. Prioritize reducing time to full hitter data without a speculative default-role download. Check the next unattended archive after December 20's schedule.
+- [x] Release 61 deployed. All 17 startup assets, four role assets, both team indexes, headers, private path checks and live timestamp passed. Public smoke covered 23 pages, 75 sort combinations, 30 destinations and the predictions dashboard.
+- [x] Isolated a slow transfer between a 2025 fallback hitter and a more complete 2026 hitter. A larger idle budget gave inconsistent results and was discarded. A local single-pass experiment reduced median repeat latency on the slow default-list fixture from 127 to 106 ms across six pairs.
+- [x] The single-pass builder with trimmed arrays matched release 61 for all 601 domestic report panels, 545 highlight pairs and 18,030 club scores per engine in Chrome, Firefox and WebKit. Sparse, tied, nonfinite and missing test cases passed.
+- [ ] **Dev only** · benchmark the trimmed implementation. Run paired switchtime against ecd9b61 for all roles and both network profiles. Check peak and retained memory before promotion. Preserve tied ranks, missing values and role, level and year boundaries.
+- [ ] Test cold taps on a physical handset. Reduce time to full hitter data without speculative default-role downloads. Verify the next unattended archive after the December 20 schedule.
 
 ## Research record
 

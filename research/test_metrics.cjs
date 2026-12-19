@@ -48,3 +48,17 @@ test("Source ranks, missing columns and tracked zeroes retain their meaning",()=
   assert.equal(metricRank(p,"track:FF:2"),null);
   assert.equal(metricRank({...p,level:"Unmeasured"},"bio:height"),null);
 });
+
+test("Sparse columns read once, exclude nonfinite values and retain ties",()=>{
+  const scope=fixture();
+  const values=[NaN,Infinity,-Infinity,undefined,null,"",0,-0,3,3,8];
+  const cohort=values.map(value=>({role:"Hitter",level:"AA",performanceYear:2026,ranks:[],value}));
+  scope.players.push(...cohort);
+  let reads=0;
+  scope.statReader=()=>p=>{reads++;return p.value;};
+  const read=scope.rankReader("stats:sparse");
+  assert.equal(read(cohort[6]),20);
+  assert.equal(read(cohort[8]),60);
+  assert.equal(read(cohort[10]),90);
+  assert.equal(reads,cohort.length+3);
+});
