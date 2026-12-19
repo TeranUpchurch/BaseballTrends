@@ -38,4 +38,37 @@ async function readAsset(path,timeout=25000){
   if(!path.endsWith("-"+prefix+".json"))throw Error("Wrong asset revision");
   return JSON.parse(new TextDecoder().decode(raw));
 }
+// Start full-route downloads alongside the roster, before explorer.js runs.
+function marketEntry(){
+  return matchMedia("(max-width:850px)").matches&&
+    (/^#market(?:\/\d+)?$/.test(location.hash)||(!location.hash&&!preference("bt.startClub")));
+}
+const peerBlocks=new Map();
+function requestPeerBlocks(paths){
+  return Promise.all(paths.map(path=>{
+    if(!peerBlocks.has(path)){
+      peerBlocks.set(path,readAsset(path).catch(error=>{
+        peerBlocks.delete(path);
+        throw error;
+      }));
+    }
+    return peerBlocks.get(path);
+  }));
+}
+// Validate every pack before changing any player. Keep identity for search and history.
+function applyPeerMetrics(players,blocks){
+  const patches=[];
+  let previous=-1;
+  for(const block of blocks){
+    for(const {index,...fields} of unpackRows(block)){
+      const player=players[index];
+      if(!Number.isInteger(index)||index<=previous||!player||player.free||
+         Object.keys(fields).some(k=>!["fg","tracking","customRanks","statcastSplits"].includes(k)||Object.hasOwn(player,k)))
+        throw Error("Invalid peer metric pack");
+      patches.push([player,fields]);
+      previous=index;
+    }
+  }
+  for(const [player,fields] of patches)Object.assign(player,fields);
+}
 if(typeof module!=="undefined")module.exports=unpackRows;

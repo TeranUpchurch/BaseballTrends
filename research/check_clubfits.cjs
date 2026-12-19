@@ -44,6 +44,21 @@ const ready=".work:not([aria-busy]) #list .line";
     release();
     await verify(page,158,true);
     const clubs=await page.evaluate(()=>Object.keys(orgs).map(Number));
+    await page.evaluate(async clubs=>{
+      if(!snapshot.peerAssets)throw Error("Unexpected full load on mobile market");
+      const signature=rows=>JSON.stringify(rows.map(r=>[profileKey(r.player),r.org,r.score??null]));
+      const early=new Map();
+      for(const id of clubs){
+        $("target").value=String(id);
+        early.set(id,signature(buildRows()));
+      }
+      await loadPeers();
+      for(const id of clubs){
+        $("target").value=String(id);
+        if(signature(buildRows())!==early.get(id))throw Error("Board changed after peer load for "+id);
+      }
+      $("target").value="158";
+    },clubs);
     assert.equal(clubs.length,30);
     let comparisons=0;
     for(const id of clubs){

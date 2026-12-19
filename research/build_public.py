@@ -129,6 +129,35 @@ def pack(rows):
     return list(rows)
 
 
+def split_metrics(output, rows):
+    """Keep free agents complete. Move only reviewed peer fields into hash-bound packs."""
+    paths = []
+    def write(batch):
+        raw = encoded(pack(batch)).encode()
+        if len(raw) > 4_800_000 and len(batch) > 1:
+            mid = len(batch) // 2
+            write(batch[:mid])
+            write(batch[mid:])
+            return
+        path = f"data-peers-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+        output[path] = raw
+        paths.append(path)
+
+    batch = []
+    for i, row in enumerate(rows):
+        if row.get("free"):
+            continue
+        fields = {k: row.pop(k) for k in ("fg", "tracking", "customRanks", "statcastSplits") if k in row}
+        if fields:
+            batch.append(dict(index=i, **fields))
+        if len(batch) == 2500:
+            write(batch)
+            batch = []
+    if batch:
+        write(batch)
+    return paths
+
+
 def row_chunks(kind,rows):
     raw=encoded(pack(rows))
     if len(raw)>4_800_000 and len(rows)>1:
@@ -278,6 +307,13 @@ def render(snapshot, *, cloudflare=False):
             rows=[reviewed_player(p) for p in rows]
             if models and kind=="players":
                 for player in rows:player.pop("forecast",None)
+                if meta.get("marketLeaders"):
+                    assets = split_metrics(output, rows)
+                    if assets:
+                        meta["peerAssets"] = assets
+                        chunks[0] = ("window.currentFit=" + encoded(meta) + ";\n"
+                                     'if(typeof document!=="undefined"&&!marketEntry())'
+                                     'requestPeerBlocks(window.currentFit.peerAssets).catch(()=>{});\n')
         for start in range(0,len(rows),3000):
             chunks.extend(row_chunks(kind,rows[start:start+3000]))
     scripts=[]
