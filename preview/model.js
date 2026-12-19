@@ -60,3 +60,31 @@ const FitModel = (() => {
   }
   return {profile, buildGroups, compare,inLevel};
 })();
+
+// Parse a stat key once. League distributions and club cells repeatedly read
+// the same field across thousands of profiles.
+const statReaders=new Map();
+function statReader(key){
+  if(statReaders.has(key))return statReaders.get(key);
+  const [kind,name,index]=key.split(":");
+  let read;
+  if(kind==="track")read=p=>FitModel.profile(p,name)?.values[index]??null;
+  else if(key==="bio:birth")read=p=>p.bio.age;
+  else if(key==="bio:weight")read=p=>p.bio.weight;
+  else if(key==="bio:height")read=p=>{
+    const match=/^(\d+)'\s*(\d+)/.exec(p.bio.height||"");
+    return match?12*Number(match[1])+Number(match[2]):null;
+  };
+  else read=p=>{
+    const value=(kind==="fg"?p.fg:p.stats)?.[name];
+    if(value==null||value===""||!Number.isFinite(Number(value)))return null;
+    if(name==="inningsPitched"){
+      const [innings,outs]=String(value).split(".");
+      return Number(innings)+Number(outs||0)/3;
+    }
+    return Number(value);
+  };
+  statReaders.set(key,read);
+  return read;
+}
+function statValue(p,key){return statReader(key)(p);}
