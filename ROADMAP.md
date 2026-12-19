@@ -2,15 +2,15 @@
 
 **Planning baseline · December 15, 2026 · [Release 37](https://github.com/TeranUpchurch/BaseballTrends/pull/37)**
 
-## Current release · December 18
+## Current release · December 19
 
-[Live site](https://baseballtrends.pages.dev/) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Script-free directory](https://baseballtrends.pages.dev/teams) · [Release 56](https://github.com/TeranUpchurch/BaseballTrends/pull/56)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 59](https://github.com/TeranUpchurch/BaseballTrends/pull/59)
 
-Public site assets match `bc75f12` on the December 18 snapshot completed at 19:12 UTC. [Release checks](docs/launch.md#december-18-startup-release) · [Mobile timing](docs/refinement.md#release-56-public-checks) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
+The public site serves the December 19 snapshot completed at 15:00 UTC. Release 59 includes [role-specific comparisons](docs/refinement.md#role-specific-player-reports) and [morning checks](docs/launch.md#morning-refresh-timing). The archive and publication required manual recovery after rate limiting.
 
-1. **December 19 scheduled refresh.** [Wake and dispatch](docs/launch.md#morning-refresh-timing). The wake task ran at 06:50:50 Pacific and staging began at 06:59:15. No sleep boundary observed. The archive stopped on a depth-chart HTTP 429 after 28 clubs. PRs 57 and 58 are on main. Next, recover the two missing inputs with the paced queue and verify the full archive before publishing.
-2. **Prospective evaluation.** Preserve all six private forecast versions. Check new signing evidence and trade agreement dates. Grade a package only against a board frozen before the agreement. Six captures contain two distinct boards. All 118 historical packages still lack a qualifying prior board. No agreement reviews were pending on December 18.
-3. **User experience.** [Release 56 live results](docs/refinement.md#release-56-public-checks) reduced startup data from 3.74 to 1.65 MB for mobile market entry. Median list readiness fell from 5.38 to 3.33 s. First report taps ranged from 1.43 to 2.97 s. The [role-specific candidate](docs/refinement.md#role-specific-player-reports) improved all 18 paired first-report trials and matched all 609 domestic reports. Confirm release delivery, measure repeat taps and validate on a physical handset.
+1. **Next scheduled refresh.** December 19's wake task ran at 06:50:50 Pacific, completed with result 0 and returned to Ready by 07:25. No sleep boundary was observed. Staging began at 06:59:15. [Depth chart throttling](docs/launch.md#depth-chart-throttling) stopped the original archive after 28 clubs. The paced queue recovered the two missing inputs. Verify the next unattended archive, delivery and an actual resume separately.
+2. **Prospective evaluation.** Verified 90 free agents, 662 trade candidates, 30 clubs and six private forecast versions. Eleven international signings reviewed with no pending events. Seven captures contain three distinct boards. All 118 historical packages lack a qualifying pre-agreement board. No agreement dates await review. Preserve every dated board and grade only eligible outcomes.
+3. **Mobile reports.** [Live checks](docs/refinement.md#december-19-public-reports) measured 1.64 MB encoded at market startup, 3.22 s to the list and 1.40–1.64 s to complete a first report after selection. [On-demand panels](docs/refinement.md#on-demand-report-panels) matched all 601 domestic reports across Chrome, Firefox and WebKit. Next, check the first-frame outlier and repeat reliever cost on real devices when available.
 
 ## Research record
 

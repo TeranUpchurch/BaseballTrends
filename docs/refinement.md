@@ -255,3 +255,29 @@ Six alternating pairs for each role with the same files, fresh 390 x 844 Chrome 
 Use research/qa_site.py --suite reporttime for timing and --suite roles for isolated full versus partial comparisons. The latter matched 250 hitters, 80 starters and 279 relievers for the ordered similarity results, metric values, percentiles, fit scores, contributors and gaps. It compared visible tab content for one example per role. Use --suite peers --suite profileload --suite leaders for recovery, quick selection, profile navigation and CSV. Selectors and failure injection stay outside the live app.
 
 For three runs of the role-only click path use BT_REPORT_SMOKE=1 with --suite reporttime locally or run `node research/check_reporttime.cjs --live` after release. The live option never applies the forced full-batch control. It waits until the initial MLB list is available, includes all rows, and applies throttling before the first click. Preview measures two animation frames after click and verifies the actual name, fit and quick stats. The complete measurement waits for the selected report tabs. Repeated clicks target a different player with the same role.
+
+## December 19 public reports
+
+Release 59, December 19 data. Chrome at 390 × 844, 4× CPU slowdown, 100 ms latency, 10 Mbps down and 2 Mbps up. Three independent runs per role. From a ready list, click a player, confirm the summary in two animation frames, then wait for the complete report. Select another player of that role for the repeat measurement. Times below are medians in milliseconds. Bytes count only the requested comparison files.
+
+| Role | Summary | Complete | Repeat | Encoded bytes | Files |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hitter | 126 | 1,408 | 96 | 752,821 | 2 |
+| Starter | 89 | 1,400 | 104 | 588,886 | 1 |
+| Reliever | 95 | 1,641 | 179 | 774,043 | 1 |
+
+The slowest summary took 765 ms. These small samples describe a simulation, not a phone or a percentile guarantee. A separate three-context constrained startup check measured 1,644,364 encoded bytes (1,649,464 transfer), 3,221 ms cold list readiness and 1,599 ms on reload with zero startup data transfer. Fetching all roles together later took about 2.12 MB. The role split saves 63–72% of that follow-up payload for the first report. Startup itself was already deferred in release 56.
+
+## On-demand report panels
+
+Stats and Bio & pay now build once per selected report when first opened. Returning to them preserves search and expansion state. The initial Fit still needs the selected role's full evidence. The trade simulator test now waits for the visible team picker before examining valuation inputs. A completed document load could precede the comparison files.
+
+For a loopback replay, set BT_PANEL_REFERENCE to ea914f2 and run research/qa_site.py with the completed publisher candidate and --suite panels --suite reporttouch. Omit the reference to test panel reuse without loading an earlier explorer. On December 19 all 601 domestic free agents (245 hitters, 80 starters, 276 relievers) matched the released markup for Fit, Stats and Bio & pay in Chrome, Firefox and WebKit. Emulated touch exercised all three roles at five sizes in each engine with standard and reduced motion, including focus return. The synchronous selection median in one full-list pass changed from 28.7 to 25.4 ms in Chrome, 6 to 6 ms in Firefox and 10 to 9 ms in WebKit. This excludes network time and paint. Scrolling took most CPU samples in a separate scripted Chrome trace. Keep focus and scrolling intact.
+
+The six-pair local test per role repeated with December 19 data. The variable is loading one role versus all roles, with both paths using on-demand panels. Every first report was faster with one role. Succeeding taps on a different player of the same role were 13 to 38.5 ms slower at the median. One hitter preview took 774 ms. Investigate repeat reliever rendering and the first preview on an actual handset before drawing conclusions about tail latency.
+
+| Role | All roles first ms | One role first ms | All repeat ms | One repeat ms |
+| --- | ---: | ---: | ---: | ---: |
+| Hitter | 2,791.5 | 1,341.5 | 78 | 97.5 |
+| Starter | 2,870 | 1,331 | 76 | 89 |
+| Reliever | 2,900.5 | 1,571 | 141.5 | 180 |

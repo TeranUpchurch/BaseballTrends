@@ -1573,6 +1573,131 @@ function prepareReport(player){
   $("identity").textContent=metadata(player);
   $("scoreDial").hidden=$("savePlayer").hidden=true;
 }
+function reportBio(p,unmeasured){
+  const bio=element("div");
+  projectionFacts(p,bio);
+  const b=p.bio;
+
+  bio.append(facts([["Age · "+(b.ageSeason?b.ageSeason+" season":snapshot.dates[latestDate]),b.age],["Position",b.position],["Height",b.height],["Weight",b.weight?b.weight+" lb":null],["Bats / throws",[b.bats||"—",b.throws||"—"].join(" / ")],["Sample",seasonStatus(p)==="empty"?null:p.sample+(p.role==="Hitter"?" PA":" BF")]]));
+
+  if(p.prospect) bio.append(element("p","MLB Pipeline · No. "+p.prospect[1]+" · "+orgs[p.prospect[0]]+" (2026 list)"));
+
+  if(p.free && !p.international && dateIndex===latestDate){
+
+    const proof=element("p",p.marketEvent?p.marketEvent[1]+(p.marketEvent[0]?" · "+p.marketEvent[0]:"")+". No later signing recorded in the checked sources. ":"");
+
+    const link=element("a","Availability checked "+snapshot.dates[latestDate]);link.href=p.marketSource||snapshot.marketSource;proof.append(link);bio.append(proof);
+
+  }
+
+  if(p.international){
+    bio.append(element("p",p.officialName||p.nativeName||p.internationalTeam));
+    if(p.free&&p.level==="KBO"&&p.rosterSource&&p.rosterSource===snapshot.internationalCoverage?.kboApproval){
+      const approval=element("a","Official KBO free-agent approval");
+      approval.href=p.rosterSource;
+      bio.append(approval);
+    }
+    const source=element("a",p.free?"No signing found · checked "+p.statusChecked:p.eligibility+" · checked "+p.statusChecked);
+    source.href=p.marketSource||p.rosterSource;
+    bio.append(source);
+    if(p.officialId){
+      const record=element("a","Official NPB record");
+      record.href="https://npb.jp/bis/eng/players/"+p.officialId+".html";
+      bio.append(record);
+    }
+    const league=element("p","Percentile cohort · "+p.level+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players");bio.append(league);
+    const statsLink=element("a","Source league statistics");statsLink.href=p.statSource;bio.append(statsLink);
+  }
+  if(p.sourceLeague){const source=element("a",p.sourceLeague+" source-league statistics and percentiles");source.href=p.statSource;bio.append(source,element("p","Percentile cohort · "+p.sourceLeague+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players"));}
+  if(seasonStatus(p)!=="empty")bio.append(element("p",(p.rookieLeague?p.rookieLeague+" · ":"")+"Performance season · "+(p.performanceYear||snapshot.season)+(p.fallbackReason?" · 2025 fallback":"")));
+  if(p.fallbackReason)bio.append(element("p",p.fallbackReason));
+  if(p.injuryHistory)bio.append(element("p","Last IL or rehab transaction · "+p.injuryHistory));
+  if(signing(p))bio.append(linkedText("p","Signed with "+orgs[p.org]+" · "+signing(p).date,p.org));
+  renderSalary(p,bio);
+  for(const [level,t] of Object.entries(p.statcastSplits||{})){
+    const extra=[["extensionAll","Extension","ft"],["fastball","FBv","mph"]].flatMap(([key,label,unit])=>
+      t[key]?[label+" "+t[key].values[0].toFixed(2)+" "+unit]:[]);
+    if(extra.length)bio.append(element("p",[level+" "+snapshot.season+" Statcast",...extra].join(" · ")));
+  }
+
+  if(Object.keys(p.positions||{}).length)bio.append(expandable("Fielding positions",facts(Object.entries(p.positions).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,v+" games"]))));
+
+  if(view==="player"&&p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster",false,true);},"jump"));
+  if(unmeasured&&dateIndex===latestDate&&seasonStatus(p)==="empty"&&p.eligibility)
+    bio.prepend(element("p",[p.eligibility,p.statusChecked].filter(Boolean).join(" · "),"coverageNote"));
+  return bio;
+}
+
+function reportStatistics(p,row){
+  const statistics=element("div");
+  minorHistory(p,statistics);
+  if(Object.keys(p.stats||{}).length)statistics.append(element("h3","Season statistics"),facts(Object.entries(p.stats).map(([k,v])=>[pretty(k),k==="strikePercentage"?rawFmt(Number(v),"%"):v])));
+
+  if(Object.keys(p.fg||{}).length){
+    const section=element("div"),input=element("input"),out=element("div");
+    input.type="search"; input.placeholder="Find a statistic";input.setAttribute("aria-label","Filter FanGraphs statistics");
+    const refresh=()=>{
+      const q=clean(input.value),matches=Object.entries(p.fg).filter(([k])=>clean(pretty(k)+" "+k).includes(q));
+      out.replaceChildren(facts(matches.slice(0,18).map(([k,v])=>[pretty(k),rawFmt(v,metricUnit("fg:"+k))])));
+      if(matches.length>18)out.append(button("Show all "+matches.length,()=>out.replaceChildren(facts(matches.map(([k,v])=>[pretty(k),rawFmt(v,metricUnit("fg:"+k))])))));
+      if(!matches.length)out.append(element("p","No matching statistic."));
+    };
+    input.addEventListener("input",refresh);refresh();section.append(input,out);
+    statistics.append(expandable("FanGraphs statistics ("+Object.keys(p.fg).length+")",section));
+  }
+
+  const measuredKeys=new Set(trackingKeys(p).map(key=>key.split(":")[1]));
+  const measured=Object.entries(p.tracking||{}).filter(([k])=>measuredKeys.has(k));
+
+  if(measured.length){
+    const metrics=element("div"),label=element("label","Measured stat groups");
+    const pairs=measured.map(([key])=>StatPicker.group(key,p.role));
+    let selected=pairs.some(([k])=>k===preset)?preset:pairs[0][0];
+    const menu=StatPicker.trigger("Measured stat groups",()=>StatPicker.open("Measured stat groups",pairs,selected,key=>{
+      selected=key;show();
+    }));
+    label.append(menu);
+    const show=()=>{
+      menu.showChoice(groupLabel(selected,p.role));
+      const d=p.tracking[selected], [,names,units]=info(selected,p.role);
+      metrics.replaceChildren();
+      names.split("|").forEach((name,i)=>{
+        const bar=element("div",null,"statBar");
+        const value=element("strong",d.ranks[i].toFixed(0));
+        const rail=element("div",null,"track"),fill=element("i");fill.style.width=d.ranks[i]+"%";rail.append(fill);
+        bar.append(element("span",name),element("span",rawFmt(d.values[i],units.split("|")[i])),rail,value);
+        metrics.append(bar);
+      });
+    };
+    show();
+    statistics.prepend(label,element("p","Measured value and percentile among peers. Higher means more of the stat."),metrics);
+  }
+  if(p.tracking?.defense){
+    const d=p.tracking.defense, pos=fieldPositions[d.position-1];
+    const panel=element("div",null,"fieldCard");
+    panel.append(element("h3","Defense · "+pos+" · "+p.performanceYear),
+      element("p",signedRun(d.values[0])+" fielding runs vs average · "+Math.floor(d.n[0]/3)+" innings · Percentile "+Math.round(d.ranks[0])));
+    for(const [k,t] of measured.filter(([k])=>isGlove(k))){
+      const i=k==="defense"?1:0;
+      const line=element("div",null,"statBar"),rail=element("span",null,"track"),fill=element("i");
+      fill.style.width=t.ranks[i]+"%";rail.append(fill);
+      line.append(element("span",k==="defense"?"Adjusted / 1,200":info(k,p.role)[0]),element("strong",signedRun(t.values[i])),rail,element("span",Math.round(t.ranks[i])+"%"));panel.append(line);
+    }
+    panel.append(element("small","Statcast · Season totals across positions. Percentiles use primary-position peers. Adjusted rate adds 600 average innings to stabilize small samples."));
+    statistics.prepend(panel);
+  }
+  if(!statistics.childElementCount&&p.ranks)statistics.append(element("p","No season statistics available for this profile."));
+  if(!p.ranks&&(view!=="player"||seasonStatus(p)==="empty"||row?.score!=null))statistics.prepend(element("p",coverageReason(p),"coverageNote"));
+  if(p.priorLine){
+    const prior=p.priorLine;
+    const caption=prior.year+" · "+(orgs[prior.org]||"Multiple or unknown clubs")+" · "+prior.level;
+    const line=facts(Object.entries(prior.stats).map(([k,v])=>[pretty(k),v]));
+    if(p.performanceYear===prior.year)statistics.prepend(linkedText("h3",caption,prior.org));
+    else statistics.prepend(expandable(caption,line));
+  }
+  return statistics;
+}
+
 function showDetail(){
   cancelReport();
   peerIntent++;
@@ -1612,55 +1737,9 @@ function showDetail(){
   if(view!=="player")$("name").replaceChildren(personLink(p));
   if(p.org&&view!=="roster")$("identity").replaceChildren(linkedText("span",metadata(p),p.org));
   if(p.provisional)$("identity").append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
-  const bio=element("div"),statistics=element("div");
   const content=element("div");
   const quick=reportStats(p);
-  projectionFacts(p,bio);
-  const b=p.bio;
-
-  bio.append(facts([["Age · "+(b.ageSeason?b.ageSeason+" season":snapshot.dates[latestDate]),b.age],["Position",b.position],["Height",b.height],["Weight",b.weight?b.weight+" lb":null],["Bats / throws",[b.bats||"—",b.throws||"—"].join(" / ")],["Sample",seasonStatus(p)==="empty"?null:p.sample+(p.role==="Hitter"?" PA":" BF")]]));
-
-  if(p.prospect) bio.append(element("p","MLB Pipeline · No. "+p.prospect[1]+" · "+orgs[p.prospect[0]]+" (2026 list)"));
-
-  if(p.free && !p.international && dateIndex===latestDate){
-
-    const proof=element("p",p.marketEvent?p.marketEvent[1]+(p.marketEvent[0]?" · "+p.marketEvent[0]:"")+". No later signing recorded in the checked sources. ":"");
-
-    const link=element("a","Availability checked "+snapshot.dates[latestDate]);link.href=p.marketSource||snapshot.marketSource;proof.append(link);bio.append(proof);
-
-  }
-
-  if(p.international){
-    bio.append(element("p",p.officialName||p.nativeName||p.internationalTeam));
-    if(p.free&&p.level==="KBO"&&p.rosterSource&&p.rosterSource===snapshot.internationalCoverage?.kboApproval){
-      const approval=element("a","Official KBO free-agent approval");
-      approval.href=p.rosterSource;
-      bio.append(approval);
-    }
-    const source=element("a",p.free?"No signing found · checked "+p.statusChecked:p.eligibility+" · checked "+p.statusChecked);
-    source.href=p.marketSource||p.rosterSource;
-    bio.append(source);
-    if(p.officialId){
-      const record=element("a","Official NPB record");
-      record.href="https://npb.jp/bis/eng/players/"+p.officialId+".html";
-      bio.append(record);
-    }
-    const league=element("p","Percentile cohort · "+p.level+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players");bio.append(league);
-    const statsLink=element("a","Source league statistics");statsLink.href=p.statSource;bio.append(statsLink);
-  }
-  if(p.sourceLeague){const source=element("a",p.sourceLeague+" source-league statistics and percentiles");source.href=p.statSource;bio.append(source,element("p","Percentile cohort · "+p.sourceLeague+" · "+p.performanceYear+" · "+p.role+" · "+p.cohortSize+" players"));}
-  if(seasonStatus(p)!=="empty")bio.append(element("p",(p.rookieLeague?p.rookieLeague+" · ":"")+"Performance season · "+(p.performanceYear||snapshot.season)+(p.fallbackReason?" · 2025 fallback":"")));
-  if(p.fallbackReason)bio.append(element("p",p.fallbackReason));
-  if(p.injuryHistory)bio.append(element("p","Last IL or rehab transaction · "+p.injuryHistory));
-  if(signing(p))bio.append(linkedText("p","Signed with "+orgs[p.org]+" · "+signing(p).date,p.org));
   if(row?.transaction)renderTransactionDetail(row,box);
-  renderSalary(p,bio);
-  for(const [level,t] of Object.entries(p.statcastSplits||{})){
-    const extra=[["extensionAll","Extension","ft"],["fastball","FBv","mph"]].flatMap(([key,label,unit])=>
-      t[key]?[label+" "+t[key].values[0].toFixed(2)+" "+unit]:[]);
-    if(extra.length)bio.append(element("p",[level+" "+snapshot.season+" Statcast",...extra].join(" · ")));
-  }
-
   if(row?.score!=null){
 
     const [,names,units]=row.columns?["",row.columns.map(c=>statTitle(c.key,p.role)).join("|"),row.columns.map(c=>metricUnit(c.key,p.role)).join("|")]:info(preset,p.role);
@@ -1748,73 +1827,6 @@ function showDetail(){
 
   if(view!=="player"&&p.discoverable!==false)box.append(button(!p.ranks&&!WideFit.profile(p).length?"Open player profile":"See all team fits",()=>{const emphasis=$("weight").value;pickPlayer(p);if([...$("weight").options].some(o=>o.value===emphasis)){$("weight").value=emphasis;render();}},"jump"));
 
-  if(Object.keys(p.positions||{}).length)bio.append(expandable("Fielding positions",facts(Object.entries(p.positions).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,v+" games"]))));
-
-  minorHistory(p,statistics);
-  if(Object.keys(p.stats||{}).length)statistics.append(element("h3","Season statistics"),facts(Object.entries(p.stats).map(([k,v])=>[pretty(k),k==="strikePercentage"?rawFmt(Number(v),"%"):v])));
-
-  if(Object.keys(p.fg||{}).length){
-    const section=element("div"),input=element("input"),out=element("div");
-    input.type="search"; input.placeholder="Find a statistic";input.setAttribute("aria-label","Filter FanGraphs statistics");
-    const refresh=()=>{
-      const q=clean(input.value),matches=Object.entries(p.fg).filter(([k])=>clean(pretty(k)+" "+k).includes(q));
-      out.replaceChildren(facts(matches.slice(0,18).map(([k,v])=>[pretty(k),rawFmt(v,metricUnit("fg:"+k))])));
-      if(matches.length>18)out.append(button("Show all "+matches.length,()=>out.replaceChildren(facts(matches.map(([k,v])=>[pretty(k),rawFmt(v,metricUnit("fg:"+k))])))));
-      if(!matches.length)out.append(element("p","No matching statistic."));
-    };
-    input.addEventListener("input",refresh);refresh();section.append(input,out);
-    statistics.append(expandable("FanGraphs statistics ("+Object.keys(p.fg).length+")",section));
-  }
-
-  const measuredKeys=new Set(trackingKeys(p).map(key=>key.split(":")[1]));
-  const measured=Object.entries(p.tracking||{}).filter(([k])=>measuredKeys.has(k));
-
-  if(measured.length){
-    const metrics=element("div"),label=element("label","Measured stat groups");
-    const pairs=measured.map(([key])=>StatPicker.group(key,p.role));
-    let selected=pairs.some(([k])=>k===preset)?preset:pairs[0][0];
-    const menu=StatPicker.trigger("Measured stat groups",()=>StatPicker.open("Measured stat groups",pairs,selected,key=>{
-      selected=key;show();
-    }));
-    label.append(menu);
-    const show=()=>{
-      menu.showChoice(groupLabel(selected,p.role));
-      const d=p.tracking[selected], [,names,units]=info(selected,p.role);
-      metrics.replaceChildren();
-      names.split("|").forEach((name,i)=>{
-        const bar=element("div",null,"statBar");
-        const value=element("strong",d.ranks[i].toFixed(0));
-        const rail=element("div",null,"track"),fill=element("i");fill.style.width=d.ranks[i]+"%";rail.append(fill);
-        bar.append(element("span",name),element("span",rawFmt(d.values[i],units.split("|")[i])),rail,value);
-        metrics.append(bar);
-      });
-    };
-    show();
-    statistics.prepend(label,element("p","Measured value and percentile among peers. Higher means more of the stat."),metrics);
-  }
-  if(p.tracking?.defense){
-    const d=p.tracking.defense, pos=fieldPositions[d.position-1];
-    const panel=element("div",null,"fieldCard");
-    panel.append(element("h3","Defense · "+pos+" · "+p.performanceYear),
-      element("p",signedRun(d.values[0])+" fielding runs vs average · "+Math.floor(d.n[0]/3)+" innings · Percentile "+Math.round(d.ranks[0])));
-    for(const [k,t] of measured.filter(([k])=>isGlove(k))){
-      const i=k==="defense"?1:0;
-      const line=element("div",null,"statBar"),rail=element("span",null,"track"),fill=element("i");
-      fill.style.width=t.ranks[i]+"%";rail.append(fill);
-      line.append(element("span",k==="defense"?"Adjusted / 1,200":info(k,p.role)[0]),element("strong",signedRun(t.values[i])),rail,element("span",Math.round(t.ranks[i])+"%"));panel.append(line);
-    }
-    panel.append(element("small","Statcast · Season totals across positions. Percentiles use primary-position peers. Adjusted rate adds 600 average innings to stabilize small samples."));
-    statistics.prepend(panel);
-  }
-  if(!statistics.childElementCount&&p.ranks)statistics.append(element("p","No season statistics available for this profile."));
-  if(!p.ranks&&(view!=="player"||seasonStatus(p)==="empty"||row?.score!=null))statistics.prepend(element("p",coverageReason(p),"coverageNote"));
-  if(p.priorLine){
-    const prior=p.priorLine;
-    const caption=prior.year+" · "+(orgs[prior.org]||"Multiple or unknown clubs")+" · "+prior.level;
-    const line=facts(Object.entries(prior.stats).map(([k,v])=>[pretty(k),v]));
-    if(p.performanceYear===prior.year)statistics.prepend(linkedText("h3",caption,prior.org));
-    else statistics.prepend(expandable(caption,line));
-  }
   const fit=element("div");
   fit.append(...box.childNodes);
   if(view==="roster"){
@@ -1842,7 +1854,8 @@ function showDetail(){
     const match=internationalMatch(p,row?.org);
     if(match)fit.prepend(match);
   }
-  const panes=[["Fit",fit],["Stats",statistics],["All metrics",null]];
+  const unmeasured=view==="player"&&!p.ranks&&!WideFit.profile(p).length;
+  const panes=[["Fit",fit],["Stats",()=>reportStatistics(p,row)],["All metrics",()=>allMetrics(p,row)]];
   const seeAll=button("Compare all metrics →",()=>{choose(2);$("inspect").scrollTop=0;tabs.scrollIntoView({block:"nearest"});},"seeMetrics");
   const summary=fit.querySelector(".fitOverview");
   if(summary)summary.append(seeAll);else fit.append(seeAll);
@@ -1857,16 +1870,15 @@ function showDetail(){
       const outlook=clubSignals(p,row,()=>seeAll.click());
       if(outlook)fit.prepend(outlook);
     }
-    panes.push(["Prediction history",null],["Similar",null]);
-    if(p.org)bio.prepend(button("Explore "+orgs[p.org],()=>{$("source").value=p.org;navigate("roster",false,true);},"jump"));
+    panes.push(["Prediction history",i=>forecastHistoryPanel(p,tabs.children[i].dataset.since)],
+      ["Similar",()=>similarPlayers(p)]);
   }
-  if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",null]);
-  panes.push(["Bio & pay",bio]);
+  if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",()=>historyPanel([p],row.org)]);
+  panes.push(["Bio & pay",()=>reportBio(p,unmeasured)]);
   const choose=(index)=>{
     rememberPanel(panes[index][0]);
-    if(!panes[index][1])panes[index][1]=index===2?allMetrics(p,row):
-      panes[index][0]==="Prediction history"?forecastHistoryPanel(p,tabs.children[index].dataset.since):
-      panes[index][0]==="Similar"?similarPlayers(p):historyPanel([p],row.org);
+    // Build a hidden panel only on first selection, preserving its controls on return.
+    if(typeof panes[index][1]==="function")panes[index][1]=panes[index][1](index);
     content.replaceChildren(panes[index][1]);
     content.querySelector(".measureSwitch")?.refresh();
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
@@ -1899,9 +1911,6 @@ function showDetail(){
     box.append(context);
   }
   box.append(quick,content);
-  const unmeasured=view==="player"&&!p.ranks&&!WideFit.profile(p).length;
-  if(unmeasured&&dateIndex===latestDate&&seasonStatus(p)==="empty"&&p.eligibility)
-    bio.prepend(element("p",[p.eligibility,p.statusChecked].filter(Boolean).join(" · "),"coverageNote"));
   const preferred=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
   const match=panes.findIndex(([label])=>label===preferred);
   choose(unmeasured?(seasonStatus(p)==="line"?1:panes.length-1):match>=0?match:view==="roster"?1:0);

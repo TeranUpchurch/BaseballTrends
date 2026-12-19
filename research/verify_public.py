@@ -8,12 +8,54 @@ from pages import URL
 
 
 def request(path, headers=False):
-    args = ["curl", "--silent", "--show-error", "--max-time", "25",
+    args = ["curl", "--compressed", "--silent", "--show-error", "--max-time", "25",
             "--write-out", "\n%{http_code}"]
     if headers:
         args.append("--head")
     content, status = subprocess.check_output([*args, URL + path]).rsplit(b"\n", 1)
     return int(status), content
+
+
+def checked_asset(path, category):
+    extension = "js" if category[-1].isdigit() else "json"
+    match = re.fullmatch(category + r"-([a-f0-9]{12})\." + extension, path)
+    if not match:
+        raise RuntimeError(f"Invalid {category} reference")
+    status, data = request(path)
+    if status != 200 or hashlib.sha256(data).hexdigest()[:12] != match[1]:
+        raise RuntimeError(f"Missing or mismatched {path}")
+    return data
+
+
+def verify_data(chunks, date):
+    first = checked_asset(chunks[0], "data-000")
+    prefix = b"window.currentFit="
+    if not first.startswith(prefix):
+        raise RuntimeError("Missing snapshot metadata")
+    meta, _ = json.JSONDecoder().raw_decode(first[len(prefix):].decode("utf8"))
+    if meta["dates"][-1] != date:
+        raise RuntimeError("Snapshot and refresh marker disagree")
+    for index, name in enumerate(chunks[1:], 1):
+        checked_asset(name, f"data-{index:03d}")
+    assets = meta.get("peerAssets")
+    if not isinstance(assets, dict) or set(assets) != {"Hitter", "Starter", "Reliever"}:
+        raise RuntimeError("Incomplete role manifest")
+    seen = set()
+    for role, names in assets.items():
+        if not isinstance(names, list) or not names:
+            raise RuntimeError(f"No comparison files for {role}")
+        for name in names:
+            if not isinstance(name, str) or name in seen:
+                raise RuntimeError("Invalid or repeated comparison file")
+            seen.add(name)
+            if not json.loads(checked_asset(name, "data-peers")):
+                raise RuntimeError(f"Empty comparison file for {role}")
+    for key in ("clubFitAsset", "minorFitAsset"):
+        clubs, rows = json.loads(checked_asset(meta[key], "data-clubfits"))
+        if len(set(clubs)) != 30 or len(clubs) != 30 or not rows or any(len(row) != 31 for row in rows):
+            raise RuntimeError("Incomplete public club index")
+        print(f"Club index verified for {len(rows)} players across 30 clubs")
+    print(f"Verified {len(chunks)} startup files and {len(seen)} comparison files across three roles")
 
 
 def main():
@@ -32,22 +74,7 @@ def main():
     if status != 200:
         raise RuntimeError("Missing refresh marker")
     date = json.loads(marker)["asOf"]
-    status, first = request(chunks[0].decode("ascii"))
-    if status != 200 or not first.startswith(b"window.currentFit=") or date.encode() not in first:
-        raise RuntimeError("Missing or mismatched first data file")
-    for key in (b'"clubFitAsset"', b'"minorFitAsset"'):
-        if key not in first:
-            continue
-        asset = re.search(key + rb'\s*:\s*"(data-clubfits-([a-f0-9]{12})\.json)"', first)
-        if not asset:
-            raise RuntimeError("Invalid club index reference")
-        status, data = request(asset[1].decode("ascii"))
-        if status != 200 or hashlib.sha256(data).hexdigest()[:12].encode() != asset[2]:
-            raise RuntimeError("Missing or mismatched club index")
-        clubs, rows = json.loads(data)
-        if len(set(clubs)) != 30 or len(clubs) != 30 or not rows or any(len(row) != 31 for row in rows):
-            raise RuntimeError("Incomplete public club index")
-        print(f"Club index verified for {len(rows)} players across 30 clubs")
+    verify_data([name.decode("ascii") for name in chunks], date)
     for path in ("data/fit.sqlite3", ".git/config", "research/MAINTENANCE.md", ".env",
                  ".wrangler/cache/pages.json", "current.js"):
         status, _ = request(path, headers=True)

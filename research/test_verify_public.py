@@ -1,0 +1,61 @@
+"""Offline release checks for startup ordering and deferred assets."""
+import hashlib
+import json
+import unittest
+from unittest.mock import patch
+
+import verify_public
+
+
+class PublicDataTests(unittest.TestCase):
+    def asset(self, kind, body, extension="json"):
+        path = f"data-{kind}-{hashlib.sha256(body).hexdigest()[:12]}.{extension}"
+        self.files[path] = body
+        return path
+
+    def setUp(self):
+        self.files = {}
+        self.roles = {role: [self.asset("peers", json.dumps([role]).encode())]
+                      for role in ("Hitter", "Starter", "Reliever")}
+        self.clubs = [self.asset("clubfits", json.dumps([list(range(30)), [[i]*31]]).encode())
+                      for i in (1, 2)]
+        self.last = self.asset("001", b"rows", "js")
+        request = patch.object(verify_public, "request", side_effect=lambda path: (200, self.files[path]))
+        self.requests = request.start()
+        self.addCleanup(request.stop)
+
+    def check(self, day="2026-12-19"):
+        metadata = dict(dates=["2026-12-18", "2026-12-19"], peerAssets=self.roles,
+                        clubFitAsset=self.clubs[0], minorFitAsset=self.clubs[1])
+        data = b"window.currentFit=" + json.dumps(metadata).encode() + b";\n"
+        first = self.asset("000", data, "js")
+        verify_public.verify_data([first, self.last], day)
+
+    def test_every_asset(self):
+        with patch("builtins.print"):
+            self.check()
+        self.assertCountEqual([c.args[0] for c in self.requests.call_args_list], self.files.keys())
+
+    def test_marker_must_match_latest_day(self):
+        with self.assertRaisesRegex(RuntimeError, "disagree"):
+            self.check("2026-12-18")
+
+    def test_wrong_chunk_order(self):
+        self.last = self.asset("002", b"rows", "js")
+        with self.assertRaisesRegex(RuntimeError, "Invalid data-001"):
+            self.check()
+
+    def test_corrupt_asset(self):
+        for path in (self.last, self.roles["Starter"][0], self.clubs[0]):
+            with self.subTest(path=path), patch.dict(self.files, {path: b"wrong"}):
+                with self.assertRaisesRegex(RuntimeError, "mismatched"):
+                    self.check()
+
+    def test_manifest(self):
+        for invalid in ([], self.roles["Hitter"], ["../local"]):
+            self.roles["Reliever"] = invalid
+            with self.assertRaises(RuntimeError):
+                self.check()
+        del self.roles["Reliever"]
+        with self.assertRaisesRegex(RuntimeError, "Incomplete role"):
+            self.check()
