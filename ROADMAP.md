@@ -4,13 +4,13 @@
 
 ## Current release · December 18
 
-[Live site](https://baseballtrends.pages.dev/) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Script-free directory](https://baseballtrends.pages.dev/teams) · [Release 54](https://github.com/TeranUpchurch/BaseballTrends/pull/54)
+[Live site](https://baseballtrends.pages.dev/) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Script-free directory](https://baseballtrends.pages.dev/teams) · [Release 56](https://github.com/TeranUpchurch/BaseballTrends/pull/56)
 
-Public site assets match `92318d1` on the December 18 snapshot completed at 19:12 UTC. [Release checks](docs/launch.md#december-18-startup-release) · [Mobile timing](docs/refinement.md#release-54-public-checks) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
+Public site assets match `bc75f12` on the December 18 snapshot completed at 19:12 UTC. [Release checks](docs/launch.md#december-18-startup-release) · [Mobile timing](docs/refinement.md#release-56-public-checks) · [Browser coverage](docs/qa-december.md#december-18--startup-and-fallback-navigation).
 
-1. **Next scheduled refresh.** [December 18 diagnosis and wake timer](docs/launch.md#morning-refresh-timing). The PC was asleep at 07:00 Pacific. The wake task is registered on the publisher. Windows reported Ready with WakeToRun enabled for December 19 at 06:50:50 Pacific. The December 18 archive and live marker matched. An actual overnight run remains unverified. Run `research/verify_morning.ps1 -Live` on the publisher after the next cycle and check scheduler dispatch separately. The read-only report confirmed no previous timer run as of 23:27 Pacific.
+1. **Next scheduled refresh.** [December 18 diagnosis and wake timer](docs/launch.md#morning-refresh-timing). The PC was asleep at 07:00 Pacific. The wake task is registered on the publisher. Windows reported Ready with WakeToRun enabled for December 19 at 06:50:50 Pacific. The December 18 archive and live marker matched. An actual overnight run remains unverified. Run `research/verify_morning.ps1 -Live` on the publisher after the next cycle and check scheduler dispatch separately. The read-only report confirmed no previous timer run as of 23:50 Pacific.
 2. **Prospective evaluation.** Preserve all six private forecast versions. Check new signing evidence and trade agreement dates. Grade a package only against a board frozen before the agreement. Six captures contain two distinct boards. All 118 historical packages still lack a qualifying prior board. No agreement reviews were pending on December 18.
-3. **User experience.** [Release 54](docs/refinement.md#release-54-public-checks) measured 5.38 s fresh and 2.14 s reload on the constrained public site. The [mobile market candidate](docs/refinement.md#mobile-market-peer-data) reduced local startup data from 3.85 to 1.69 MB and cold list time from 5.48 to 3.71 s. First comparisons need a separate 2.43 s load on a cold simulated connection. Prioritize the first report next, then validate list and report on a physical handset.
+3. **User experience.** [Release 56 live results](docs/refinement.md#release-56-public-checks) reduced startup data from 3.74 to 1.65 MB for mobile market entry. Median list readiness fell from 5.38 to 3.33 s. First report taps ranged from 1.43 to 2.97 s. Next test loading one role at a time, checking every report, mixed-role CSV and failure recovery before shipping. Validate on a physical handset.
 
 ## Research record
 

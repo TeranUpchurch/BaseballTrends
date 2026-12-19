@@ -218,3 +218,22 @@ The December 18 export keeps all free agents intact. For other domestic players 
 Three fresh contexts and reloads per build, same snapshot and timing harness, 390 x 844, CPU 4x, 10/2 Mbps and 100 ms latency. Results are separate runs, not a paired trial. The ordered score and evidence digest remained dc9abcc230ac79c59a71. The 2,187,219 gzip bytes of deferred data took a median 2,429 ms cold or 674 ms cached to load and apply after list readiness. This excludes report rendering. Full usage transfers slightly more bytes than before. Next test fetching only the subject role if all comparison cohorts and similarity calculations remain exact.
 
 Run the existing constrained timing command, then --suite peers --suite startup --suite clubfits --suite leaders without profiling. Test a corrupted response, retry, rapid selection changes, profile opening by focus and scroll, and team rankings before and after loading peers. The export unit test also checks late-batch failure and missing fields.
+
+### Release 56 public checks
+
+Merge bc75f12, December 18 snapshot. Publisher matched both HTML responses, both ranking files and the refresh marker. Live Chrome simulation on the same settings as release 54, three fresh contexts plus reloads.
+
+| Market | Release 54 | Release 56 |
+| --- | ---: | ---: |
+| Median compressed startup data | 3,737,469 bytes | 1,649,198 bytes |
+| Cold list | 5,378 ms | 3,334 ms |
+| Reload | 2,135 ms | 1,695 ms |
+| Last startup data response | 3,740 ms | 2,037 ms |
+
+Running research/check_timing.cjs --live --constrained separately measured five peer files at 2,111,537 bytes median, 2,499 ms cold and 769 ms cached to load and apply. In three additional fresh contexts click the second row, wait for the correct name, populated report tabs and two animation frames, then click the fourth row. The three first clicks took 2,973 / 1,425 / 1,618 ms and the subsequent clicks took 86 / 73 / 93 ms. Each session fetched five files once. These are distinct experiments and should not be added. The change favors browsing. A full comparison still transfers about 3.76 MB of data in total.
+
+Chrome, Firefox and WebKit matched all 18,270 mixed-market rows before and after loading peers and against direct scoring. A corrupt response left peer records untouched. Retrying fetched only the failed file. Public checks covered 75 sorts, 30 teams, 23 views at five widths, blocked-file recovery and report access by selection, scroll, focus and resize.
+
+#### Next experiment
+
+An isolated sizing pass on the December 18 local preview retained player offsets and ran split_metrics with gzip level 6. All peer fields together took 2,173,869 bytes. Hitter-only took 740,223, starter-only 606,402 and reliever-only 806,590. This preview experiment is distinct from the published export. The percentile cohorts and WideFit similarity filter by role, making this worth testing. Compare single-role reports against fully loaded profiles for metric ranks, order, raw values, gaps, counts, contributors and similar players. Test two-way players, changing selections before a response, navigation to all-role views, retries and full CSV. Keep a full-data path wherever the dependencies cross roles.
