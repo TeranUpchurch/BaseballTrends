@@ -126,10 +126,7 @@ def markdown(current, flags):
     return "\n".join(lines) + "\n"
 
 
-def record(snapshot, root):
-    current = summarize(snapshot)
-    folder = root / "coverage"
-    folder.mkdir(exist_ok=True)
+def prior_reports(current, folder):
     history = []
     for path in sorted(folder.glob("????-??-??.json"), reverse=True):
         if path.stem >= current["day"]:
@@ -139,6 +136,54 @@ def record(snapshot, root):
             history.append(previous)
             if len(history) == 7:
                 break
+    return history
+
+
+def diagnostic(root, day):
+    """Read existing private coverage reports. A missing audit is never zero issues."""
+    date.fromisoformat(day)
+    folder = root / "coverage"
+    result = {}
+    try:
+        report = json.loads((folder / f"{day}.json").read_bytes())
+        if report["day"] != day or report["schema"] != SCHEMA or not report["groups"]:
+            raise ValueError("Wrong report")
+        prior = prior_reports(report, folder)
+        flags = alerts(report, prior)
+        def total(data, key):
+            return sum(group[key] for group in data["groups"].values())
+        count = total(report, "profiles")
+        result["profiles"] = dict(
+            status="review" if flags else "limited history" if len(prior) < 3 else "no flags",
+            total=count, withStats=total(report, "stats"), fallback=total(report, "prior"),
+            unknownYear=total(report, "unknown_year"), priorDays=len(prior),
+            previousDay=prior[0]["day"] if prior else None,
+            change=count-total(prior[0], "profiles") if prior else None, flags=flags)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        result["profiles"] = {"status": "unavailable"}
+    try:
+        data = json.loads((root / "affiliate-audits" / f"{day}-affiliates.json").read_bytes())
+        if data["day"] != day or not data["teams"]:
+            raise ValueError("Wrong affiliate report")
+        empty = sum(t["season_ids"] == 0 for t in data["teams"].values())
+        absent = data["status"].get("absent", 0)
+        multiple = data["multiple_parents"]
+        conflicts = data.get("conflicting_current")
+        state = "review" if absent or conflicts or empty else "limited audit" if conflicts is None else "no flags"
+        result["affiliates"] = dict(
+            status=state, teams=len(data["teams"]), empty=empty, absent=absent,
+            onMultipleSourceRosters=multiple, assignedOne=data.get("multiple_resolved_one"),
+            conflictingCurrent=conflicts)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
+        result["affiliates"] = {"status": "unavailable"}
+    return result
+
+
+def record(snapshot, root):
+    current = summarize(snapshot)
+    folder = root / "coverage"
+    folder.mkdir(exist_ok=True)
+    history = prior_reports(current, folder)
     flags = alerts(current, history)
     for ext, text in [("json", json.dumps(current, sort_keys=True)), ("md", markdown(current, flags))]:
         with NamedTemporaryFile("w", dir=folder, encoding="utf8", delete=False) as f:

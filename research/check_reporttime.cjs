@@ -3,13 +3,16 @@
 // the report into view before measurement, which would start an automatic fetch.
 const assert=require("node:assert/strict");
 const launch=require("./qa_browser.cjs");
-const base=process.env.BT_TEST_BASE;
-assert.equal(new URL(base).hostname,"127.0.0.1");
+const live=process.argv.includes("--live");
+const smoke=live||process.env.BT_REPORT_SMOKE==="1";
+const base=live?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE;
+if(!live)assert.equal(new URL(base).hostname,"127.0.0.1");
 const median=items=>{
   const values=items.slice().sort((a,b)=>a-b),half=values.length/2;
   return (values[Math.floor(half)]+values[Math.ceil(half)-1])/2;
 };
 async function trial(browser,role,full){
+  assert(!live||!full,"Scorer overrides are local only");
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try{
     const errors=[];
@@ -28,9 +31,18 @@ async function trial(browser,role,full){
       const expected=full?Object.values(snapshot.peerAssets).flat():snapshot.peerAssets[role];
       const items=[...$("list").querySelectorAll(".line")].filter(el=>lastRows[el.dataset.index].player.role===role);
       if(items.length<2)throw Error("Need two "+role+" rows");
+      let preview;
       const show=async el=>{
         const start=performance.now();
         el.click();
+        if(preview===undefined){
+          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+          const row=lastRows[+el.dataset.index];
+          if($("name").textContent!==row.player.name||!$("detail").querySelector(".quickStats")||
+             row.score!=null&&$("scoreDial").firstChild.textContent!==row.score.toFixed(1))
+            throw Error("First frames did not show the correct summary");
+          preview=Math.round(performance.now()-start);
+        }
         while(!$("detailTabs").childElementCount&&performance.now()-start<15000)
           await new Promise(requestAnimationFrame);
         await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -47,7 +59,7 @@ async function trial(browser,role,full){
       const requests=files();
       if(expected.length!==requests.length||!expected.every(path=>requests.some(r=>r.name.endsWith(path))))
         throw Error("Unexpected peer downloads");
-      return {first,second,bytes:requests.reduce((n,r)=>n+r.encodedBodySize,0),count:requests.length};
+      return {preview,first,second,bytes:requests.reduce((n,r)=>n+r.encodedBodySize,0),count:requests.length};
     },{role,full});
     assert.deepEqual(errors,[]);
     assert(result.bytes>0);
@@ -59,13 +71,17 @@ async function trial(browser,role,full){
   try{
     for(const role of ["Hitter","Starter","Reliever"]){
       const pairs=[];
-      for(let i=0;i<6;i++){
+      for(let i=0;i<(smoke?3:6);i++){
         const pair={};
-        for(const full of i%2?[true,false]:[false,true])pair[full?"all":"role"]=await trial(browser,role,full);
+        for(const full of smoke?[false]:i%2?[true,false]:[false,true])pair[full?"all":"role"]=await trial(browser,role,full);
         pairs.push(pair);
-        console.log(role,i+1,pair.all.first,pair.role.first,pair.role.second);
+        console.log(role,i+1,pair.all?.first??"-",pair.role.preview,pair.role.first,pair.role.second);
       }
-      const summary=key=>Object.fromEntries(["first","second","bytes","count"].map(k=>[k,median(pairs.map(p=>p[key][k]))]));
+      const summary=key=>Object.fromEntries(["preview","first","second","bytes","count"].map(k=>[k,median(pairs.map(p=>p[key][k]))]));
+      if(smoke){
+        console.log("MEDIAN",role,JSON.stringify(summary("role")));
+        continue;
+      }
       console.log("MEDIAN",role,JSON.stringify({all:summary("all"),role:summary("role"),
         pairedMs:median(pairs.map(p=>p.all.first-p.role.first)),faster:pairs.filter(p=>p.role.first<p.all.first).length}));
     }
