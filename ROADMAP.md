@@ -4,17 +4,17 @@
 
 ## Current release · December 20
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 62](https://github.com/TeranUpchurch/BaseballTrends/pull/62)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 63](https://github.com/TeranUpchurch/BaseballTrends/pull/63)
 
-Release 62 (1ed73b1) serves the December 20 snapshot (22:22 UTC) with [column-based hitter comparisons](docs/refinement.md#reading-hitter-percentiles-from-columns). Reused the completed capture. Live checks passed for all 17 startup files, four comparison files, both team indexes, private paths, 23 views, 75 sort combinations and five widths.
+Release 63 (6475076) serves the December 20 snapshot (22:22 UTC). It adds [lossless rates and indexed raw lookups](docs/refinement.md#lossless-hitter-rates-and-indexed-lookups) to [release 62](https://github.com/TeranUpchurch/BaseballTrends/pull/62). Both deployments reused the completed capture. Live checks passed for all 17 startup files, four comparison files, both team indexes, private paths, 23 views, 75 sort combinations and five widths.
 
 1. **Refresh timing remains open.** December 20 wake task last run 06:50:50 Pacific, result 267014 (terminated). No verified resume. The 07:00 refresh began at 14:22:07, staged 30 clubs by 14:24:55, captured by 14:26:37 and matched the public marker by 14:28:20. Check the next trigger, resume and publication independently.
 2. **Prospective evaluation.** 90 free agents, 662 trade candidates, 30 teams and six private versions. 11 international signings with none pending. Compared dated captures. Both removed packages were December 19, 2025 trades that aged out of the 365-day feed. All 118 remain in yesterday's archive. Grade only eligible outcomes.
-3. **Mobile reports.** Live simulated first/repeat medians in ms were 989/51 for a light hitter, 1231/78 for a starter and 1679/133 for a reliever. Keep these separate from full hitter switching and physical device timings.
+3. **Mobile reports.** Release 62 live simulated first/repeat medians in ms were 989/51 for a light hitter, 1231/78 for a starter and 1679/133 for a reliever. Keep these separate from full hitter switching and physical device timings.
 
-## Current work on dev
+## Verification and next work
 
-The release candidate reduces hitter transfers and ranking memory. Chrome, Firefox and WebKit each matched 601 report panels and similarity rankings, 18,030 team scores and 545 previews. Role-specific links, Back, offline retry, custom weights, CSV, corrupt files and rapid selections passed. Forecast models and the daily schedule are unchanged.
+Release 63 reduces hitter transfers and ranking memory. The public 390 px replay opened 447, 48 and 447 metrics, matched board scores and fetched the supplemental file once. Desktop and mobile navigation, startup retry, scrolling and daily accuracy passed. Chrome, Firefox and WebKit each matched 601 report panels and similarity rankings, 18,030 team scores and 545 previews. Role-specific links, Back, offline retry, custom weights, CSV, corrupt files and rapid selections passed. Forecast models and the daily schedule are unchanged.
 
 ### Mobile report switching
 
