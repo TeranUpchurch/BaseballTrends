@@ -475,3 +475,32 @@ To check the original 10 Mbps regression directly, six more alternating pairs us
 Each of Chrome, Firefox and WebKit replayed the same data through the original row reconstruction path in a separate context, including all 245 scored hitter reports and similar-player results. All 601 domestic panels matched the release 61 reference. The 18,030 club scores per engine, market highlights, CSV downloads, data saver, offline retry, deep links and navigation handoffs passed. A mixed fixture covers missing observations, season and level boundaries, ties, previously expanded records, signed zero in the offset tests and corrupt input before any mutation.
 
 A final six-pair check of the original 2 Mbps rapid switch after cleanup compared the two readers on identical compact files. Median time after delivery fell from 901 to 559 ms (38%). Outstanding network time was similar at 1,784 versus 1,778 ms. The detailed tap fell from 2,674 to 2,344 ms and its p90 from 2,787 to 2,599 ms. The full six-player sequence fell from 5,066 to 4,801 ms, with p90 increasing from 5,441 to 5,529 ms. Median readiness across all later taps increased from 97 to 109 ms. The next target is the slower repeat tail and the remaining network cost. No additional speculative fetch was introduced.
+
+## Lossless hitter rates and indexed lookups
+
+December 20, 2026. Used the same roster for both builds against release 62 (33d725d on dev). The 426-field supplemental file went from 870,613 to 825,881 bytes before compression and from 409,874 to 384,990 with local gzip level 6. Separating high bits in a prototype increased compressed size and was discarded.
+
+The exporter recognized 22 aligned rates. It checks identical membership for every input, reconstructs the rounded rate from integer counts and stores any different source values explicitly. Missing rows, non-integer inputs or too many exceptions keep the ordinary column. These are storage hints only. Corrections preserve even signed zero. Round-trip tests include equal-length columns with different missing players and an invalid correction. Startup data and fetch eligibility stay unchanged.
+
+The reader now indexes measured fields by player and column. Reading a single field or enumerating a profile no longer allocates every property of that player's record. Shared acquisition groups retain the original player reference under each relevant team. Direct access to an entire record still expands it.
+
+Run `BT_PACKED_RANKS=1 node research/check_rankmemory.cjs <snapshot> 33d725d` with the variable set in the shell. Fresh Node processes reproduced 727,529 ordered values, 1,706 sorted buffers and 3,781,704 sorted bytes. First-pass incremental heap plus array buffers fell from 6.65 to 5.82 MB. The exhaustive percentile traversal retained 18.37 versus 9.25 MB after collection. Sampled peak growth at sort boundaries was 55.77 versus 42.21 MB. This measures the ranking workload. An explicit serialization can still materialize every record. Browser process memory and garbage collection vary.
+
+A second pass then forced every raw hitter record open and hashed it. Both the raw and rank digests matched. Ranking peaks were 54.73 and 42.20 MB. Expansion alone peaked at 25.37 and 39.54 MB respectively, since the old reader had already paid for expansion during ranking. After full expansion the totals converged at 18.34 and 18.53 MB. Consumers that require the entire raw table still pay for it.
+
+### December 20 switch timing
+
+Set `BT_RATE_REFERENCE=1`, `BT_PANEL_REFERENCE=33d725d`, `BT_HITTER_MATRIX=1`, `BT_FIRST_PAGE=1`, `BT_READ_MS=0`, `BT_SWITCH_ROUNDS=3` and run `python -B research/qa_site.py --candidate <publisher> --browser chrome --check-packing --suite switchtime`. Both versions use the same local HTTP server, gzip and throttling. An earlier exploratory run intercepted only reference scripts and showed inconsistent preview times. Use these symmetric results for comparison.
+
+Medians in milliseconds, release 62 → candidate. Each cell represents three alternating pairs of fresh Chrome sessions at 390 × 844, six hitters per session. CPU slowdown was 6× at 2 Mbps, 4× at 10 Mbps. Other browser correctness checks ran on the same host, so small differences may reflect contention.
+
+| Connection and opening | Remaining download at first detailed tap | After delivery | Detailed tap to complete | Six reports | Later taps without outstanding supplemental download, median / p90 |
+|---|---:|---:|---:|---:|---:|
+| 2 Mbps, light first | 1706 → 1652 | 665 → 537 | 2371 → 2119 | 4646 → 4317 | 102 / 165 → 102 / 145 |
+| 2 Mbps, detailed first | 2864 → 2758 | 1021 → 831 | 3866 → 3583 | 4804 → 4554 | 122 / 176 → 119 / 184 |
+| 10 Mbps, light first | 360 → 338 | 389 → 331 | 735 → 670 | 1770 → 1753 | 65 / 82 → 74 / 85 |
+| 10 Mbps, detailed first | 682 → 655 | 585 → 457 | 1261 → 1111 | 1814 → 1623 | 60 / 105 → 58 / 94 |
+
+The earlier 1,778 ms measurement was from another run. Use 1,706 ms as this run's baseline. A detailed opening also needs the base file. Medians are calculated independently. No missed selections, duplicate requests or unrelated roles. The first light report at 10 Mbps rose from 555 to 569 ms. Repeat this case in isolation and on real hardware. Treat tail numbers from these small samples as diagnostics.
+
+A follow-up with no concurrent suites set `BT_HITTER_FIRST=light`, `BT_SLOW=0` and `BT_SWITCH_ROUNDS=6`. The 10 Mbps light report completed in 546 versus 561 ms and the detailed tap in 656 versus 777 ms. Median six-player time fell from 1,807 to 1,664 ms. Across 30 later taps per version, the median dropped from 70 to 67 ms. With no outstanding download the median / p90 fell from 69 / 93 to 63 / 88 ms. The initial preview rose from 77 to 94 ms, with p90 increasing from 93 to 99 ms. No missed selections. Keep the first frames under review.

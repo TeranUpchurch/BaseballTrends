@@ -119,7 +119,8 @@ function trackingKeys(p){
 function metricKeys(p){
   const keys=trackingKeys(p);
   for(const type of ["stats","fg"]){
-    for(const name of Object.keys(p[type]||{}))keys.push(type+":"+name);
+    const names=type==="fg"&&typeof hitterFields==="function"?hitterFields(p):Object.keys(p[type]||{});
+    for(const name of names)keys.push(type+":"+name);
   }
   keys.push("bio:birth","bio:height","bio:weight");
   return keys.filter(k=>Number.isFinite(statValue(p,k)));

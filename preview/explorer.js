@@ -26,7 +26,7 @@ async function loadPeers(role,skipFG=false){
     pending[role]=pending[role].filter(other=>other!==path);
     if(!pending[role].length)delete pending[role];
     peerBlocks.delete(path);
-    // Acquisition groups can contain copies from the first hitter report.
+    // Invalidate cells computed before the supplemental fields arrived.
     if(snapshot.hitterFG?.includes(path))groupsCache.clear();
   }
   if(!Object.keys(pending).length)delete snapshot.peerAssets;
@@ -313,17 +313,15 @@ function getGroups(p,basis=$("basis").value,at=dateIndex,profile=preset,selectio
   const shared=wide&&(freeBoard()||view==="home");
   const key=[shared?"market":wide?profileKey(p):"",p.role,profile,scope,basis,$("window").value,at].join("/");
   if(!groupsCache.has(key)) {
+    let clubsFor;
     let contributors=snapshot.players.filter(x=>x.role===p.role && FitModel.inLevel(x,scope));
     if(basis==="acquisitions") {
       const acquisitions=transactionModel.acquisitionFilter(snapshot.dates[at],$("window").value,true);
-      contributors=contributors.flatMap(x=>{
-        const orgs=new Set(acquisitions(x).map(a=>a.org));
-        return [...orgs].map(org=>({...x,org}));
-      });
-    }
-    if(basis!=="acquisitions"&&at!==dateIndex)contributors=contributors.map(x=>({...x,org:x.members[at]}));
+      clubsFor=x=>new Set(acquisitions(x).map(a=>a.org));
+    }else if(at!==dateIndex)clubsFor=x=>[x.members[at]];
+    if(!shared&&clubsFor)contributors=contributors.flatMap(x=>Array.from(clubsFor(x),org=>({...x,org})));
     if(wide&&!shared&&groupsCache.size>8)groupsCache.clear();
-    groupsCache.set(key,shared?WideFit.index(contributors):wide?WideFit.build(contributors,p,profile,basis==="neighbors"):FitModel.buildGroups(contributors,p.role,profile,basis==="neighbors"));
+    groupsCache.set(key,shared?WideFit.index(contributors,clubsFor):wide?WideFit.build(contributors,p,profile,basis==="neighbors"):FitModel.buildGroups(contributors,p.role,profile,basis==="neighbors"));
   }
   if(shared){
     const index=groupsCache.get(key);

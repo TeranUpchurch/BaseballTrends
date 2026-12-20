@@ -70,14 +70,17 @@ const WideFit=(()=>{
   }
   // Market-wide queries reuse club measurements across candidates. Construct
   // only the requested columns and leave the subject out of every club pool.
-  function index(pool){
+  function index(pool,clubsFor){
     const clubs=new Map();
     for(const q of pool){
-      if(!q.org||(!q.ranks&&!q.tracking))continue;
-      if(!clubs.has(q.org))clubs.set(q.org,new Map());
-      const club=clubs.get(q.org);
-      if(club.has(q.id))continue;
-      club.set(q.id,q);
+      if(!q.ranks&&!q.tracking)continue;
+      // Keep the original measured line, even for a different roster date.
+      for(const org of clubsFor?clubsFor(q):[q.org]){
+        if(!org)continue;
+        if(!clubs.has(org))clubs.set(org,new Map());
+        const club=clubs.get(org);
+        if(!club.has(q.id))club.set(q.id,q);
+      }
     }
     const shared=new Map();
     for(const [org,club] of clubs){

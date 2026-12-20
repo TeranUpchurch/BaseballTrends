@@ -76,7 +76,7 @@ function statReader(key){
     return match?12*Number(match[1])+Number(match[2]):null;
   };
   else read=p=>{
-    const value=(kind==="fg"?p.fg:p.stats)?.[name];
+    const value=kind==="fg"?(typeof hitterValue==="function"?hitterValue(p,name):p.fg?.[name]):p.stats?.[name];
     if(value==null||value===""||!Number.isFinite(Number(value)))return null;
     if(name==="inningsPitched"){
       const [innings,outs]=String(value).split(".");

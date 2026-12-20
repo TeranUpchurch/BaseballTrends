@@ -148,6 +148,12 @@ class ExportTest(unittest.TestCase):
         scope.applyPeerMetrics(players,blocks,blocks.map(()=>"Hitter"));
         const lazy=p=>!!Object.getOwnPropertyDescriptor(p,"fg").get;
         assert(lazy(players[1]));
+        for(const i of [1,2,3,17]){
+          assert.deepEqual(Array.from(scope.hitterFields(players[i])),Object.keys(expected[i].fg));
+          for(const key of ["w","sparse","absent"])
+            assert.equal(scope.hitterValue(players[i],key),expected[i].fg[key]);
+        }
+        assert(lazy(players[2]));
         for(const key of ["w","sparse"]){
           const read=scope.rankReader("fg:"+key);
           for(const i of [2,13,31,51,60,68,19]){
@@ -170,6 +176,29 @@ class ExportTest(unittest.TestCase):
         """
         subprocess.run(["node", "-e", script], cwd=build_public.ROOT,
                        input=json.dumps([rows, blocks, expected]).encode(), check=True)
+
+    def test_packed_rates_retain_source_and_skip_misaligned_rows(self):
+        batch = [dict(index=i, fg={"H": i, "AB": 3*i, "AVG": 0.333333,
+                                   "SO": i, "PA": i*4, "K%": 0.25}) for i in range(100)]
+        batch[0]["fg"]["AVG"] = -0.0
+        batch[1]["fg"]["AVG"] = 0.4567891
+        del batch[2]["fg"]["SO"]
+        del batch[3]["fg"]["K%"]  # equal lengths, different members
+        block = build_public.pack_hitter_fg(batch)
+        table = block["columns"][1]
+        rate = table["columns"][table["keys"].index("AVG")]
+        self.assertEqual(rate["fixes"], [[0, -0.0], [1, 0.4567891]])
+        self.assertNotIn("ratio", table["columns"][table["keys"].index("K%")])
+        script = r"""
+        const unpack=require("./preview/data.js"),assert=require("node:assert/strict");
+        const [block,batch]=JSON.parse(require("node:fs").readFileSync(0));
+        assert.deepEqual(unpack(block),batch);
+        const rate=block.columns[1].columns.find(c=>c.ratio);
+        rate.fixes.push([batch.length,0]);
+        assert.throws(()=>unpack(block),/Invalid rate correction/);
+        """
+        subprocess.run(["node", "-e", script], cwd=build_public.ROOT,
+                       input=json.dumps([block,batch]).encode(), check=True)
 
     def test_hitter_offsets_all_widths_and_invalid_columns(self):
         columns = []

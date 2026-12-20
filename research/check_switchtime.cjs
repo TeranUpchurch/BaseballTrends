@@ -11,11 +11,12 @@ const revision=process.env.BT_PANEL_REFERENCE;
 if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
 const ranksOnly=process.env.BT_RANK_ONLY==="1";
 const compareData=process.env.BT_COMPARE_DATA==="1";
-const old=revision&&Object.fromEntries([...(compareData?["data.js"]:[]),"explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
+const rates=process.env.BT_RATE_REFERENCE==="1";
+const old=!rates&&revision&&Object.fromEntries([...(compareData?["data.js"]:[]),"explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
 const plain=process.env.BT_PLAIN_HITTERS==="1";
-const paired=plain||old;
+const paired=plain||old||rates;
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
 assert(Number.isInteger(rounds)&&rounds>0&&rounds<=100);
 const slow=process.env.BT_SLOW==="1";
@@ -57,7 +58,7 @@ async function trial(role,reference,slow,hitterFirst){
     await cdp.send("Network.enable");
     await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
       downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
-    await page.goto(base+(plain&&reference?"plain/":"")+"#market");
+    await page.goto(base+((plain||rates)&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,compareData?6:5);
     // Local diagnostic only. Nested spans overlap, so never add their totals.
@@ -211,6 +212,8 @@ async function compare(slow,hitterFirst){
       sequence:subset.map(r=>r.rest.at(-1).elapsed),
       dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
       bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
+      fullyLoaded:subset.flatMap(r=>r.rest.filter(x=>x.remainingDownload===0).map(x=>x.ready)),
+      firstSync:subset.map(r=>r.first.sync),
       frames:subset.map(r=>r.first.frames),preview:subset.map(r=>r.first.visible),complete:subset.map(r=>r.first.ready),
       journey:subset.map(r=>r.first.journey),repeat:subset.flatMap(r=>r.rest.map(x=>x.visible)),sync:subset.flatMap(r=>r.rest.map(x=>x.sync))
     }))if(values.length)summary[key]=[.5,.9].map(q=>quantile(values,q));

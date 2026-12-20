@@ -14,6 +14,18 @@ function Get-WindowSeconds([datetime]$Now) {
     return [math]::Max(0.0, [math]::Floor(($start.AddMinutes($duration) - $Now).TotalSeconds))
 }
 
+# Local evidence only. A forced stop can skip finally. Each entry is flushed
+# separately and a diagnostic failure must never prevent the power request.
+function Write-WakeCheckpoint([string]$Event) {
+    if (-not $checkpointPath) { return }
+    try {
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($checkpointPath)) | Out-Null
+        [IO.File]::AppendAllText($checkpointPath, ([datetimeoffset]::Now.ToString('o') + " $Event" + [Environment]::NewLine))
+    } catch {
+        Write-Warning 'Wake checkpoint unavailable.'
+    }
+}
+
 function Request-RefreshWindow([int]$Seconds) {
     if (-not ('BaseballTrends.Power' -as [type])) {
         Add-Type -Namespace BaseballTrends -Name Power -MemberDefinition @"
@@ -25,7 +37,14 @@ public static extern uint SetThreadExecutionState(uint flags);
     $prior = [BaseballTrends.Power]::SetThreadExecutionState(2147483649)
     if ($prior -eq 0) { throw 'Windows could not hold the refresh window.' }
     try {
-        Start-Sleep -Seconds $Seconds
+        Write-WakeCheckpoint 'held'
+        $end = (Get-Date).AddSeconds($Seconds)
+        $dispatch = (Get-Date).Date.AddHours(7)
+        if ($Mode -eq 'Hold' -and (Get-Date) -lt $dispatch -and $dispatch -lt $end) {
+            Start-Sleep -Milliseconds ([math]::Max(0, [math]::Ceiling(($dispatch - (Get-Date)).TotalMilliseconds)))
+            Write-WakeCheckpoint 'dispatch-window'
+        }
+        Start-Sleep -Milliseconds ([math]::Max(0, [math]::Ceiling(($end - (Get-Date)).TotalMilliseconds)))
     } finally {
         if (-not [BaseballTrends.Power]::SetThreadExecutionState($prior)) {
             throw 'Cannot restore the previous thread power request.'
@@ -36,7 +55,19 @@ public static extern uint SetThreadExecutionState(uint flags);
 if ($Mode -eq 'Hold') {
     # Do not keep the PC awake if a missed trigger runs much later.
     $remaining = Get-WindowSeconds (Get-Date)
-    if ($remaining -gt 0) { Request-RefreshWindow $remaining }
+    $checkpointPath = Join-Path $PSScriptRoot ("..\data\wake\" + (Get-Date -Format 'yyyy-MM-dd') + '.log')
+    Write-WakeCheckpoint 'started'
+    if ($remaining -gt 0) {
+        try {
+            Request-RefreshWindow $remaining
+            Write-WakeCheckpoint 'released'
+        } catch {
+            Write-WakeCheckpoint 'failed'
+            throw
+        }
+    } else {
+        Write-WakeCheckpoint 'outside-window'
+    }
     return
 }
 
@@ -82,7 +113,15 @@ if ($Mode -eq 'Test') {
             if ((Get-WindowSeconds $when) -ne $case.Value) { throw "Unexpected hold at $when" }
         }
     }
-    Request-RefreshWindow 1
+    $checkpointPath = [IO.Path]::GetTempFileName()
+    try {
+        Request-RefreshWindow 1
+        if ([IO.File]::ReadAllText($checkpointPath).Trim() -notmatch ' held$') {
+            throw 'Missing wake checkpoint.'
+        }
+    } finally {
+        Remove-Item -LiteralPath $checkpointPath
+    }
     'Task definition and one-second power request passed. No task registered.'
     return
 }

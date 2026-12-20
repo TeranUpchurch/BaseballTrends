@@ -53,7 +53,11 @@ def export(folder, checkout, cache, check_packing=False, plain_hitters=False):
         source = (ROOT/"preview/current.js").read_text(encoding="utf8")
         snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
     original = json.dumps(snapshot, separators=(",", ":"), allow_nan=False).encode() if check_packing else None
-    if plain_hitters:
+    if os.environ.get("BT_RATE_REFERENCE")=="1":
+        from unittest.mock import patch
+        with patch("build_public.RATIOS", {}):
+            write_export(folder / "plain", snapshot, original)
+    elif plain_hitters:
         # Use the same pre-export data for both pages, including forecast inputs.
         from unittest.mock import patch
         from build_public import pack
@@ -122,6 +126,11 @@ def main():
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
     parser.add_argument("--plain-hitters", action="store_true", help="Pair switchtime with ordinary numeric columns")
     args = parser.parse_args()
+    rates = os.environ.get("BT_RATE_REFERENCE") == "1"
+    revision = os.environ.get("BT_PANEL_REFERENCE", "")
+    if rates and (args.suite != ["switchtime"] or args.plain_hitters or
+                  not re.fullmatch(r"[a-f0-9]{7,40}", revision)):
+        parser.error("BT_RATE_REFERENCE requires switchtime and a hexadecimal BT_PANEL_REFERENCE")
     if args.plain_hitters and (args.suite != ["switchtime"] or os.environ.get("BT_PANEL_REFERENCE")):
         parser.error("--plain-hitters requires switchtime without a script reference")
     if args.rank_baseline:
@@ -132,6 +141,12 @@ def main():
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
         export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing, args.plain_hitters)
+        if rates:
+            # Deliver both builds through the same server and throttled connection.
+            for name in ("model.js", "data.js", "metrics.js", "explorer.js", "wide.js",
+                         "explorer.css", "ballpark.css"):
+                (Path(tmp) / "plain" / name).write_bytes(subprocess.check_output(
+                    ["git", "show", f"{revision}:preview/{name}"], cwd=ROOT))
         if args.rank_baseline:
             # Keep the data identical and disable the shortcut only in the comparison copies.
             root = Path(tmp)

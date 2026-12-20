@@ -28,6 +28,32 @@ function unpackOffsets({offsets,width,count,low,scale}){
   return values;
 }
 
+// The exporter guarantees aligned counting columns. Restore source exceptions
+// after integer rounding so the same raw values reach all scoring paths.
+function unpackColumns(block){
+  const columns=block.columns.map(c=>c?.ratio?null:unpackRows(c));
+  for(let i=0;i<columns.length;i++){
+    if(columns[i]!==null)continue;
+    const {ratio,fixes}=block.columns[i];
+    const [top,bottom]=ratio.map(part=>part.map(k=>columns[k]));
+    const count=top[0].length;
+    if(!bottom.length||[...top,...bottom].some(c=>c.length!==count))throw Error("Invalid rate inputs");
+    const values=new Array(count);
+    for(let j=0;j<count;j++){
+      let n=0,d=0;
+      for(const c of top)n+=c[j];
+      for(const c of bottom)d+=c[j];
+      values[j]=d?Math.floor((2000000*n+d)/(2*d))/1000000:0;
+    }
+    for(const [j,value] of fixes){
+      if(!Number.isInteger(j)||j<0||j>=count||!Number.isFinite(value))throw Error("Invalid rate correction");
+      values[j]=value;
+    }
+    columns[i]=values;
+  }
+  return columns;
+}
+
 // Inverse of build_public.pack. Reconstitute ordinary rows before any model runs.
 function unpackRows(block){
   if(Array.isArray(block))return block;
@@ -43,7 +69,7 @@ function unpackRows(block){
     }
     return rows;
   }
-  const columns=block.columns.map(unpackRows),offsets=columns.map(()=>0);
+  const columns=unpackColumns(block),offsets=columns.map(()=>0);
   const {order,shapes,keys}=block,rows=new Array(order.length);
   for(let r=0;r<order.length;r++){
     const row={},shape=shapes[order[r]];
@@ -120,13 +146,27 @@ function cohortIndex(members){
     const skipped=table.order.map((_,r)=>r).filter(r=>!rows.has(r)&&table.shapes[table.order[r]].length);
     if(skipped.length>rows.size)return null;
     const omit=new Map();
-    for(const r of skipped)table.shapes[table.order[r]].forEach((i,j)=>{
+    for(const r of skipped)table.shapes[table.order[r]].forEach(i=>{
       if(!omit.has(i))omit.set(i,new Set());
-      omit.get(i).add(table.positions[r][j]);
+      omit.get(i).add(table.positions[r][i]-1);
     });
     included.push({table,omit});
   }
   return included.length?{included,other}:null;
+}
+// One-based offsets keep missing fields distinct from a real zero.
+function hitterValue(p,name){
+  const entry=hitterColumns.get(p);
+  if(!entry)return p.fg?.[name];
+  const {table,r}=entry,i=table.fields.get(name);
+  const position=table.positions[r][i];
+  return position?table.columns[i][position-1]:undefined;
+}
+function hitterFields(p){
+  const entry=hitterColumns.get(p);
+  if(!entry)return Object.keys(p.fg||{});
+  const {table,r}=entry;
+  return table.shapes[table.order[r]].map(i=>table.keys[i]);
 }
 function hitterTable(block){
   if(block.keys?.length!==2||block.keys[0]!=="index"||block.keys[1]!=="fg"||
@@ -141,12 +181,16 @@ function hitterTable(block){
      shapes.some(shape=>new Set(shape).size!==shape.length||
        shape.some(i=>!Number.isInteger(i)||i<0||i>=keys.length)))
     throw Error("Invalid hitter table");
-  const columns=table.columns.map(unpackRows);
+  const columns=unpackColumns(table);
   if(!columns.every(c=>Array.isArray(c)&&c.every(Number.isFinite)))return null;
   const offsets=columns.map(()=>0);
+  const Position=order.length<=65535?Uint16Array:Uint32Array;
   const positions=order.map(shape=>{
     if(!Number.isInteger(shape)||!shapes[shape])throw Error("Invalid hitter shape");
-    return shapes[shape].map(i=>offsets[i]++);
+    if(!shapes[shape].length)return [];
+    const row=new Position(keys.length);
+    for(const i of shapes[shape])row[i]=++offsets[i];
+    return row;
   });
   if(columns.some((c,i)=>c.length!==offsets[i]))throw Error("Invalid hitter column");
   const fields=new Map(keys.map((name,i)=>[name,i]));
@@ -154,12 +198,12 @@ function hitterTable(block){
     const row={},shape=shapes[order[index]];
     for(let j=0;j<shape.length;j++){
       const i=shape[j];
-      row[keys[i]]=columns[i][positions[index][j]];
+      row[keys[i]]=columns[i][positions[index][i]-1];
     }
     return row;
   }
   const remaining=positions.reduce((n,row)=>n+Number(row.length>0),0);
-  return {indices,columns,fields,materialize,order,shapes,positions,remaining};
+  return {indices,keys,columns,fields,materialize,order,shapes,positions,remaining};
 }
 // Validate every pack before changing any player. Keep identity for search and history.
 function applyPeerMetrics(players,blocks,roles){

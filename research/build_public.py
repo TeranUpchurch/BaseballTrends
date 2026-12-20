@@ -157,12 +157,60 @@ def compact_column(column):
                 offsets=base64.b64encode(raw).decode("ascii"))
 
 
+# Compression hints only. The source rate always wins, including exceptions.
+RATIOS = {
+    "AVG": ("H","AB"), "BB%": ("BB","PA"), "K%": ("SO","PA"), "BB/K": ("BB","SO"),
+    "GB/FB": ("GB","FB"), "IFFB%": ("IFFB","FB"), "HR/FB": ("HR","FB"),
+    "IFH%": ("IFH","GB"), "BUH%": ("BUH","BU"), "Barrel%": ("Barrels","Events"),
+    "HardHit%": ("HardHit","Events"), "TTO%": ("BB SO HR","PA"),
+    "ISO": ("2B 3B 3B HR HR HR","AB"), "SLG": ("H 2B 3B 3B HR HR HR","AB"),
+    "OBP": ("H BB HBP","AB BB HBP SF"),
+    **{name+"%": (name,"GB FB LD") for name in ("GB","FB","LD")},
+    **{name+"%": (name,group) for group in ("Pull Cent Oppo","Soft Med Hard") for name in group.split()},
+}
+
+
+def compact_rates(table, batch):
+    fields = {name: i for i, name in enumerate(table["keys"])}
+    shapes = list(map(set, table["shapes"]))
+    for name, (top, bottom) in RATIOS.items():
+        if name not in fields:
+            continue
+        parts = [top.split(), bottom.split()]
+        inputs = set(parts[0] + parts[1])
+        # Reading parallel vectors is safe only with identical missing rows.
+        if not inputs <= fields.keys() or any(
+                (fields[name] in shape) != (fields[key] in shape)
+                for key in inputs for shape in shapes):
+            continue
+        rows = [p["fg"] for p in batch if name in p["fg"]]
+        if len(rows) < 64:
+            continue
+        corrections = []
+        for j, row in enumerate(rows):
+            if any(type(row[k]) not in (int, float) or not 0 <= row[k] <= 1_000_000
+                   or int(row[k]) != row[k] for k in inputs):
+                break
+            n, d = (sum(int(row[k]) for k in part) for part in parts)
+            estimate = ((2_000_000*n+d)//(2*d))/1_000_000 if d else 0
+            value = row[name]
+            if type(value) not in (int, float):
+                break
+            if estimate != value or (value == 0 and math.copysign(1,value) < 0):
+                corrections.append([j,value])
+        else:
+            if len(corrections)*10 < len(rows):
+                table["columns"][fields[name]] = dict(
+                    ratio=[[fields[k] for k in part] for part in parts], fixes=corrections)
+
+
 def pack_hitter_fg(batch):
     block = pack(batch)
     if isinstance(block, dict):
         table = block["columns"][block["keys"].index("fg")]
         if isinstance(table, dict) and "columns" in table:
             table["columns"] = [compact_column(c) for c in table["columns"]]
+            compact_rates(table, batch)
     return block
 
 

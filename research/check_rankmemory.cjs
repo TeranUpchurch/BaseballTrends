@@ -10,22 +10,25 @@ const packed=process.env.BT_PACKED_RANKS==="1";
 if(!mode){
   // Rebuild just the supplemental files from the same local snapshot. Never
   // write private players or generated assets to the development checkout.
-  const input=packed?execFileSync("python",["-B","-c",`
+  const input=label=>packed?execFileSync("python",["-B","-c",`
 import json,sys
 sys.path.insert(0,"research")
+import build_public
 from build_public import split_metrics
+if sys.argv[2]=="reference": build_public.RATIOS={}
 with open(sys.argv[1],encoding="utf8") as source:
     rows=json.loads(source.read().split("=",1)[1].strip().rstrip(";"))["players"]
 files={}
 _,extras=split_metrics(files,rows)
 print(json.dumps([json.loads(files[path]) for path in extras]))
-`,file],{maxBuffer:32*1024*1024}):undefined;
+`,file,label],{maxBuffer:32*1024*1024}):undefined;
   const run=label=>JSON.parse(execFileSync(process.execPath,
-    ["--expose-gc",__filename,file,revision,label],{encoding:"utf8",input}));
+    ["--expose-gc",__filename,file,revision,label],{encoding:"utf8",input:input(label)}));
   const before=run("reference"),after=run("dev");
   console.log({before,after});
   assert(before.ranks>0&&before.columns>0);
   for(const key of ["ranks","columns","hash","bytes"])assert.equal(after[key],before[key],key);
+  if(packed)assert.equal(after.expandedHash,before.expandedHash);
   assert.equal(after.slack,0);
 }else{
   const raw=fs.readFileSync(file,"utf8");
@@ -50,7 +53,7 @@ print(json.dumps([json.loads(files[path]) for path in extras]))
   `,scope);
   for(const name of packed?["data","model","metrics"]:["model","metrics"]){
     const path="preview/"+name+".js";
-    const source=mode==="reference"&&name!=="model"?
+    const source=mode==="reference"?
       execFileSync("git",["show",revision+":"+path],{encoding:"utf8"}):fs.readFileSync(path,"utf8");
     vm.runInContext(source,scope,{filename:path});
   }
@@ -71,6 +74,7 @@ print(json.dumps([json.loads(files[path]) for path in extras]))
     global.gc();
     const usage=process.memoryUsage();
     stats.firstHeap=usage.heapUsed-start.heapUsed;
+    stats.firstTotal=stats.firstHeap+usage.arrayBuffers-start.arrayBuffers;
   }
   for(const player of players){
     if(!player.ranks)continue;
@@ -80,6 +84,24 @@ print(json.dumps([json.loads(files[path]) for path in extras]))
   }
   global.gc();
   const end=process.memoryUsage();
+  if(packed){
+    // Separately stress consumers that explicitly request every raw row.
+    // Keep this out of the normal ranking peak and include array buffers.
+    const rawDigest=crypto.createHash("sha256");
+    let expandedPeak=0;
+    for(const p of players){
+      if(p.role!=="Hitter"||!p.fg)continue;
+      rawDigest.update(JSON.stringify(p.fg));
+      const usage=process.memoryUsage();
+      expandedPeak=Math.max(expandedPeak,usage.heapUsed+usage.arrayBuffers);
+    }
+    global.gc();
+    const final=process.memoryUsage();
+    const baseline=start.heapUsed+start.arrayBuffers;
+    stats.expandedHash=rawDigest.digest("hex");
+    stats.expandedPeak=expandedPeak-baseline;
+    stats.expandedRetained=final.heapUsed+final.arrayBuffers-baseline;
+  }
   console.log(JSON.stringify({...stats,hash:digest.digest("hex"),
     sampledPeak:peak-start.heapUsed-start.arrayBuffers,buffers:end.arrayBuffers-start.arrayBuffers,heap:end.heapUsed-start.heapUsed}));
 }
