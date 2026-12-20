@@ -1,8 +1,37 @@
 "use strict";
 
+// Unpack a bounded integer column without truncating its decimal scale.
+function unpackOffsets({offsets,width,count,low,scale}){
+  if(!Number.isInteger(width)||width<1||width>32||!Number.isSafeInteger(count)||count<1||
+     !Number.isSafeInteger(low)||!Number.isSafeInteger(scale)||scale<1||typeof offsets!=="string")
+    throw Error("Invalid numeric column");
+  const bytes=atob(offsets);
+  if(bytes.length!==Math.ceil(count*width/8))throw Error("Invalid numeric column length");
+  // Decode up to 32 low bits at once. Preserve any remaining high bits
+  // of the last byte for the next value, including for 32-bit columns.
+  const values=new Array(count),mask=0xffffffff>>>(32-width);
+  let pos=0,bits=0,word=0;
+  for(let i=0;i<count;i++){
+    let last=0;
+    while(bits<width){
+      last=bytes.charCodeAt(pos++);
+      word|=last<<bits;
+      bits+=8;
+    }
+    const value=low+((word&mask)>>>0);
+    if(!Number.isSafeInteger(value))throw Error("Invalid numeric offset");
+    values[i]=value/scale;
+    bits-=width;
+    word=width<=24?word>>>width:last>>>(8-bits);
+  }
+  if(word)throw Error("Invalid numeric padding");
+  return values;
+}
+
 // Inverse of build_public.pack. Reconstitute ordinary rows before any model runs.
 function unpackRows(block){
   if(Array.isArray(block))return block;
+  if(Object.hasOwn(block,"offsets"))return unpackOffsets(block);
   if(block.scale)return block.data.map(value=>value/block.scale);
   if(block.arrays){
     const columns=block.arrays.map(unpackRows);

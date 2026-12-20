@@ -35,6 +35,37 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await select(light);
     await ready(light);
     assert.equal(requests,0);
+    // Exercise the actual prefetch path with a deterministic idle queue.
+    // Find a light hitter immediately followed by a rich hitter of the same role.
+    const policy=await page.evaluate(async()=>{
+      const hitters=lastRows.filter(r=>r.expand&&r.score!=null&&r.player.role==="Hitter");
+      const row=hitters.find((r,i)=>!hasFanGraphs(r.player)&&hitters[i+1]&&hasFanGraphs(hitters[i+1].player));
+      if(!row)throw Error("No light-to-rich hitter pair");
+      $("list").children[lastRows.indexOf(row)].click();
+      const callbacks=[];
+      window.requestIdleCallback=fn=>callbacks.push(fn);
+      const connection={saveData:true};
+      Object.defineProperty(navigator,"connection",{value:connection,configurable:true});
+      warmNearbyReports(row);
+      const saver=callbacks.length;
+      connection.saveData=false;
+      Object.defineProperty(document,"hidden",{value:true,configurable:true});
+      warmNearbyReports(row);
+      const hidden=callbacks.length;
+      delete document.hidden;
+      warmNearbyReports(row);
+      const normal=callbacks.length;
+      window.requestIdleCallback=undefined;
+      delete navigator.connection;
+      // Supersede the selection before running the queued callback.
+      $("list").children[lastRows.indexOf(row)].click();
+      for(const callback of callbacks)await callback();
+      return {saver,hidden,normal,pending:snapshot.hitterFG.every(path=>!peerBlocks.has(path))};
+    });
+    assert.deepEqual(policy,{saver:0,hidden:0,normal:1,pending:true});
+    await select(light);
+    await ready(light);
+    assert.equal(requests,0);
     const content=()=>page.evaluate(()=>[...$("detailTabs").querySelectorAll("button:not(.compareAction)")].map(tab=>{
       tab.click();
       return [tab.textContent,$("detail").textContent];

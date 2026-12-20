@@ -138,3 +138,18 @@ python -B research/qa_site.py --candidate $publisher --check-packing --browser c
 The packing check pipes the exact input snapshot directly to Node. It reconstructs deferred fields and reports the first differing path. The saved current.js alone lacks the forecast and strategy enrichment used for publication. Never use it as the expected output of a different build. The hitterload suite requires a dated domestic board with at least one scored hitter with FanGraphs data and another without it.
 
 For paired Chrome measurements use [the switching protocol](refinement.md#switching-results-on-december-19) with the same reference above. Set BT_RANK_ONLY to 1 to substitute just metrics.js or 0 for the complete reference UI. The reference uses the same export as the candidate. Report bytes at first tabs, later player readiness and visibility separately. For a hitter-only test, set BT_HITTER_FIRST to rich or light to start on a player with or without FanGraphs measurements. Clear it to restore all roles. Run one timing job at a time.
+
+### Compare hitter encodings
+
+Run this from dev with the same publisher fixture as the report checks. Clear BT_PANEL_REFERENCE first so both exports use the current UI and scorer. With BT_HITTER_FIRST unset, this command alternates the ordinary and compact exports at 2 and 10 Mbps, starting on both kinds of hitter.
+
+```powershell
+$env:BT_PANEL_REFERENCE = $null
+$env:BT_HITTER_FIRST = $null
+$env:BT_FIRST_PAGE = "1"
+$env:BT_READ_MS = "0"
+$env:BT_SWITCH_ROUNDS = "4"
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --check-packing --plain-hitters --suite switchtime
+```
+
+The harness builds two local pages from one candidate snapshot. The reference uses the normal scaled JSON columns. Only the candidate applies compact integer offsets to supplemental hitter columns. Each trial starts a fresh Chrome process. Compare complete for the first tap, throughRich for elapsed time to the first hitter with FanGraphs fields, and sequence for all six players. A zero reading pause stresses immediate switching. Use 1200 ms for a reading pause. The hitterload suite separately checks data saver, visibility, stale callbacks, failure and retry.

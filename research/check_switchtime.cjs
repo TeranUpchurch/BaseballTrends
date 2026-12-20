@@ -13,6 +13,8 @@ const ranksOnly=process.env.BT_RANK_ONLY==="1";
 const old=revision&&Object.fromEntries(["explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
+const plain=process.env.BT_PLAIN_HITTERS==="1";
+const paired=plain||old;
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
 assert(Number.isInteger(rounds)&&rounds>0&&rounds<=100);
 const slow=process.env.BT_SLOW==="1";
@@ -23,14 +25,14 @@ assert(Number.isInteger(readMs)&&readMs>=0&&readMs<=5000);
 const firstPage=process.env.BT_FIRST_PAGE==="1";
 const hitterFirst=process.env.BT_HITTER_FIRST||"";
 assert(["","rich","light"].includes(hitterFirst));
-const roles=hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const roles=plain||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
   return Math.round(sorted[low]+(sorted[high]-sorted[low])*(offset-low));
 };
 
-async function trial(role,reference){
+async function trial(role,reference,slow,hitterFirst){
   const browser=await launch();
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
@@ -49,7 +51,7 @@ async function trial(role,reference){
     await cdp.send("Network.enable");
     await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
       downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
-    await page.goto(base+"#market");
+    await page.goto(base+(plain&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,5);
     const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst})=>{
@@ -100,7 +102,12 @@ async function trial(role,reference){
         if(rich(row.player)&&snapshot.peerAssets?.[role])throw Error("Missing peer data for detailed report");
         const bytes=records.length?0:peers().reduce((sum,r)=>sum+r.encodedBodySize,0);
         const end=performance.now();
+        // Count only response time still outstanding at the tap. Network and
+        // rendering overlap, so the remainder is elapsed time, not CPU usage.
+        const responseEnd=Math.max(start,...peers().filter(r=>snapshot.hitterFG?.some(
+          file=>r.name.endsWith("/"+file))).map(r=>r.responseEnd));
         records.push({id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,
+          remainingDownload:responseEnd-start,afterDownload:end-responseEnd,
           journey:end-intent,ready:end-start,elapsed:end-firstTap});
       }
       await measure($("list").querySelector('[data-index="'+first+'"]'));
@@ -128,15 +135,15 @@ async function trial(role,reference){
     return result;
   }finally{await browser.close()}
 }
-(async()=>{
+async function compare(slow,hitterFirst){
   const results=[];
   for(let i=0;i<rounds;i++){
     for(let j=0;j<roles.length;j++){
       const role=roles[(i+j)%roles.length];
       let ids;
       // Alternate the order of each role's pair on successive rounds.
-      for(const reference of !old?[false]:(i+roles.indexOf(role))%2?[true,false]:[false,true]){
-        const records=await trial(role,reference);
+      for(const reference of !paired?[false]:(i+roles.indexOf(role))%2?[true,false]:[false,true]){
+        const records=await trial(role,reference,slow,hitterFirst);
         const keys=records.map(r=>r.id);
         if(ids)assert.deepEqual(keys,ids);
         ids=keys;
@@ -147,11 +154,14 @@ async function trial(role,reference){
       }
     }
   }
-  for(const role of roles)for(const ref of old?[true,false]:[false]){
+  for(const role of roles)for(const ref of paired?[true,false]:[false]){
     const subset=results.filter(r=>r.role===role&&r.reference===ref);
+    const detailed=subset.map(r=>[r.first,...r.rest].find(x=>x.rich)).filter(Boolean);
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
-      throughRich:subset.flatMap(r=>[r.first,...r.rest].filter(x=>x.rich).slice(0,1).map(x=>x.elapsed)),
+      throughRich:detailed.map(x=>x.elapsed),
+      ...(role==="Hitter"?{remainingDownload:detailed.map(x=>x.remainingDownload),
+        afterDownload:detailed.map(x=>x.afterDownload)}:{}),
       sequence:subset.map(r=>r.rest.at(-1).elapsed),
       dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
       bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
@@ -159,5 +169,12 @@ async function trial(role,reference){
       journey:subset.map(r=>r.first.journey),repeat:subset.flatMap(r=>r.rest.map(x=>x.visible)),sync:subset.flatMap(r=>r.rest.map(x=>x.sync))
     }))if(values.length)summary[key]=[.5,.9].map(q=>quantile(values,q));
     console.log("P50/P90",role,ref?"base":"new",JSON.stringify(summary));
+  }
+}
+(async()=>{
+  if(!plain||hitterFirst)return compare(slow,hitterFirst);
+  for(const constrained of [true,false])for(const first of ["light","rich"]){
+    console.log("Hitter sequence",constrained?"2 Mbps":"10 Mbps",first);
+    await compare(constrained,first);
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

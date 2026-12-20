@@ -118,6 +118,30 @@ class ExportTest(unittest.TestCase):
             self.assertEqual(json.loads(files[path]), [{"index": i, "fg": {"WAR": (2.5, 3.1)[i]}}])
         self.assertEqual(rows[2]["fg"]["WAR"], 0.7)
 
+    def test_hitter_offsets_all_widths_and_invalid_columns(self):
+        columns = []
+        for width in range(1, 33):
+            maximum = (1 << width) - 1
+            values = [0, maximum] + [(i * 101003) & maximum for i in range(67)]
+            column = dict(data=[x - 100 for x in values], scale=1000000)
+            compact = build_public.compact_column(column)
+            self.assertEqual(compact["width"], width)
+            columns.append([compact, [v / column["scale"] for v in column["data"]]])
+        for values in ([0, 1], [0] * 100, [None, 1] * 50, [-0.0, 1] * 50,
+                       [1 / 3, 0] * 50, [0, 2**32] * 50, [True, 1] * 50):
+            self.assertIs(build_public.compact_column(values), values)
+        script = r"""
+        const unpack=require("./preview/data.js"),assert=require("node:assert/strict");
+        const cases=JSON.parse(require("node:fs").readFileSync(0));
+        for(const [column,values] of cases)assert.deepEqual(unpack(column),values);
+        const first=cases[0][0];
+        for(const patch of [{width:0},{width:33},{scale:0},{low:1.1},{count:0},
+                            {offsets:""},{count:99999},{offsets:"////////////"}])
+          assert.throws(()=>unpack({...first,...patch}));
+        """
+        subprocess.run(["node", "-e", script], cwd=build_public.ROOT,
+                       input=json.dumps(columns).encode(), check=True)
+
     def test_shortest_exact_decimal_scale(self):
         for scale in (10, 10000, 100000):
             values = [1 / scale, -3 / scale, 0.0, 123 / scale]

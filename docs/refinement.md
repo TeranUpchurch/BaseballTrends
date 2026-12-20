@@ -415,3 +415,26 @@ A separate four-pair run opened the first hitter with FanGraphs measurements dir
 A disposable test against dev commit 2a89b86 started the supplement at low fetch priority as soon as the first report opened if a later hitter on the same page needed it. Four additional rapid 2 Mbps pairs moved the first detailed tap from 2,845 to 2,570 ms and the six-player sequence from 5,265 to 5,071 ms. Initial readiness slowed from 1,672 to 1,713 ms. The extra 513,060 bytes could be fetched even for a single light report. Discard this approach. It leaves most of the later wait in place.
 
 Next, test a smaller lossless FanGraphs encoding, holding the two-row policy fixed. Include data saver, hidden documents, browsers without idle callbacks and immediate switching. Measure single-report bytes, first light and first detailed taps, and elapsed time through six players. Require full score and panel parity before promotion.
+
+### Compact hitter comparisons
+
+The December 19 file includes 426 FanGraphs fields and 194 distinct record shapes. Repeated record shapes already compress well. Numeric columns accounted for 504,116 of the original file's 513,060 gzip bytes when compressed separately. The exporter now stores each eligible integer as its distance above the column minimum using the smallest fixed bit width for that column. The original decimal scale is applied after decoding. Signed zero, non-integral values, mixed columns, columns under 64 values and ranges wider than 32 bits keep their ordinary representation. This affects only the supplemental comparison file. No free agent, percentile or model inputs were removed.
+
+The uncompressed JSON fell from 1,416,396 to 870,613 bytes. With gzip level 6 it fell from 513,060 to 409,874 bytes. For a hitter with FanGraphs measurements that brings the full comparison transfer to 656,579 bytes from 759,765. The 246,705-byte path for a hitter without those fields is unchanged. The two exports use identical startup data. These are local transfer sizes and may differ from edge compression.
+
+An initial arithmetic decoder reduced the slow-network rapid switch from 2,888 to 2,652 ms in four pairs but increased the 10 Mbps first detailed report from 1,419 to 1,487 ms. A local Node replay compared ordinary columns and three implementations using the actual file. The final decoder preserves overflow bits from the last byte and uses unsigned 32-bit offsets. Three batches of 20 parse-and-decode trials produced batch medians of 28 to 31 ms for that version versus 40 to 53 ms for the first decoder. [Reproduction steps](development.md#compare-hitter-encodings).
+
+Four alternating pairs per scenario used a fresh simulated phone for each of 32 launches. With no reading pause, each run opened six hitters on the default page. The numbers below are median milliseconds, ordinary columns followed by compact offsets. The first detailed report is timed from the click on that hitter. Sequence time starts with the first click and includes positioning the later rows.
+
+| Downlink | First selected hitter | First report | First detailed report | Six selections |
+| --- | --- | ---: | ---: | ---: |
+| 2 Mbps | Without FanGraphs | 1,571 to 1,641 | 2,876 to 2,473 | 5,274 to 4,856 |
+| 2 Mbps | With FanGraphs | 3,915 to 3,870 | 3,915 to 3,870 | 4,493 to 4,599 |
+| 10 Mbps | Without FanGraphs | 595 to 576 | 871 to 878 | 1,959 to 1,919 |
+| 10 Mbps | With FanGraphs | 1,525 to 1,510 | 1,525 to 1,510 | 2,049 to 2,091 |
+
+Both encodings transferred the same bytes for the first report without FanGraphs data. Variation on that path helps judge timing noise. The clearest benefit was a 403 ms reduction for the later detailed hitter on 2 Mbps. The two sequences starting with detailed hitters were slightly slower overall. No trial missed the player name or downloaded another role. Keep the smaller file on dev. These results do not establish a general latency improvement.
+
+A separate four-run diagnostic with the final file, zero reading pause and a 2 Mbps link measured a 2,515 ms median for the first detailed switch. Resource Timing showed 1,707 ms from that click to the end of the FanGraphs response and 808 ms from response completion to usable tabs. This last interval includes scheduling, integrity verification, JSON decoding, metric work and presentation. It is not a CPU profile. The next experiment should time each step independently.
+
+Chrome, Firefox and WebKit each passed the role comparison, panel replay, all 18,030 club scores, highlight and CSV checks, profile links, corrupt response recovery and startup tests. The deterministic idle queue verified no speculative request under simulated Data Saver or a hidden document, and no stale callback after changing players. A physical handset and the next unattended refresh remain separate checks.

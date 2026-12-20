@@ -4,7 +4,7 @@ const fs=require("node:fs"),vm=require("node:vm");
 const root=(process.argv[2]||"data/qa/compact")+"/";
 const read=path=>fs.readFileSync(path,"utf8");
 const original=JSON.parse(process.argv[3]==="-"?read(0):read("preview/current.js").split(/^[^=]*=/)[1].trim().replace(/;$/,""));
-const ctx=vm.createContext({window:{}});
+const ctx=vm.createContext({window:{},atob});
 vm.runInContext(read("preview/data.js"),ctx);
 for(const [,name] of read(root+"index.html").matchAll(/src="(data-\d+-[a-f0-9]+\.js)"/g)){
   vm.runInContext(read(root+name),ctx);
