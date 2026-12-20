@@ -7,6 +7,8 @@ function pairRole(){
   return roles.size===1?[...roles][0]:"All roles";
 }
 function startPair(p,club){
+  // Wait before changing the board or focusing a slot that is not mounted yet.
+  if(snapshot.peerAssets)return withPeers(()=>startPair(p,club));
   pair[0]=p;
   if(pair[1]&&profileKey(pair[1])===profileKey(p))pair[1]=null;
   $("pairClub").value=club?String(club):"";

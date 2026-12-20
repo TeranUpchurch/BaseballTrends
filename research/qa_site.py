@@ -45,13 +45,24 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
 
 
-def export(folder, checkout, cache):
+def export(folder, checkout, cache, check_packing=False, plain_hitters=False):
     if checkout:
         from qa_release import candidate
         snapshot = candidate(checkout, cache)
     else:
         source = (ROOT/"preview/current.js").read_text(encoding="utf8")
         snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
+    original = json.dumps(snapshot, separators=(",", ":"), allow_nan=False).encode() if check_packing else None
+    if plain_hitters:
+        # Use the same pre-export data for both pages, including forecast inputs.
+        from unittest.mock import patch
+        from build_public import pack
+        with patch("build_public.pack_hitter_fg", pack):
+            write_export(folder / "plain", snapshot, original)
+    write_export(folder, snapshot, original)
+
+
+def write_export(folder, snapshot, original):
     files = pages_export(snapshot)
     # WebKit upgrades even loopback HTTP subresources. Leave the release export untouched.
     for name, raw in files.items():
@@ -62,6 +73,9 @@ def export(folder, checkout, cache):
             raise ValueError("Unexpected export path")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
+    if original is not None:
+        subprocess.run(["node", "research/check_packing.cjs", folder, "-"], input=original,
+                       cwd=ROOT, check=True)
     initial = [raw for name, raw in files.items() if name.startswith("data-") and name.endswith(".js")]
     print(snapshot["dates"][-1], len(files), "assets,", len(initial), "startup data scripts,",
           sum(map(len, initial)), "bytes,", sum(len(gzip.compress(raw, 6)) for raw in initial),
@@ -101,11 +115,15 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
+    parser.add_argument("--check-packing", action="store_true", help="Compare the export with its pre-pack snapshot")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
+    parser.add_argument("--plain-hitters", action="store_true", help="Pair switchtime with ordinary numeric columns")
     args = parser.parse_args()
+    if args.plain_hitters and (args.suite != ["switchtime"] or os.environ.get("BT_PANEL_REFERENCE")):
+        parser.error("--plain-hitters requires switchtime without a script reference")
     if args.rank_baseline:
         if args.rank_baseline != "uncached" and not re.fullmatch(r"[a-f0-9]{7,40}", args.rank_baseline):
             parser.error("Use a hexadecimal commit ID for --rank-baseline")
@@ -113,7 +131,7 @@ def main():
             parser.error("--rank-baseline requires --suite timing with Chrome")
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
-        export(Path(tmp).resolve(), args.candidate, args.approvals)
+        export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing, args.plain_hitters)
         if args.rank_baseline:
             # Keep the data identical and disable the shortcut only in the comparison copies.
             root = Path(tmp)
@@ -134,10 +152,10 @@ def main():
                         ["git", "show", f"{args.rank_baseline}:preview/{name}"], cwd=ROOT)
                     (reference / name).write_bytes(source)
         if "switchtime" in (args.suite or []):
-            for asset in Path(tmp).glob("data-*.js"):
+            for asset in Path(tmp).rglob("data-*.js"):
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if {"reporttime", "switchtime"}.intersection(args.suite or []):
-            for asset in Path(tmp).glob("data-peers-*.json"):
+            for asset in Path(tmp).rglob("data-peers-*.json"):
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if "clubtime" in (args.suite or []):
             for asset in Path(tmp).glob("data-clubfits-*.json"):
@@ -158,6 +176,8 @@ def main():
             try:
                 for browser in args.browser or ["chrome"]:
                     env = dict(os.environ, BT_TEST_BROWSER=browser, BT_TEST_BASE=url)
+                    if args.plain_hitters:
+                        env["BT_PLAIN_HITTERS"] = "1"
                     if args.rank_baseline:
                         env["BT_RANK_REFERENCE"] = url + "reference/"
                         env["BT_COMPARE_LEADERS"] = str(int(args.rank_baseline == "uncached"))

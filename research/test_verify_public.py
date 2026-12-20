@@ -24,9 +24,9 @@ class PublicDataTests(unittest.TestCase):
         self.requests = request.start()
         self.addCleanup(request.stop)
 
-    def check(self, day="2026-12-19"):
+    def check(self, day="2026-12-19", **fields):
         metadata = dict(dates=["2026-12-18", "2026-12-19"], peerAssets=self.roles,
-                        clubFitAsset=self.clubs[0], minorFitAsset=self.clubs[1])
+                        clubFitAsset=self.clubs[0], minorFitAsset=self.clubs[1], **fields)
         data = b"window.currentFit=" + json.dumps(metadata).encode() + b";\n"
         first = self.asset("000", data, "js")
         verify_public.verify_data([first, self.last], day)
@@ -35,6 +35,13 @@ class PublicDataTests(unittest.TestCase):
         with patch("builtins.print"):
             self.check()
         self.assertCountEqual([c.args[0] for c in self.requests.call_args_list], self.files.keys())
+
+    def test_hitter_comparison_subset(self):
+        with patch("builtins.print"):
+            self.check(hitterFG=self.roles["Hitter"])
+        for invalid in (None, self.roles["Starter"], self.roles["Hitter"] * 2, ["../local"], [{}]):
+            with self.subTest(value=invalid), self.assertRaisesRegex(RuntimeError, "hitter comparison"):
+                self.check(hitterFG=invalid)
 
     def test_marker_must_match_latest_day(self):
         with self.assertRaisesRegex(RuntimeError, "disagree"):

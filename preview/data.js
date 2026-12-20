@@ -1,8 +1,37 @@
 "use strict";
 
+// Unpack a bounded integer column without truncating its decimal scale.
+function unpackOffsets({offsets,width,count,low,scale}){
+  if(!Number.isInteger(width)||width<1||width>32||!Number.isSafeInteger(count)||count<1||
+     !Number.isSafeInteger(low)||!Number.isSafeInteger(scale)||scale<1||typeof offsets!=="string")
+    throw Error("Invalid numeric column");
+  const bytes=atob(offsets);
+  if(bytes.length!==Math.ceil(count*width/8))throw Error("Invalid numeric column length");
+  // Decode up to 32 low bits at once. Preserve any remaining high bits
+  // of the last byte for the next value, including for 32-bit columns.
+  const values=new Array(count),mask=0xffffffff>>>(32-width);
+  let pos=0,bits=0,word=0;
+  for(let i=0;i<count;i++){
+    let last=0;
+    while(bits<width){
+      last=bytes.charCodeAt(pos++);
+      word|=last<<bits;
+      bits+=8;
+    }
+    const value=low+((word&mask)>>>0);
+    if(!Number.isSafeInteger(value))throw Error("Invalid numeric offset");
+    values[i]=value/scale;
+    bits-=width;
+    word=width<=24?word>>>width:last>>>(8-bits);
+  }
+  if(word)throw Error("Invalid numeric padding");
+  return values;
+}
+
 // Inverse of build_public.pack. Reconstitute ordinary rows before any model runs.
 function unpackRows(block){
   if(Array.isArray(block))return block;
+  if(Object.hasOwn(block,"offsets"))return unpackOffsets(block);
   if(block.scale)return block.data.map(value=>value/block.scale);
   if(block.arrays){
     const columns=block.arrays.map(unpackRows);
@@ -67,19 +96,112 @@ function requestPeerBlocks(paths){
     return peerBlocks.get(path);
   }));
 }
+// The packed table already contains one vector per field. Keep that shape
+// for percentile scans and construct ordinary objects only for rows read.
+const hitterColumns=new WeakMap();
+let cohortColumns=new WeakMap();
+function hitterCohort(members){
+  if(!cohortColumns.has(members))cohortColumns.set(members,cohortIndex(members));
+  return cohortColumns.get(members);
+}
+// Reuse the packed columns for the cohort containing most of a table.
+// Other seasons, levels, unranked rows and players outside this cohort must
+// contribute nothing. Small cohorts fall back to their ordinary row reader.
+function cohortIndex(members){
+  const tables=new Map(),other=[];
+  for(const p of members){
+    const entry=hitterColumns.get(p);
+    if(!entry){other.push(p);continue}
+    if(!tables.has(entry.table))tables.set(entry.table,new Set());
+    tables.get(entry.table).add(entry.r);
+  }
+  const included=[];
+  for(const [table,rows] of tables){
+    const skipped=table.order.map((_,r)=>r).filter(r=>!rows.has(r)&&table.shapes[table.order[r]].length);
+    if(skipped.length>rows.size)return null;
+    const omit=new Map();
+    for(const r of skipped)table.shapes[table.order[r]].forEach((i,j)=>{
+      if(!omit.has(i))omit.set(i,new Set());
+      omit.get(i).add(table.positions[r][j]);
+    });
+    included.push({table,omit});
+  }
+  return included.length?{included,other}:null;
+}
+function hitterTable(block){
+  if(block.keys?.length!==2||block.keys[0]!=="index"||block.keys[1]!=="fg"||
+     block.shapes.some(s=>s.length!==2||s[0]!==0||s[1]!==1))return null;
+  const table=block.columns[1];
+  if(!table?.columns?.some(c=>c.offsets))return null;
+  const indices=unpackRows(block.columns[0]);
+  const {keys,shapes,order}=table;
+  if(indices.length!==order.length||indices.length!==block.order.length||
+     block.order.some(i=>!block.shapes[i])||keys.includes("__proto__")||
+     new Set(keys).size!==keys.length||keys.length!==table.columns.length||
+     shapes.some(shape=>new Set(shape).size!==shape.length||
+       shape.some(i=>!Number.isInteger(i)||i<0||i>=keys.length)))
+    throw Error("Invalid hitter table");
+  const columns=table.columns.map(unpackRows);
+  if(!columns.every(c=>Array.isArray(c)&&c.every(Number.isFinite)))return null;
+  const offsets=columns.map(()=>0);
+  const positions=order.map(shape=>{
+    if(!Number.isInteger(shape)||!shapes[shape])throw Error("Invalid hitter shape");
+    return shapes[shape].map(i=>offsets[i]++);
+  });
+  if(columns.some((c,i)=>c.length!==offsets[i]))throw Error("Invalid hitter column");
+  const fields=new Map(keys.map((name,i)=>[name,i]));
+  function materialize(index){
+    const row={},shape=shapes[order[index]];
+    for(let j=0;j<shape.length;j++){
+      const i=shape[j];
+      row[keys[i]]=columns[i][positions[index][j]];
+    }
+    return row;
+  }
+  const remaining=positions.reduce((n,row)=>n+Number(row.length>0),0);
+  return {indices,columns,fields,materialize,order,shapes,positions,remaining};
+}
 // Validate every pack before changing any player. Keep identity for search and history.
 function applyPeerMetrics(players,blocks,roles){
-  const patches=[],seen=new Set();
-  for(const [i,block] of blocks.entries()){
-    for(const {index,...fields} of unpackRows(block)){
-      const player=players[index];
-      if(!Number.isInteger(index)||seen.has(index)||!player||player.free||player.role!==roles[i]||
-         Object.keys(fields).some(k=>!["fg","tracking","customRanks","statcastSplits"].includes(k)||Object.hasOwn(player,k)))
-        throw Error("Invalid peer metric pack");
-      patches.push([player,fields]);
-      seen.add(index);
+  const patches=new Map(),lazy=new Map();
+  function stage(index,role,fields){
+    const player=players[index],patch=patches.get(player)||{};
+    if(!Number.isInteger(index)||!player||player.free||player.role!==role||
+       !Object.keys(fields).length)throw Error("Invalid peer metric pack");
+    for(const key of Object.keys(fields)){
+      if(!["fg","tracking","customRanks","statcastSplits"].includes(key)||
+         Object.hasOwn(player,key)||Object.hasOwn(patch,key))throw Error("Invalid peer metric pack");
     }
+    patches.set(player,Object.assign(patch,fields));
+    return player;
   }
-  for(const [player,fields] of patches)Object.assign(player,fields);
+  for(const [i,block] of blocks.entries()){
+    const table=roles[i]==="Hitter"&&hitterTable(block);
+    if(table){
+      // Reserve the field so overlapping packs fail before the commit.
+      table.indices.forEach((index,r)=>{
+        if(!table.positions[r].length)stage(index,roles[i],{fg:{}});
+        else lazy.set(stage(index,roles[i],{fg:null}),{table,r});
+      });
+    }else for(const {index,...fields} of unpackRows(block))stage(index,roles[i],fields);
+  }
+  if(lazy.size)cohortColumns=new WeakMap();
+  for(const [player,patch] of patches){
+    const entry=lazy.get(player);
+    if(entry){
+      delete patch.fg;
+      hitterColumns.set(player,entry);
+      Object.defineProperty(player,"fg",{enumerable:true,configurable:true,get(){
+        const value=entry.table.materialize(entry.r);
+        hitterColumns.delete(player);
+        // Once every row is materialized, drop cached views of the table.
+        // Future distributions can read the ordinary records directly.
+        if(--entry.table.remaining===0)cohortColumns=new WeakMap();
+        Object.defineProperty(player,"fg",{enumerable:true,configurable:true,writable:true,value});
+        return value;
+      }});
+    }
+    Object.assign(player,patch);
+  }
 }
 if(typeof module!=="undefined")module.exports=unpackRows;

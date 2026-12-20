@@ -8,45 +8,43 @@ const {orgs} = snapshot;
 // Mobile market browsing uses exact exported scores. Peer evidence is required
 // before calculating any new scores, opening a report or exporting a CSV.
 let peerIntent=0;
-const roleRequests=new Map();
-function loadPeers(role){
-  const pending=snapshot.peerAssets;
-  if(!pending)return Promise.resolve();
-  const wanted=role?[role]:Object.keys(pending);
-  const jobs=wanted.filter(r=>Object.hasOwn(pending,r)).map(r=>{
-    if(!roleRequests.has(r)){
-      const paths=pending[r];
-      roleRequests.set(r,requestPeerBlocks(paths).then(blocks=>({r,paths,blocks})));
-    }
-    return roleRequests.get(r);
-  });
-  return Promise.all(jobs).then(groups=>{
-    // A single-role request can finish during a full-board export or vice versa.
-    const fresh=groups.filter(({r})=>Object.hasOwn(pending,r));
-    applyPeerMetrics(snapshot.players,fresh.flatMap(g=>g.blocks),fresh.flatMap(g=>g.paths.map(()=>g.r)));
-    for(const {r,paths} of fresh){
-      delete pending[r];
-      roleRequests.delete(r);
-      for(const path of paths)peerBlocks.delete(path);
-    }
-    if(!Object.keys(pending).length)delete snapshot.peerAssets;
-  });
+function peerPaths(role,skipFG=false){
+  const paths=snapshot.peerAssets?.[role]||[];
+  return skipFG&&snapshot.hitterFG?paths.filter(path=>!snapshot.hitterFG.includes(path)):paths;
 }
-function withPeers(resume,role){
+async function loadPeers(role,skipFG=false){
+  const pending=snapshot.peerAssets;
+  if(!pending)return;
+  const jobs=(role?[role]:Object.keys(pending)).flatMap(r=>
+    peerPaths(r,skipFG).map(path=>({role:r,path})));
+  const blocks=await requestPeerBlocks(jobs.map(job=>job.path));
+  // Overlapping report, profile and CSV requests share downloads. Commit once.
+  const fresh=jobs.map((job,i)=>({...job,block:blocks[i]}))
+    .filter(job=>pending[job.role]?.includes(job.path));
+  applyPeerMetrics(snapshot.players,fresh.map(job=>job.block),fresh.map(job=>job.role));
+  for(const {role,path} of fresh){
+    pending[role]=pending[role].filter(other=>other!==path);
+    if(!pending[role].length)delete pending[role];
+    peerBlocks.delete(path);
+    // Acquisition groups can contain copies from the first hitter report.
+    if(snapshot.hitterFG?.includes(path))groupsCache.clear();
+  }
+  if(!Object.keys(pending).length)delete snapshot.peerAssets;
+}
+function withPeers(resume,role,skipFG=false){
   cancelReport();
   const intent=++peerIntent;
   const status=$("peerStatus");
   status.hidden=false;
   status.textContent="Loading comparison stats…";
-  return loadPeers(role).then(()=>{
+  return loadPeers(role,skipFG).then(()=>{
     if(intent!==peerIntent)return;
     status.hidden=true;
     resume();
   },()=>{
     if(intent!==peerIntent)return;
     status.replaceChildren("Comparison stats unavailable. ",button("Retry",()=>{
-      for(const key of role?[role]:Object.keys(snapshot.peerAssets||{}))roleRequests.delete(key);
-      withPeers(resume,role);
+      withPeers(resume,role,skipFG);
     }));
   });
 }
@@ -1745,8 +1743,10 @@ function reportStatistics(p,row){
   return statistics;
 }
 
-// Use only the already loaded role and its existing system/acquisition
-// indexes. A new selection invalidates this work. No requests or DOM writes.
+function hasFanGraphs(player){
+  return player.fg&&Object.keys(player.fg).length>0;
+}
+// Stay within the selected role. A new selection cancels idle work.
 function warmNearbyReports(row){
   if(!window.requestIdleCallback||!row?.expand||!defaultMarket()||document.hidden)return;
   const intent=peerIntent,role=row.player.role;
@@ -1757,6 +1757,17 @@ function warmNearbyReports(row){
     if(other.expand&&other.player.role===role)nearby.push(other);
   }
   if(!nearby.length)return;
+  if(snapshot.peerAssets?.[role]&&nearby.some(r=>hasFanGraphs(r.player))){
+    // Wait for evidence before computing any missing ranks. Keep the original
+    // time budget and abandon speculative work if the selection changes.
+    if(navigator.connection?.saveData)return;
+    requestIdleCallback(async()=>{
+      if(intent!==peerIntent||document.hidden)return;
+      try{await loadPeers(role)}catch{return} // Foreground selection can retry.
+      if(intent===peerIntent)warmNearbyReports(row);
+    });
+    return;
+  }
   function* columns(){
     const system=getGroups(row.player).shared;
     const acquired=getGroups(row.player,"acquisitions").shared;
@@ -1789,7 +1800,10 @@ function showDetail(){
   peerIntent++;
   $("peerStatus").hidden=true;
   const selected=lastRows[chosen];
-  if(selected&&snapshot.peerAssets?.[selected.player.role]){
+  // Complete fits and similarities only read columns measured for the subject.
+  const skipFG=selected?.player.role==="Hitter"&&selected.player.free&&selected.expand&&
+    defaultMarket()&&snapshot.hitterFG?.length&&!hasFanGraphs(selected.player);
+  if(selected&&peerPaths(selected.player.role,skipFG).length){
     prepareReport(selected.player);
     profileScore(selected);
     savedButton(selected.player);
@@ -1803,7 +1817,7 @@ function showDetail(){
     $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
     $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     rememberSelection(selected);
-    return withPeers(showDetail,selected.player.role);
+    return withPeers(showDetail,selected.player.role,skipFG);
   }
   $("inspect").scrollTop=0;
 

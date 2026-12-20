@@ -80,8 +80,10 @@ class ExportTest(unittest.TestCase):
         rows[3] = dict(id=3, free=False)
         expected = json.loads(json.dumps(rows))
         output = {}
-        paths = build_public.split_metrics(output, rows)["Hitter"]
+        manifest, extras = build_public.split_metrics(output, rows)
+        paths = manifest["Hitter"]
         self.assertEqual(len(paths), 2)
+        self.assertEqual(extras, paths[1:])
         self.assertEqual(rows[0], expected[0])
         self.assertNotIn("fg", rows[1])
         blocks = [json.loads(output[k]) for k in paths]
@@ -94,7 +96,9 @@ class ExportTest(unittest.TestCase):
         assert.equal(JSON.stringify(players),before);
         assert.throws(()=>apply(players,blocks,["Hitter","Starter"]));
         assert.equal(JSON.stringify(players),before);
-        apply(players,blocks,["Hitter","Hitter"]);
+        assert.throws(()=>apply(players,[blocks[0],blocks[0]],["Hitter","Hitter"]));
+        assert.equal(JSON.stringify(players),before);
+        apply(players,blocks,blocks.map(()=>"Hitter"));
         process.stdout.write(JSON.stringify(players));
         """
         actual = subprocess.check_output(["node","-e",script], cwd=build_public.ROOT,
@@ -106,12 +110,90 @@ class ExportTest(unittest.TestCase):
                 dict(id=42, role="Starter", fg={"WAR": 3.1}),
                 dict(id=43, role="Starter", free=True, fg={"WAR": 0.7})]
         files = {}
-        manifest = build_public.split_metrics(files, rows)
+        manifest, extras = build_public.split_metrics(files, rows)
+        self.assertEqual(extras, manifest["Hitter"])
         self.assertEqual(set(manifest), {"Hitter", "Starter"})
         for i, role in enumerate(("Hitter", "Starter")):
             path, = manifest[role]
             self.assertEqual(json.loads(files[path]), [{"index": i, "fg": {"WAR": (2.5, 3.1)[i]}}])
         self.assertEqual(rows[2]["fg"]["WAR"], 0.7)
+
+    def test_hitter_columns_mixed_cohorts_and_atomic_rejection(self):
+        # Interleave older seasons and other leagues. Include missing fields,
+        # repeated values, zero, an unrated player and a free agent outside the pack.
+        rows = [dict(id=i, role="Hitter", performanceYear=2025 if i % 13 == 0 else 2026,
+                     level="AAA" if i % 31 == 0 else "MLB", free=i % 20 == 0,
+                     ranks=None if i == 51 else [50], fg={"w": (i % 11 - 5) / 10})
+                for i in range(200)]
+        for i, row in enumerate(rows):
+            if i % 3:
+                row["fg"]["sparse"] = i % 7
+            if i % 17 == 0:
+                row["fg"] = {}
+        expected = json.loads(json.dumps(rows))
+        files = {}
+        _, extras = build_public.split_metrics(files, rows)
+        blocks = [json.loads(files[path]) for path in extras]
+        script = r"""
+        const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+        const [players,blocks,expected]=JSON.parse(fs.readFileSync(0));
+        const scope=vm.createContext({players,snapshot:{season:2026},atob});
+        for(const file of ["data","model","metrics"])
+          vm.runInContext(fs.readFileSync("preview/"+file+".js","utf8"),scope);
+        const before=JSON.stringify(players),bad=structuredClone(blocks[0]);
+        bad.columns[1].shapes[0].push(10000);
+        assert.throws(()=>scope.applyPeerMetrics(players,[bad],["Hitter"]));
+        assert.throws(()=>scope.applyPeerMetrics(players,[blocks[0],blocks[0]],["Hitter","Hitter"]));
+        assert.equal(JSON.stringify(players),before);
+        scope.applyPeerMetrics(players,blocks,blocks.map(()=>"Hitter"));
+        const lazy=p=>!!Object.getOwnPropertyDescriptor(p,"fg").get;
+        assert(lazy(players[1]));
+        for(const key of ["w","sparse"]){
+          const read=scope.rankReader("fg:"+key);
+          for(const i of [2,13,31,51,60,68,19]){
+            const p=expected[i],v=p.fg[key];
+            const group=expected.filter(q=>q.level===p.level&&q.performanceYear===p.performanceYear&&
+              q.ranks&&Number.isFinite(q.fg[key]));
+            const sum=group.reduce((n,q)=>n+(q.fg[key]<v?2:q.fg[key]===v?1:0),0);
+            assert.equal(read(players[i]),p.ranks&&Number.isFinite(v)?50*sum/group.length:null);
+          }
+        }
+        assert(lazy(players[1]));
+        assert.deepEqual(JSON.parse(JSON.stringify(players)),expected);
+        assert.equal(lazy(players[1]),false);
+        assert(vm.runInContext("players.every(p=>!hitterColumns.has(p))",scope));
+        // A later distribution still works after all column views are released.
+        const member=players[2];
+        const peers=expected.filter(q=>q.level===member.level&&q.performanceYear===member.performanceYear&&
+          q.ranks&&Number.isFinite(q.fg.w)).map(p=>p.fg.w).sort((a,b)=>a-b);
+        assert.deepEqual(Array.from(scope.distribution(scope.cohortMembers(member,false),p=>p.fg.w,"fg:w")),peers);
+        """
+        subprocess.run(["node", "-e", script], cwd=build_public.ROOT,
+                       input=json.dumps([rows, blocks, expected]).encode(), check=True)
+
+    def test_hitter_offsets_all_widths_and_invalid_columns(self):
+        columns = []
+        for width in range(1, 33):
+            maximum = (1 << width) - 1
+            values = [0, maximum] + [(i * 101003) & maximum for i in range(67)]
+            column = dict(data=[x - 100 for x in values], scale=1000000)
+            compact = build_public.compact_column(column)
+            self.assertEqual(compact["width"], width)
+            columns.append([compact, [v / column["scale"] for v in column["data"]]])
+        for values in ([0, 1], [0] * 100, [None, 1] * 50, [-0.0, 1] * 50,
+                       [1 / 3, 0] * 50, [0, 2**32] * 50, [True, 1] * 50):
+            self.assertIs(build_public.compact_column(values), values)
+        script = r"""
+        const unpack=require("./preview/data.js"),assert=require("node:assert/strict");
+        const cases=JSON.parse(require("node:fs").readFileSync(0));
+        for(const [column,values] of cases)assert.deepEqual(unpack(column),values);
+        const first=cases[0][0];
+        for(const patch of [{width:0},{width:33},{scale:0},{low:1.1},{count:0},
+                            {offsets:""},{count:99999},{offsets:"////////////"}])
+          assert.throws(()=>unpack({...first,...patch}));
+        """
+        subprocess.run(["node", "-e", script], cwd=build_public.ROOT,
+                       input=json.dumps(columns).encode(), check=True)
 
     def test_shortest_exact_decimal_scale(self):
         for scale in (10, 10000, 100000):

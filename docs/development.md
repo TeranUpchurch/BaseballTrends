@@ -123,3 +123,58 @@ The runner checks the preview, completion marker and database against each other
 The candidate suite defaults to `affiliates`, `international`, `offers` and `history`. The December 16 run had 198 assets. It covered 765 international profiles, a trade board with 7,819 role-qualified rows, 90 archived signing forecasts and 662 archived trade forecasts. The earlier December 13 fixture remains useful for fixed historical navigation checks. Run both before release.
 
 **Limits.** Rebuilding from an existing snapshot cannot prove that upstream downloads will succeed or that the host deployed the same build. The offer check validates inputs for a future capture. It cannot convert historical boards to prospective observations. Confirm the first actual archive after release.
+
+### Verify a split hitter report
+
+Use a completed publisher checkout as the read-only fixture. The following example assumes that the shell is in the separate development checkout. Substitute the local publisher path as needed.
+
+```powershell
+$publisher = "D:/BaseballTrends"
+node research/check_rankmemory.cjs "$publisher/preview/current.js" ecd9b61
+$env:BT_PANEL_REFERENCE = "ecd9b61"
+python -B research/qa_site.py --candidate $publisher --check-packing --browser chrome --browser firefox --browser webkit --suite hitterload --suite roles --suite panels --suite peers
+```
+
+The packing check pipes the exact input snapshot directly to Node. It reconstructs deferred fields and reports the first differing path. The saved current.js alone lacks the forecast and strategy enrichment used for publication. Never use it as the expected output of a different build. The hitterload suite requires a dated domestic board with at least one scored hitter with FanGraphs data and another without it.
+
+For paired Chrome measurements use [the switching protocol](refinement.md#switching-results-on-december-19) with the same reference above. Set BT_RANK_ONLY to 1 to substitute just metrics.js or 0 for the complete reference UI. The reference uses the same export as the candidate. Report bytes at first tabs, later player readiness and visibility separately. For a hitter-only test, set BT_HITTER_FIRST to rich or light to start on a player with or without FanGraphs measurements. Clear it to restore all roles. Run one timing job at a time.
+
+### Compare hitter encodings
+
+Run this from dev with the same publisher fixture as the report checks. Clear BT_PANEL_REFERENCE first so both exports use the current UI and scorer. With BT_HITTER_FIRST unset, this command alternates the ordinary and compact exports at 2 and 10 Mbps, starting on both kinds of hitter.
+
+```powershell
+$env:BT_PANEL_REFERENCE = $null
+$env:BT_HITTER_FIRST = $null
+$env:BT_FIRST_PAGE = "1"
+$env:BT_READ_MS = "0"
+$env:BT_SWITCH_ROUNDS = "4"
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --check-packing --plain-hitters --suite switchtime
+```
+
+The harness builds two local pages from one candidate snapshot. The reference uses the normal scaled JSON columns. Only the candidate applies compact integer offsets to supplemental hitter columns. Each trial starts a fresh Chrome process. Compare complete for the first tap, throughRich for elapsed time to the first hitter with FanGraphs fields, and sequence for all six players. A zero reading pause stresses immediate switching. Use 1200 ms for a reading pause. The hitterload suite separately checks data saver, visibility, stale callbacks, failure and retry.
+
+### Profile time after the comparison file arrives
+
+Run paired tests separately from functional QA. From dev, use the same export for both readers and replace the loader as well as the scorer on the reference side.
+
+```powershell
+$env:BT_COMPARE_DATA = "1"
+$env:BT_PANEL_REFERENCE = "97fbc04"
+$env:BT_HITTER_MATRIX = "1"
+$env:BT_HITTER_FIRST = $null
+$env:BT_FIRST_PAGE = "1"
+$env:BT_READ_MS = "0"
+$env:BT_SWITCH_ROUNDS = "4"
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --check-packing --suite switchtime
+```
+
+For a single scenario, set BT_HITTER_FIRST to light or rich and BT_SLOW to 1 for 2 Mbps or 0 for 10 Mbps. For a diagnostic replay set BT_TRACE_REPORT to 1. This instruments the disposable page only. The spans nest. For example, apply includes decode and scan includes sort. Use the uninstrumented results for comparisons. Clear the reference variables before running the plain encoding comparison.
+
+For the packed percentile replay set BT_PACKED_RANKS to 1 and run the following command from the repository root.
+
+```powershell
+node research/check_rankmemory.cjs D:/BaseballTrends/preview/current.js 97fbc04
+```
+
+The script rebuilds the supplement locally and passes it to two isolated processes. It measures heap growth after ranking the first eligible free agent and after visiting every rated player. The two processes must agree on the rank digest, distribution count and retained buffer sizes. Use a reference commit that supports the compact file.

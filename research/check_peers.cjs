@@ -9,12 +9,15 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const page=await browser.newPage({viewport:{width:390,height:844}});
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
-    let requests=0,fail=true,bad,hold=false,release;
+    const trace=[];
+    let requests=0,fail=true,bad,hold=false,release,failFirst;
+    const failure=new Promise(resolve=>{failFirst=resolve});
     const gate=new Promise(resolve=>{release=resolve});
     await page.route(/data-peers-.*json$/,route=>{
+      trace.push([route.request().url().split("/").pop(),fail,hold]);
       requests++;
       bad??=route.request().url();
-      if(fail&&route.request().url()===bad)return route.fulfill({status:200,body:"[]"});
+      if(fail&&route.request().url()===bad)return failure.then(()=>route.fulfill({status:200,body:"[]"}));
       if(hold)return gate.then(()=>route.continue());
       return route.continue();
     });
@@ -35,7 +38,12 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     });
     assert(second>0&&next>0&&Math.max(second,next)<30);
     const row=i=>page.locator("#list .line").nth(i);
+    trace.push("first");
+    // WebKit may expose the report while scrolling the row into view. Keep
+    // the corrupt response in flight until both selection paths have run.
     await row(first).click();
+    await page.evaluate(()=>{showDetail()});
+    failFirst();
     assert(await page.evaluate(()=>{
       const selected=lastRows[chosen],leader=marketLeaders.get(selected.player);
       return selected.org===leader.org||!document.querySelector(".fitPreview");
@@ -46,10 +54,12 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       throw error;
     });
     assert(await page.evaluate(()=>snapshot.players.every(p=>p.free||(!p.fg&&!p.tracking))));
+    trace.push("retry");
     fail=false;
     await page.click("#peerStatus button");
     await page.waitForSelector("#detailTabs button");
-    assert.equal(requests,manifest[role].length+1);
+    await page.evaluate(role=>loadPeers(role),role);
+    assert.equal(requests,manifest[role].length+1,JSON.stringify(trace));
     assert(await page.evaluate(role=>snapshot.peerAssets&&!snapshot.peerAssets[role]&&
       snapshot.players.every(p=>p.free||p.role===role||(!p.fg&&!p.tracking)),role));
     hold=true;
@@ -65,7 +75,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await row(next).click();
     hold=false;
     release();
-    await page.waitForFunction(i=>!snapshot.peerAssets?.[lastRows[i].player.role],second);
+    await page.waitForFunction(()=>$("peerStatus").hidden&&$("detailTabs").childElementCount>0);
     assert(await page.evaluate(i=>chosen===i&&$("name").textContent===lastRows[i].player.name&&
       $("peerStatus").hidden&&$("detailTabs").childElementCount>0,next));
     if(!await page.isVisible("#basis"))await page.click("#rankOptions");

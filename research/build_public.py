@@ -1,4 +1,5 @@
 """Export only reviewed website assets and public baseball fields for hosting."""
+import base64
 import hashlib
 import math
 import json
@@ -129,31 +130,71 @@ def pack(rows):
     return list(rows)
 
 
+def compact_column(column):
+    """Store exact scaled integers as little-endian offsets from the column minimum."""
+    values = column.get("data") if isinstance(column, dict) else column
+    if not isinstance(values, list) or len(values) < 64 or not all(
+            type(v) is int and abs(v) < 2**53 for v in values):
+        return column  # Includes signed zero, unscaled fractions and nulls.
+    low = min(values)
+    width = (max(values) - low).bit_length()
+    # At most seven unconsumed bits precede each value in the JS accumulator.
+    if not 1 <= width <= 32:
+        return column
+    raw = bytearray()
+    bits = word = 0
+    for value in values:
+        word |= (value - low) << bits
+        bits += width
+        while bits >= 8:
+            raw.append(word & 255)
+            word >>= 8
+            bits -= 8
+    if bits:
+        raw.append(word)
+    return dict(low=low, width=width, count=len(values),
+                scale=column["scale"] if isinstance(column, dict) else 1,
+                offsets=base64.b64encode(raw).decode("ascii"))
+
+
+def pack_hitter_fg(batch):
+    block = pack(batch)
+    if isinstance(block, dict):
+        table = block["columns"][block["keys"].index("fg")]
+        if isinstance(table, dict) and "columns" in table:
+            table["columns"] = [compact_column(c) for c in table["columns"]]
+    return block
+
+
 def split_metrics(output, rows):
     """Keep free agents complete. Move only reviewed peer fields into hash-bound packs."""
     paths = {}
-    def write(role, batch):
-        raw = encoded(pack(batch)).encode()
+    def write(role, batch, encoder=pack):
+        raw = encoded(encoder(batch)).encode()
         if len(raw) > 4_800_000 and len(batch) > 1:
             mid = len(batch) // 2
-            write(role, batch[:mid])
-            write(role, batch[mid:])
+            write(role, batch[:mid], encoder)
+            write(role, batch[mid:], encoder)
             return
         path = f"data-peers-{hashlib.sha256(raw).hexdigest()[:12]}.json"
         output[path] = raw
         paths.setdefault(role, []).append(path)
 
-    batches = {}
+    batches, extra = {}, []
     for i, row in enumerate(rows):
         if row.get("free"):
             continue
+        if row.get("role") == "Hitter" and "fg" in row:
+            extra.append(dict(index=i, fg=row.pop("fg")))
         fields = {k: row.pop(k) for k in ("fg", "tracking", "customRanks", "statcastSplits") if k in row}
         if fields:
             batches.setdefault(row["role"], []).append(dict(index=i, **fields))
     for role, batch in batches.items():
-        for start in range(0, len(batch), 2500):
-            write(role, batch[start:start+2500])
-    return paths
+        write(role, batch)
+    start = len(paths.get("Hitter", []))
+    if extra:
+        write("Hitter", extra, pack_hitter_fg)
+    return paths, paths.get("Hitter", [])[start:]
 
 
 def row_chunks(kind,rows):
@@ -316,7 +357,9 @@ def render(snapshot, *, cloudflare=False):
             if models and kind=="players":
                 for player in rows:player.pop("forecast",None)
                 if meta.get("marketLeaders"):
-                    assets = split_metrics(output, rows)
+                    assets, hitter_fg = split_metrics(output, rows)
+                    if hitter_fg:
+                        meta["hitterFG"] = hitter_fg
                     if assets:
                         meta["peerAssets"] = assets
                         chunks[0] = ("window.currentFit=" + encoded(meta) + ";\n"
