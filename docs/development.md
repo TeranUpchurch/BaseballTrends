@@ -153,3 +153,28 @@ python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --c
 ```
 
 The harness builds two local pages from one candidate snapshot. The reference uses the normal scaled JSON columns. Only the candidate applies compact integer offsets to supplemental hitter columns. Each trial starts a fresh Chrome process. Compare complete for the first tap, throughRich for elapsed time to the first hitter with FanGraphs fields, and sequence for all six players. A zero reading pause stresses immediate switching. Use 1200 ms for a reading pause. The hitterload suite separately checks data saver, visibility, stale callbacks, failure and retry.
+
+### Profile time after the comparison file arrives
+
+Run paired tests separately from functional QA. From dev, use the same export for both readers and replace the loader as well as the scorer on the reference side.
+
+```powershell
+$env:BT_COMPARE_DATA = "1"
+$env:BT_PANEL_REFERENCE = "97fbc04"
+$env:BT_HITTER_MATRIX = "1"
+$env:BT_HITTER_FIRST = $null
+$env:BT_FIRST_PAGE = "1"
+$env:BT_READ_MS = "0"
+$env:BT_SWITCH_ROUNDS = "4"
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --check-packing --suite switchtime
+```
+
+For a single scenario, set BT_HITTER_FIRST to light or rich and BT_SLOW to 1 for 2 Mbps or 0 for 10 Mbps. For a diagnostic replay set BT_TRACE_REPORT to 1. This instruments the disposable page only. The spans nest. For example, apply includes decode and scan includes sort. Use the uninstrumented results for comparisons. Clear the reference variables before running the plain encoding comparison.
+
+For the packed percentile replay set BT_PACKED_RANKS to 1 and run the following command from the repository root.
+
+```powershell
+node research/check_rankmemory.cjs D:/BaseballTrends/preview/current.js 97fbc04
+```
+
+The script rebuilds the supplement locally and passes it to two isolated processes. It measures heap growth after ranking the first eligible free agent and after visiting every rated player. The two processes must agree on the rank digest, distribution count and retained buffer sizes. Use a reference commit that supports the compact file.

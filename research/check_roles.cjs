@@ -15,7 +15,12 @@ async function sample(browser,role,full){
     await page.waitForSelector("body.ready #list .line");
     await page.selectOption("#marketRegion","domestic");
     const index=await page.evaluate(async({role,full})=>{
-      if(full)await loadPeers();
+      if(full){
+        // Independent oracle. Reconstruct ordinary records from the same file
+        // so a column-index error cannot appear on both sides of this replay.
+        hitterTable=()=>null;
+        await loadPeers();
+      }
       return lastRows.findIndex(r=>r.score!=null&&r.player.role===role);
     },{role,full});
     assert(index>=0&&index<30,role+" not on first page");

@@ -438,3 +438,40 @@ Both encodings transferred the same bytes for the first report without FanGraphs
 A separate four-run diagnostic with the final file, zero reading pause and a 2 Mbps link measured a 2,515 ms median for the first detailed switch. Resource Timing showed 1,707 ms from that click to the end of the FanGraphs response and 808 ms from response completion to usable tabs. This last interval includes scheduling, integrity verification, JSON decoding, metric work and presentation. It is not a CPU profile. The next experiment should time each step independently.
 
 Chrome, Firefox and WebKit each passed the role comparison, panel replay, all 18,030 club scores, highlight and CSV checks, profile links, corrupt response recovery and startup tests. The deterministic idle queue verified no speculative request under simulated Data Saver or a hidden document, and no stale callback after changing players. A physical handset and the next unattended refresh remain separate checks.
+
+### Reading hitter percentiles from columns
+
+The first compact decoder converted every field into a player object. The scorer then scanned those objects to recreate each column for ranking. The new reader keeps numeric columns available for percentile calculations and assembles ordinary player objects on first access. It uses the same score formulas and the same 409,874-byte supplemental file.
+
+**Cohort boundaries**
+
+A column can contain multiple seasons, leagues, levels and unrated rows. For each group already defined by the ranker, the reader indexes only that group's unexpanded records. It skips observations belonging to everyone else and reads free agents and previously expanded players from their own objects. When most rows would have to be skipped, it falls back to the row reader. The original path also handles innings conversion and tables with mixed value types. The last expanded record releases the cached column views. Successful validation of the full batch precedes any change to a player.
+
+**Diagnostics**
+
+In four traced switches on commit 97fbc04, hash verification and parsing took 23 to 27 ms together. Applying data took 249 to 289 ms, including 120 to 151 ms decoding offsets. Preparing comparison groups took 321 to 490 ms. These are instrumented measurements, with overlapping stages. A direct numeric shortcut and a separate cache of row references produced little benefit. Both were discarded. Reading existing columns instead reduced a four-run diagnostic median after delivery to 567 ms.
+
+**Paired timing**
+
+The following uninstrumented trials compare dev with 97fbc04 using the same compact data. Four alternating pairs per scenario ran on simulated mobile Chrome with zero reading pause. The reference and candidate changed the loader and ranker together. Each cell shows median milliseconds before and after the change. For a first tap without FanGraphs fields, processing refers to the later selection that needed the supplemental file.
+
+| Downlink | First hitter | After file delivery | First detailed report from its tap | Through all six selections |
+| --- | --- | ---: | ---: | ---: |
+| 2 Mbps | Without FanGraphs | 980 to 500 | 2,710 to 2,216 | 5,321 to 4,625 |
+| 2 Mbps | With FanGraphs | 1,021 to 979 | 4,223 to 3,927 | 4,923 to 4,857 |
+| 10 Mbps | Without FanGraphs | 543 to 477 | 901 to 847 | 2,056 to 1,964 |
+| 10 Mbps | With FanGraphs | 722 to 605 | 1,482 to 1,322 | 2,005 to 1,910 |
+
+One 2 Mbps reference first report took 9,127 ms and one 10 Mbps candidate took 2,267 ms. Both remain in the sample. After adding cleanup on full expansion, six more 10 Mbps pairs started on the detailed hitter. The candidate opened the first report faster in five pairs. Median processing fell from 724 to 634 ms, first completion from 1,482 to 1,350 ms and the six-player sequence from 2,195 to 1,924 ms. Sequence p90 rose from 2,576 to 2,627 ms. Median subsequent tap time was 65 versus 67 ms. The evidence supports a median gain, with uncertainty about the slowest runs. The original 808 ms diagnostic was a different sample.
+
+**Memory and accuracy**
+
+In a fresh Node process per version, the first free agent's percentile pass retained 5.20 MB of additional heap versus 13.45 MB. Before cleanup the exhaustive replay kept roughly 4 MB of redundant data. After cleanup the replay retained 14.59 MB versus 14.51 MB. Sampled peak growth including array buffers rose from 50.13 to 54.97 MB during the exhaustive run. This replay forces all records to expand. Garbage collection timing affects the peak. Both implementations produced the same ordered digest of 727,529 rank values and retained 3,781,704 bytes in 1,706 sorted buffers.
+
+#### Follow-up comparisons after cleanup
+
+To check the original 10 Mbps regression directly, six more alternating pairs used the same snapshot with ordinary scaled columns on one side and the compact file with the new reader on the other. The first detailed report opened faster in all six compact trials. Median completion improved from 1,371 to 1,223 ms and p90 from 1,440 to 1,260 ms. Median six-player time improved from 1,939 to 1,786 ms. The 30 later taps per version had a median of 71 versus 65 ms, while p90 rose from 107 to 113 ms. These are local simulated phone results. They do not prove a gain on every device or for every later tap.
+
+Each of Chrome, Firefox and WebKit replayed the same data through the original row reconstruction path in a separate context, including all 245 scored hitter reports and similar-player results. All 601 domestic panels matched the release 61 reference. The 18,030 club scores per engine, market highlights, CSV downloads, data saver, offline retry, deep links and navigation handoffs passed. A mixed fixture covers missing observations, season and level boundaries, ties, previously expanded records, signed zero in the offset tests and corrupt input before any mutation.
+
+A final six-pair check of the original 2 Mbps rapid switch after cleanup compared the two readers on identical compact files. Median time after delivery fell from 901 to 559 ms (38%). Outstanding network time was similar at 1,784 versus 1,778 ms. The detailed tap fell from 2,674 to 2,344 ms and its p90 from 2,787 to 2,599 ms. The full six-player sequence fell from 5,066 to 4,801 ms, with p90 increasing from 5,441 to 5,529 ms. Median readiness across all later taps increased from 97 to 109 ms. The next target is the slower repeat tail and the remaining network cost. No additional speculative fetch was introduced.

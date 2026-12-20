@@ -10,7 +10,8 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
 const revision=process.env.BT_PANEL_REFERENCE;
 if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
 const ranksOnly=process.env.BT_RANK_ONLY==="1";
-const old=revision&&Object.fromEntries(["explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
+const compareData=process.env.BT_COMPARE_DATA==="1";
+const old=revision&&Object.fromEntries([...(compareData?["data.js"]:[]),"explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
 const plain=process.env.BT_PLAIN_HITTERS==="1";
@@ -25,7 +26,8 @@ assert(Number.isInteger(readMs)&&readMs>=0&&readMs<=5000);
 const firstPage=process.env.BT_FIRST_PAGE==="1";
 const hitterFirst=process.env.BT_HITTER_FIRST||"";
 assert(["","rich","light"].includes(hitterFirst));
-const roles=plain||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const matrix=plain||process.env.BT_HITTER_MATRIX==="1";
+const roles=matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -40,6 +42,10 @@ async function trial(role,reference,slow,hitterFirst){
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     let script=0;
+    if(old&&compareData)await page.route(/\/data\.js(\?.*)?$/,route=>{
+      script++;
+      return reference?route.fulfill({body:old["data.js"],contentType:"application/javascript"}):route.continue();
+    });
     if(old)await page.route(/\/((explorer|wide|metrics)\.js|(explorer|ballpark)\.css)(\?.*)?$/,route=>{
       script++;
       const file=new URL(route.request().url()).pathname.slice(1);
@@ -53,7 +59,37 @@ async function trial(role,reference,slow,hitterFirst){
       downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
     await page.goto(base+(plain&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
-    if(old)assert.equal(script,5);
+    if(old)assert.equal(script,compareData?6:5);
+    // Local diagnostic only. Nested spans overlap, so never add their totals.
+    if(process.env.BT_TRACE_REPORT==="1")await page.evaluate(()=>{
+      const spans=window.reportSpans=[];
+      function measure(name,fn){
+        return function(...args){
+          const start=performance.now();
+          const result=fn.apply(this,args);
+          const done=()=>spans.push({name,start,end:performance.now()});
+          if(result instanceof Promise)result.then(done,done);
+          else done();
+          return result;
+        };
+      }
+      crypto.subtle.digest=measure("hash",crypto.subtle.digest);
+      JSON.parse=measure("parse",JSON.parse);
+      applyPeerMetrics=measure("apply",applyPeerMetrics);
+      unpackOffsets=measure("decode",unpackOffsets);
+      // Measure only the synchronous render, excluding the pending fetch.
+      const show=showDetail;
+      showDetail=(...args)=>{
+        const start=performance.now(),result=show(...args);
+        if(!(result instanceof Promise))spans.push({name:"detail",start,end:performance.now()});
+        return result;
+      };
+      Float64Array.prototype.sort=measure("sort",Float64Array.prototype.sort);
+      if(typeof distribution==="function")distribution=measure("scan",distribution);
+      getGroups=measure("groups",getGroups);
+      comparisonHeader=measure("header",comparisonHeader);
+      for(const row of lastRows)if(row.expand)row.expand=measure("expand",row.expand);
+    });
     const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst})=>{
       const frame=()=>new Promise(done=>requestAnimationFrame(done));
       const peers=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
@@ -106,7 +142,13 @@ async function trial(role,reference,slow,hitterFirst){
         // rendering overlap, so the remainder is elapsed time, not CPU usage.
         const responseEnd=Math.max(start,...peers().filter(r=>snapshot.hitterFG?.some(
           file=>r.name.endsWith("/"+file))).map(r=>r.responseEnd));
-        records.push({id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,
+        const spans={};
+        for(const span of window.reportSpans||[]){
+          if(span.end<=responseEnd||span.start>=end)continue;
+          const duration=Math.min(end,span.end)-Math.max(responseEnd,span.start);
+          spans[span.name]=(spans[span.name]||0)+duration;
+        }
+        records.push({id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,spans,
           remainingDownload:responseEnd-start,afterDownload:end-responseEnd,
           journey:end-intent,ready:end-start,elapsed:end-firstTap});
       }
@@ -157,6 +199,10 @@ async function compare(slow,hitterFirst){
   for(const role of roles)for(const ref of paired?[true,false]:[false]){
     const subset=results.filter(r=>r.role===role&&r.reference===ref);
     const detailed=subset.map(r=>[r.first,...r.rest].find(x=>x.rich)).filter(Boolean);
+    if(process.env.BT_TRACE_REPORT==="1")for(const row of detailed){
+      console.log("Post-response spans",JSON.stringify({total:row.afterDownload,...row.spans},(_,v)=>
+        typeof v==="number"?Math.round(v):v));
+    }
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
       throughRich:detailed.map(x=>x.elapsed),
@@ -172,7 +218,7 @@ async function compare(slow,hitterFirst){
   }
 }
 (async()=>{
-  if(!plain||hitterFirst)return compare(slow,hitterFirst);
+  if(!matrix||hitterFirst)return compare(slow,hitterFirst);
   for(const constrained of [true,false])for(const first of ["light","rich"]){
     console.log("Hitter sequence",constrained?"2 Mbps":"10 Mbps",first);
     await compare(constrained,first);

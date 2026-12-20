@@ -37,6 +37,28 @@ function midrank(sorted,value){
   }
   return sorted.length?50*(boundary(false)+boundary(true))/sorted.length:null;
 }
+function distribution(members,read,key){
+  let index;
+  if(key.startsWith("fg:")&&key!=="fg:inningsPitched"&&!key.includes(":",3)&&typeof hitterCohort==="function"){
+    index=hitterCohort(members);
+  }
+  const values=new Float64Array(members.length);
+  let count=0;
+  if(index)for(const {table,omit} of index.included){
+    const i=table.fields.get(key.slice(3)),column=table.columns[i];
+    if(!column)continue;
+    if(omit.has(i)){
+      const skip=omit.get(i);
+      for(let j=0;j<column.length;j++)if(!skip.has(j))values[count++]=column[j];
+    }else{values.set(column,count);count+=column.length}
+  }
+  const rows=index?.other||members;
+  for(let i=0;i<rows.length;i++){
+    const value=read(rows[i]);
+    if(Number.isFinite(value))values[count++]=value;
+  }
+  return (count===values.length?values:values.slice(0,count)).sort();
+}
 const rankReaders=new Map();
 function rankReader(key){
   let rank=rankReaders.get(key);
@@ -54,15 +76,7 @@ function rankReader(key){
         if(!Number.isFinite(value))return null;
         const members=cohortMembers(q,bio);
         if(!distributions.has(members)){
-          // Fill once. Copy just the measured prefix for sparse columns so a
-          // small cached distribution never retains a cohort-sized buffer.
-          const values=new Float64Array(members.length);
-          let count=0;
-          for(let i=0;i<members.length;i++){
-            const observed=read(members[i]);
-            if(Number.isFinite(observed))values[count++]=observed;
-          }
-          distributions.set(members,(count===members.length?values:values.slice(0,count)).sort());
+          distributions.set(members,distribution(members,read,key));
         }
         return midrank(distributions.get(members),value);
       };
