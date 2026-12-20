@@ -40,6 +40,10 @@ def verify_data(chunks, date):
     assets = meta.get("peerAssets")
     if not isinstance(assets, dict) or set(assets) != {"Hitter", "Starter", "Reliever"}:
         raise RuntimeError("Incomplete role manifest")
+    extras = meta.get("hitterFG", [])
+    if (not isinstance(assets["Hitter"], list) or not isinstance(extras, list) or not all(isinstance(x, str) for x in extras)
+            or len(set(extras)) != len(extras) or not set(extras).issubset(assets["Hitter"])):
+        raise RuntimeError("Invalid hitter comparison files")
     seen = set()
     for role, names in assets.items():
         if not isinstance(names, list) or not names:

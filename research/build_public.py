@@ -143,17 +143,21 @@ def split_metrics(output, rows):
         output[path] = raw
         paths.setdefault(role, []).append(path)
 
-    batches = {}
+    batches, extra = {}, []
     for i, row in enumerate(rows):
         if row.get("free"):
             continue
+        if row.get("role") == "Hitter" and "fg" in row:
+            extra.append(dict(index=i, fg=row.pop("fg")))
         fields = {k: row.pop(k) for k in ("fg", "tracking", "customRanks", "statcastSplits") if k in row}
         if fields:
             batches.setdefault(row["role"], []).append(dict(index=i, **fields))
     for role, batch in batches.items():
-        for start in range(0, len(batch), 2500):
-            write(role, batch[start:start+2500])
-    return paths
+        write(role, batch)
+    start = len(paths.get("Hitter", []))
+    if extra:
+        write("Hitter", extra)
+    return paths, paths.get("Hitter", [])[start:]
 
 
 def row_chunks(kind,rows):
@@ -316,7 +320,9 @@ def render(snapshot, *, cloudflare=False):
             if models and kind=="players":
                 for player in rows:player.pop("forecast",None)
                 if meta.get("marketLeaders"):
-                    assets = split_metrics(output, rows)
+                    assets, hitter_fg = split_metrics(output, rows)
+                    if hitter_fg:
+                        meta["hitterFG"] = hitter_fg
                     if assets:
                         meta["peerAssets"] = assets
                         chunks[0] = ("window.currentFit=" + encoded(meta) + ";\n"

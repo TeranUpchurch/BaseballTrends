@@ -10,6 +10,7 @@ async function sample(browser,role,full){
   try{
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
+    await page.addInitScript(()=>{window.requestIdleCallback=undefined});
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
     await page.selectOption("#marketRegion","domestic");
@@ -31,14 +32,18 @@ async function sample(browser,role,full){
     }
     assert(content.length>=4);
     const result=await page.evaluate(async({role,full})=>{
-      if(full?!!snapshot.peerAssets:(!snapshot.peerAssets||!!snapshot.peerAssets[role]))throw Error("Unexpected load state");
+      if(full?!!snapshot.peerAssets:(!snapshot.peerAssets||peerPaths(role,true).length))throw Error("Unexpected load state");
       const rows=lastRows.filter(r=>r.player.role===role);
+      // Exercise every sparse report before fetching any rich measurements.
+      const rich=r=>Number(Boolean(Object.keys(r.player.fg||{}).length));
+      rows.sort((a,b)=>rich(a)-rich(b));
       const digest=async value=>{
         const bytes=new TextEncoder().encode(JSON.stringify(value));
         return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].join(".");
       };
       const records=[];
       for(const row of rows){
+        if(rich(row)&&snapshot.peerAssets?.[role])await loadPeers(role);
         const p=row.player;
         const fit=row.expand?.()??row;
         const metrics=metricKeys(p).map(key=>[key,statValue(p,key),metricRank(p,key)]);

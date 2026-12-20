@@ -58,8 +58,8 @@ function rankReader(key){
           // small cached distribution never retains a cohort-sized buffer.
           const values=new Float64Array(members.length);
           let count=0;
-          for(const member of members){
-            const observed=read(member);
+          for(let i=0;i<members.length;i++){
+            const observed=read(members[i]);
             if(Number.isFinite(observed))values[count++]=observed;
           }
           distributions.set(members,(count===members.length?values:values.slice(0,count)).sort());

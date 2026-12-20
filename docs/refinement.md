@@ -351,3 +351,65 @@ Release ecd9b61 used the verified December 19 snapshot. Anonymous checks verifie
 The largest remaining repeat delay in the slow default-board replay occurred on the first detailed 2026 hitter after three much sparser 2025 profiles. In a diagnostic run, 447 rank reads took 464 ms out of a 629 ms synchronous selection. This is a trace with instrumentation overhead. A disposable 500 ms idle budget with up to 120 slices did not consistently outperform the 100 ms budget and 30 slices. Keep the original budget.
 
 A second disposable experiment replaced map/filter/Float64Array.from with a single typed buffer and a sorted subarray. Six paired launches at 2 Mbps with 1.2 s between selections gave 30 hitter repeats per version. Median / p90 changed from 127 / 647 to 106 / 579 ms. The prototype kept unused backing storage on sparse columns. Dev trims the allocation before caching. These measurements do not establish the performance of the trimmed version. Compare against ecd9b61, including metrics.js in reference substitutions. Chrome, Firefox and WebKit each matched 601 domestic panel digests, 545 qualifying highlight pairs and 18,030 club scores. Verify memory and paired timings before release.
+
+### Full hitter reports and percentile memory
+
+On December 19 the first hitters on the mobile free agent board had no FanGraphs measurements. Their comparisons still fetched a FanGraphs table covering other hitters. The complete profile enumerates the selected player's finite metric keys. Every club, gap and similarity calculation for those keys can run with the remaining peer data. This is a property of the selected report, independent of the player's season or name.
+
+The exporter keeps all free agent fields at startup. For non-free hitters, it separates FanGraphs measurements into a hash-verified file inside the normal hitter manifest. The default market can omit that file when the selected hitter has no such keys. A direct profile, changed scoring method, head-to-head comparison or CSV still requests all required evidence. An idle callback may prepare the table if one of the next two hitters needs it and the browser does not signal data saver. The user can always request it directly. A background failure leaves the current report intact.
+
+Requests share promises by filename. A response is applied only once, with every row validated before mutation. Disjoint fields may update the same player. Repeated fields fail without applying a partial batch. Loading the FanGraphs table invalidates acquisition groups that contain shallow copies. A failed click can be retried and a stale callback cannot replace the current selection. Compare waits for the data before changing ranking controls or focusing the second player.
+
+#### Percentile experiment
+
+The December 19 publisher snapshot produced the same ordered SHA-256 digest for 727,529 percentile results against release 61. The 1,706 sorted columns retained 3,781,704 bytes in both cases with zero unused capacity. Sampling Node heap plus array buffers at every sixteenth column gave the following median growth over the post-parse baseline in three fresh process pairs.
+
+| Builder | Reference | Candidate |
+| --- | ---: | ---: |
+| Single pass with iterator | 36.74 MB | 38.92 MB |
+| Single pass with indexed loop | 36.84 MB | 38.11 MB |
+| Shared work buffer | 36.93 MB | 38.19 MB |
+
+The shared buffer also retained 7,728 additional bytes. Keep the indexed loop. The sampled high water mark depends on garbage collection and excludes allocations between samples. This is a Node diagnostic, not a browser memory guarantee.
+
+Six alternating pairs on a 10 Mbps link compared the original trimmed iterator on dev with ecd9b61. Median first completions in milliseconds were 1,214 to 1,216 for hitters, 1,239 to 1,131 for starters and 1,445 to 1,439 for relievers. Other local QA overlapped some of these runs. Four pairs at 2 Mbps held the split data and UI constant and changed only metrics.js to isolate the indexed loop. Median first completions were 1,718 to 1,679, 3,531 to 3,498 and 4,473 to 4,380 respectively. The first subsequent hitter with FanGraphs measurements took 612 to 575 ms. Across 40 hitter switches per version median time to usable tabs moved from 133 to 135 ms. Evidence for a general repeat speedup from the loop alone is weak.
+
+#### Paired full report results
+
+Local Chrome at 390 by 844, fresh process per trial, four pairs per role, alternating reference order. Both versions use the same consolidated export. The reference loads the entire hitter manifest using the ecd9b61 UI and scorer. It transfers 759,765 bytes compared with the previous unsplit export's 754,570 bytes. The candidate can open these hitters with 246,705 bytes, about 67% less than either baseline. Opening a hitter with FanGraphs metrics still requires both files. These bytes exclude startup assets.
+
+Each pair starts on the default list and expands to ten subsequent same-role selections with a 1.2 second pause. Values below are median milliseconds from tap to usable tabs, reference then candidate. The first rich switch is the first subsequent player with FanGraphs measurements. It is part of the repeat sample.
+
+| Downlink | Role | First report | First rich switch | All repeat taps |
+| --- | --- | ---: | ---: | ---: |
+| 2 Mbps | Hitter | 3,965 to 1,693 | 541 to 569 | 131 to 140 |
+| 2 Mbps | Starter | 3,464 to 3,459 | 174 to 175 | 105 to 112 |
+| 2 Mbps | Reliever | 4,494 to 4,436 | 223 to 222 | 118 to 111 |
+| 10 Mbps | Hitter | 1,170 to 617 | 291 to 290 | 64 to 71 |
+| 10 Mbps | Starter | 1,111 to 1,103 | 84 to 88 | 63 to 62 |
+| 10 Mbps | Reliever | 1,426 to 1,416 | 129 to 134 | 63 to 63 |
+
+Across these 48 browser launches, the selected name was always visible within the cutoff and the browser never loaded an unrelated role. Affected hitters reached their first full report 57% sooner at 2 Mbps and 47% sooner at 10 Mbps. These are small, local simulations. Immediate switching or a browser without idle callbacks may move the remaining network delay to the next hitter with FanGraphs fields.
+
+A subsequent adjustment resumes bounded column preparation after the supplemental file arrives, provided the user still has the same report open. Four additional 2 Mbps pairs on the default ten-row list compared this version to ecd9b61. The first complete hitter report took 1,690 ms versus 3,991. Among 20 subsequent hitter selections per version, the first rich switch fell from 543 to 508 ms and the repeat p90 fell from 528 to 502 ms. Median repeat time rose from 88 to 104 ms. Relievers took 4,474 ms versus 4,515 for the initial report and 143 versus 152 ms for eight repeats. The single starter on that list prevented a repeat sample. These pairs use a different player sequence from the expanded board and cannot isolate the effect of idle preparation.
+
+#### Failure and correctness checks
+
+The candidate round trip matched all fields in 10,144 domestic player records, 765 international records and 4,533 transactions, including deferred study and park files. Comparing against the unenriched current.js would use different forecast inputs. The harness now passes the actual pre-export snapshot to the decoder and reports only the first mismatched field.
+
+In WebKit an immediate corrupt response sometimes failed twice before the retry button was pressed. The original test allowed one selection to finish failing before the next began. The revised test holds that response until a second selection has been triggered. This checks the in-flight sharing contract deterministically. Two runs per engine verified one request for the failed file before Retry, one retry and no repeated successful requests. A separate test blocks the hitter supplement, switches back to a lighter report, restores the connection and checks the complete tabs and comparison search focus.
+
+#### Rapid switching and release decision
+
+**Hold on dev.** The first report improves for hitters without FanGraphs fields. The cost of loading those fields can still become visible on a later tap. At 2 Mbps with zero reading pause, an initial four-pair test measured 358 to 2,636 ms for the first subsequent hitter with FanGraphs measurements. A rerun timed the sequence directly, including the intervening row positioning. Each endpoint below is a median across four fresh pairs.
+
+| Default six-hitter sequence | Release 61 scripts | Dev |
+| --- | ---: | ---: |
+| First report without FanGraphs | 3,943 ms | 1,693 ms |
+| First later report with FanGraphs, from its own tap | 487 ms | 2,661 ms |
+| Elapsed through that report, from the first tap | 4,806 ms | 4,823 ms |
+| Elapsed through all six reports | 4,979 ms | 5,239 ms |
+
+A separate four-pair run opened the first hitter with FanGraphs measurements directly. Both versions fetched 759,765 comparison bytes. First completion took 4,316 ms on the reference and 4,459 ms on dev. That case has no network saving. No unrelated role or missed name visibility was recorded in these tests.
+
+Next, compare the two-row idle policy against starting a low-priority request immediately after the first complete report when a hitter with those fields is visible on the current page. Keep data saver and hidden documents excluded, and test cancellation, wasted bytes on single-report visits, and immediate selection in a browser without idle callbacks. Require comparable elapsed time through all six players and no loss of report parity before promotion. Measure first light, first detailed and later switches independently. If early fetching only shifts cost to single-report readers, retain the current production path while investigating a smaller encoding for the FanGraphs table.

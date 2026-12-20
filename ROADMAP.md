@@ -12,7 +12,13 @@ The public site serves the December 19 snapshot completed at 15:00 UTC. Release 
 2. **Prospective evaluation.** Verified 90 free agents, 662 trade candidates, 30 clubs and six private forecast versions. Eleven international signings reviewed with no pending events. Seven captures contain three distinct boards. All 118 historical packages lack a qualifying pre-agreement board. No agreement dates await review. Preserve every dated board and grade only eligible outcomes.
 3. **Mobile reports.** [Release 61 public checks](docs/refinement.md#release-61-public-checks) measured 1.65 MB encoded, 3.46 s cold list readiness and 1.36–1.64 s for complete first reports on simulated mobile. Keep the paired visibility test separate from the public two-frame smoke test. Next, repeat the cold and settled checks on hardware.
 
-## Current work · mobile report switching
+## Current work on dev
+
+**Release decision**
+
+The [full hitter report experiment](docs/refinement.md#full-hitter-reports-and-percentile-memory) cuts comparison transfer by 67% for hitters without FanGraphs fields. Hold deployment while resolving the [rapid switch delay](docs/refinement.md#rapid-switching-and-release-decision). No forecasting changes.
+
+### Mobile report switching
 
 - [x] Rechecked the December 19 archive and live timestamp at 09:48 Pacific. No subsequent overnight cycle has occurred. Keep December 20's unattended refresh check open.
 - [x] Reproduced a long-list selection with the name 355 pixels above the viewport, and a starter selection that fetched the default hitter comparisons as well. Measuring only two animation frames missed both problems.
@@ -24,7 +30,16 @@ The public site serves the December 19 snapshot completed at 15:00 UTC. Release 
 - [x] Release 61 deployed. All 17 startup assets, four role assets, both team indexes, headers, private path checks and live timestamp passed. Public smoke covered 23 pages, 75 sort combinations, 30 destinations and the predictions dashboard.
 - [x] Isolated a slow transfer between a 2025 fallback hitter and a more complete 2026 hitter. A larger idle budget gave inconsistent results and was discarded. A local single-pass experiment reduced median repeat latency on the slow default-list fixture from 127 to 106 ms across six pairs.
 - [x] The single-pass builder with trimmed arrays matched release 61 for all 601 domestic report panels, 545 highlight pairs and 18,030 club scores per engine in Chrome, Firefox and WebKit. Sparse, tied, nonfinite and missing test cases passed.
-- [ ] **Dev only** · benchmark the trimmed implementation. Run paired switchtime against ecd9b61 for all roles and both network profiles. Check peak and retained memory before promotion. Preserve tied ranks, missing values and role, level and year boundaries.
+- [x] Matched 727,529 percentile results against ecd9b61 on the December 19 dataset. Both caches hold 1,706 sorted arrays in 3,781,704 bytes. No unused backing storage remained.
+- [x] Separated peer FanGraphs fields from other hitter measurements on dev. A player without those fields opens with 246,705 comparison bytes in the consolidated build. Players with those fields retain the full comparison.
+- [x] [Measured the percentile builder](docs/refinement.md#percentile-experiment) on both simulated connections. Indexed traversal reduced the sampled peak relative to the iterator but still used about 1.3 MB more transient memory than release 61. Overall repeat times were mixed.
+- [x] Found and fixed a mobile Compare race. Chrome, Firefox and WebKit passed retry, superseded selection, unchanged tabs and second-slot focus with the first split export.
+- [x] Verified the consolidated build against the actual pre-pack candidate, including 10,144 domestic player records, 765 international records and 4,533 transactions. At 2 Mbps full first hitter reports fell from 3,965 to 1,693 ms. Later hitter selections rose from 131 to 140 ms. [Paired measurements](docs/refinement.md#paired-full-report-results).
+- [x] The expanded list on a simulated 10 Mbps connection opened the first complete hitter report in 617 ms versus 1,170 ms. On the 2 Mbps default list the first detailed switch took 508 ms versus 543 ms. Median repeats were slower at 104 ms versus 88 ms. Preserve both measures in future runs.
+- [x] Rechecked the live site and [morning schedule](docs/launch.md#morning-refresh-timing) at 18:15 Pacific. Public data matched December 19. Wake is enabled for December 20 at 06:50:50 Pacific. The last task returned zero without a recorded resume event.
+- [x] All three engines matched the 601 domestic report panels, 545 highlight pairs and 18,030 club scores against the reference or direct calculation. Tested overlapping selections during a corrupt response, explicit retry and Compare focus. Dashboard, navigation and history suites passed.
+- [x] [Rapid switching](docs/refinement.md#rapid-switching-and-release-decision) exposed a delayed download. With no reading pause, the first detailed hitter took 2,661 ms from its own tap versus 487 ms. Elapsed time through that hitter was nearly equal, but all six took 5,239 ms versus 4,979 ms. Starting on a detailed hitter used the same bytes and took 4,459 ms versus 4,316 ms.
+- [ ] **Hold on dev.** Test earlier low-priority loading against the current two-row lookahead. Measure wasted bytes, data saver, first detailed taps and elapsed six-player time on both network profiles. Keep release 61 live pending that comparison and device validation.
 - [ ] Test cold taps on a physical handset. Reduce time to full hitter data without speculative default-role downloads. Verify the next unattended archive after the December 20 schedule.
 
 ## Research record

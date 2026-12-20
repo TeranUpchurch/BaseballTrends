@@ -69,15 +69,14 @@ function requestPeerBlocks(paths){
 }
 // Validate every pack before changing any player. Keep identity for search and history.
 function applyPeerMetrics(players,blocks,roles){
-  const patches=[],seen=new Set();
+  const patches=new Map();
   for(const [i,block] of blocks.entries()){
     for(const {index,...fields} of unpackRows(block)){
-      const player=players[index];
-      if(!Number.isInteger(index)||seen.has(index)||!player||player.free||player.role!==roles[i]||
-         Object.keys(fields).some(k=>!["fg","tracking","customRanks","statcastSplits"].includes(k)||Object.hasOwn(player,k)))
+      const player=players[index],patch=patches.get(player)||{};
+      if(!Number.isInteger(index)||!Object.keys(fields).length||!player||player.free||player.role!==roles[i]||
+         Object.keys(fields).some(k=>!["fg","tracking","customRanks","statcastSplits"].includes(k)||Object.hasOwn(player,k)||Object.hasOwn(patch,k)))
         throw Error("Invalid peer metric pack");
-      patches.push([player,fields]);
-      seen.add(index);
+      patches.set(player,Object.assign(patch,fields));
     }
   }
   for(const [player,fields] of patches)Object.assign(player,fields);

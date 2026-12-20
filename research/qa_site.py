@@ -45,13 +45,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
 
 
-def export(folder, checkout, cache):
+def export(folder, checkout, cache, check_packing=False):
     if checkout:
         from qa_release import candidate
         snapshot = candidate(checkout, cache)
     else:
         source = (ROOT/"preview/current.js").read_text(encoding="utf8")
         snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
+    original = json.dumps(snapshot, separators=(",", ":"), allow_nan=False).encode() if check_packing else None
     files = pages_export(snapshot)
     # WebKit upgrades even loopback HTTP subresources. Leave the release export untouched.
     for name, raw in files.items():
@@ -62,6 +63,9 @@ def export(folder, checkout, cache):
             raise ValueError("Unexpected export path")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
+    if check_packing:
+        subprocess.run(["node", "research/check_packing.cjs", folder, "-"], input=original,
+                       cwd=ROOT, check=True)
     initial = [raw for name, raw in files.items() if name.startswith("data-") and name.endswith(".js")]
     print(snapshot["dates"][-1], len(files), "assets,", len(initial), "startup data scripts,",
           sum(map(len, initial)), "bytes,", sum(len(gzip.compress(raw, 6)) for raw in initial),
@@ -101,8 +105,9 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
+    parser.add_argument("--check-packing", action="store_true", help="Compare the export with its pre-pack snapshot")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
     args = parser.parse_args()
@@ -113,7 +118,7 @@ def main():
             parser.error("--rank-baseline requires --suite timing with Chrome")
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
-        export(Path(tmp).resolve(), args.candidate, args.approvals)
+        export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing)
         if args.rank_baseline:
             # Keep the data identical and disable the shortcut only in the comparison copies.
             root = Path(tmp)

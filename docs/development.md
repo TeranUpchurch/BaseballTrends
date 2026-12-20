@@ -123,3 +123,18 @@ The runner checks the preview, completion marker and database against each other
 The candidate suite defaults to `affiliates`, `international`, `offers` and `history`. The December 16 run had 198 assets. It covered 765 international profiles, a trade board with 7,819 role-qualified rows, 90 archived signing forecasts and 662 archived trade forecasts. The earlier December 13 fixture remains useful for fixed historical navigation checks. Run both before release.
 
 **Limits.** Rebuilding from an existing snapshot cannot prove that upstream downloads will succeed or that the host deployed the same build. The offer check validates inputs for a future capture. It cannot convert historical boards to prospective observations. Confirm the first actual archive after release.
+
+### Verify a split hitter report
+
+Use a completed publisher checkout as the read-only fixture. The following example assumes that the shell is in the separate development checkout. Substitute the local publisher path as needed.
+
+```powershell
+$publisher = "D:/BaseballTrends"
+node research/check_rankmemory.cjs "$publisher/preview/current.js" ecd9b61
+$env:BT_PANEL_REFERENCE = "ecd9b61"
+python -B research/qa_site.py --candidate $publisher --check-packing --browser chrome --browser firefox --browser webkit --suite hitterload --suite roles --suite panels --suite peers
+```
+
+The packing check pipes the exact input snapshot directly to Node. It reconstructs deferred fields and reports the first differing path. The saved current.js alone lacks the forecast and strategy enrichment used for publication. Never use it as the expected output of a different build. The hitterload suite requires a dated domestic board with at least one scored hitter with FanGraphs data and another without it.
+
+For paired Chrome measurements use [the switching protocol](refinement.md#switching-results-on-december-19) with the same reference above. Set BT_RANK_ONLY to 1 to substitute just metrics.js or 0 for the complete reference UI. The reference uses the same export as the candidate. Report bytes at first tabs, later player readiness and visibility separately. For a hitter-only test, set BT_HITTER_FIRST to rich or light to start on a player with or without FanGraphs measurements. Clear it to restore all roles. Run one timing job at a time.

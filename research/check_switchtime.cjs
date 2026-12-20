@@ -9,6 +9,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
 assert.equal(process.env.BT_TEST_BROWSER,"chrome");
 const revision=process.env.BT_PANEL_REFERENCE;
 if(revision)assert.match(revision,/^[a-f0-9]{7,40}$/);
+const ranksOnly=process.env.BT_RANK_ONLY==="1";
 const old=revision&&Object.fromEntries(["explorer.js","wide.js","metrics.js","explorer.css","ballpark.css"].map(name=>[
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
@@ -20,7 +21,9 @@ assert(Number.isInteger(readMs)&&readMs>=0&&readMs<=5000);
 // First-page tests need two different players. The current default MLB
 // list has only one ranked starter, so that role uses the expanded test.
 const firstPage=process.env.BT_FIRST_PAGE==="1";
-const roles=firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const hitterFirst=process.env.BT_HITTER_FIRST||"";
+assert(["","rich","light"].includes(hitterFirst));
+const roles=hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -39,7 +42,7 @@ async function trial(role,reference){
       script++;
       const file=new URL(route.request().url()).pathname.slice(1);
       const contentType=file.endsWith(".css")?"text/css":"application/javascript";
-      return reference?route.fulfill({body:old[file],contentType}):route.continue();
+      return reference&&(!ranksOnly||file==="metrics.js")?route.fulfill({body:old[file],contentType}):route.continue();
     });
     const cdp=await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate",{rate:slow?6:4});
@@ -49,15 +52,18 @@ async function trial(role,reference){
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,5);
-    const result=await page.evaluate(async ({role,reference,firstPage,readMs})=>{
+    const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst})=>{
       const frame=()=>new Promise(done=>requestAnimationFrame(done));
       const peers=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
       if(peers().length)throw Error("Unexpected prefetch");
       const expected=snapshot.peerAssets[role];
       if($("pageSize").value!=="10")throw Error("Default page size changed");
-      const first=lastRows.findIndex(r=>r.score!=null&&r.player.role===role);
+      const rich=p=>Object.keys(p.fg||{}).length>0;
+      const first=lastRows.findIndex(r=>r.score!=null&&r.player.role===role&&
+        (!hitterFirst||rich(r.player)===(hitterFirst==="rich")));
       if(first<0||!$("list").children[first])throw Error("No rated "+role+" on first page");
       const records=[];
+      let firstTap;
       async function measure(line){
         const index=Number(line.dataset.index),row=lastRows[index];
         if(readMs&&records.length)await new Promise(done=>setTimeout(done,readMs));
@@ -66,6 +72,7 @@ async function trial(role,reference){
         line.scrollIntoView({block:"center",behavior:"instant"});
         await frame();await frame();
         const start=performance.now();
+        firstTap??=start;
         line.click();
         const sync=performance.now()-start;
         await frame();
@@ -90,7 +97,11 @@ async function trial(role,reference){
           throw Error("Incorrect player or score");
         while(!$("detailTabs").childElementCount&&performance.now()-start<30000)await frame();
         if(!$("detailTabs").childElementCount)throw Error("Report timed out");
-        records.push({id:profileKey(row.player),sync,frames,missed,visible,journey:performance.now()-intent,ready:performance.now()-start});
+        if(rich(row.player)&&snapshot.peerAssets?.[role])throw Error("Missing peer data for detailed report");
+        const bytes=records.length?0:peers().reduce((sum,r)=>sum+r.encodedBodySize,0);
+        const end=performance.now();
+        records.push({id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,
+          journey:end-intent,ready:end-start,elapsed:end-firstTap});
       }
       await measure($("list").querySelector('[data-index="'+first+'"]'));
       // Include all rows only after measuring the initial tap on the default list.
@@ -106,11 +117,13 @@ async function trial(role,reference){
       if(others.length<(firstPage?1:3))throw Error("Too few "+role+" rows");
       for(const el of others)await measure(el);
       const files=peers().map(e=>e.name.split("/").pop());
-      if(!expected.every(f=>files.includes(f)))throw Error("Missing role");
+      if(!expected.every(f=>files.includes(f)||snapshot.hitterFG?.includes(f)&&
+        snapshot.peerAssets?.[role]?.includes(f)))throw Error("Missing role");
+      if(new Set(files).size!==files.length)throw Error("Duplicate comparison download");
       records[0].extra=files.filter(f=>!expected.includes(f)).length;
       if(!reference&&records[0].extra)throw Error("Unrelated role loaded "+JSON.stringify({role,first,expected,files}));
       return records;
-    },{role,reference,firstPage,readMs});
+    },{role,reference,firstPage,readMs,hitterFirst});
     assert.deepEqual(errors,[]);
     return result;
   }finally{await browser.close()}
@@ -138,9 +151,13 @@ async function trial(role,reference){
     const subset=results.filter(r=>r.role===role&&r.reference===ref);
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
+      throughRich:subset.flatMap(r=>[r.first,...r.rest].filter(x=>x.rich).slice(0,1).map(x=>x.elapsed)),
+      sequence:subset.map(r=>r.rest.at(-1).elapsed),
+      dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
+      bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
       frames:subset.map(r=>r.first.frames),preview:subset.map(r=>r.first.visible),complete:subset.map(r=>r.first.ready),
       journey:subset.map(r=>r.first.journey),repeat:subset.flatMap(r=>r.rest.map(x=>x.visible)),sync:subset.flatMap(r=>r.rest.map(x=>x.sync))
-    }))summary[key]=[.5,.9].map(q=>quantile(values,q));
+    }))if(values.length)summary[key]=[.5,.9].map(q=>quantile(values,q));
     console.log("P50/P90",role,ref?"base":"new",JSON.stringify(summary));
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

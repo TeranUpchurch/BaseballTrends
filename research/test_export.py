@@ -80,8 +80,10 @@ class ExportTest(unittest.TestCase):
         rows[3] = dict(id=3, free=False)
         expected = json.loads(json.dumps(rows))
         output = {}
-        paths = build_public.split_metrics(output, rows)["Hitter"]
+        manifest, extras = build_public.split_metrics(output, rows)
+        paths = manifest["Hitter"]
         self.assertEqual(len(paths), 2)
+        self.assertEqual(extras, paths[1:])
         self.assertEqual(rows[0], expected[0])
         self.assertNotIn("fg", rows[1])
         blocks = [json.loads(output[k]) for k in paths]
@@ -94,7 +96,9 @@ class ExportTest(unittest.TestCase):
         assert.equal(JSON.stringify(players),before);
         assert.throws(()=>apply(players,blocks,["Hitter","Starter"]));
         assert.equal(JSON.stringify(players),before);
-        apply(players,blocks,["Hitter","Hitter"]);
+        assert.throws(()=>apply(players,[blocks[0],blocks[0]],["Hitter","Hitter"]));
+        assert.equal(JSON.stringify(players),before);
+        apply(players,blocks,blocks.map(()=>"Hitter"));
         process.stdout.write(JSON.stringify(players));
         """
         actual = subprocess.check_output(["node","-e",script], cwd=build_public.ROOT,
@@ -106,7 +110,8 @@ class ExportTest(unittest.TestCase):
                 dict(id=42, role="Starter", fg={"WAR": 3.1}),
                 dict(id=43, role="Starter", free=True, fg={"WAR": 0.7})]
         files = {}
-        manifest = build_public.split_metrics(files, rows)
+        manifest, extras = build_public.split_metrics(files, rows)
+        self.assertEqual(extras, manifest["Hitter"])
         self.assertEqual(set(manifest), {"Hitter", "Starter"})
         for i, role in enumerate(("Hitter", "Starter")):
             path, = manifest[role]

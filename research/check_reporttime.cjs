@@ -64,7 +64,11 @@ async function trial(browser,role,full){
       }
       const first=await show(items[0]),second=await show(items[1]);
       const requests=files();
-      if(expected.length!==requests.length||!expected.every(path=>requests.some(r=>r.name.endsWith(path))))
+      const allowed=new Set(expected);
+      const required=expected.filter(path=>full||!snapshot.hitterFG?.includes(path)||
+        items.slice(0,2).some(el=>Object.keys(lastRows[el.dataset.index].player.fg||{}).length));
+      const paths=requests.map(r=>r.name.split("/").pop());
+      if(new Set(paths).size!==paths.length||paths.some(path=>!allowed.has(path))||!required.every(path=>paths.includes(path)))
         throw Error("Unexpected peer downloads");
       return {preview,first,second,bytes:requests.reduce((n,r)=>n+r.encodedBodySize,0),count:requests.length};
     },{role,full});
