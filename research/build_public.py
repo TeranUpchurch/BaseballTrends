@@ -268,10 +268,12 @@ def shard_assets(output, name, records, count):
     return paths
 
 
-def market_index(snapshot):
+def market_index(snapshot, output=None):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
-    fields = ("id", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
+    if output is not None and "dates" in snapshot:
+        payload["dates"] = snapshot["dates"]
+    fields = ("id", "name", "acquisitions", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
               "bio", "tracking", "values", "ranks", "stats", "fg", "customRanks")
     for kind in ("players", "internationalPlayers"):
         payload[kind] = [{k: p[k] for k in fields if k in p} for p in snapshot[kind]]
@@ -306,6 +308,35 @@ def market_index(snapshot):
             leader.append(preview)
         leaders.append(leader)
         rows.append([index, *scores])
+    if output is not None:
+        by_index = {row[0]: row for row in leaders}
+        # Neighboring winners on the default board share one request.
+        def role(report):
+            return payload["players"][report["index"]]["role"]
+
+        reports = sorted(result.get("reports", []), key=lambda r: (role(r), -r["score"]))
+        start = 0
+        while start < len(reports):
+            # Five dense pitchers fit half a default page. Sparse hitters
+            # share the smaller budget. Never mix different comparison pools.
+            current = role(reports[start])
+            limit, budget = (6, 165_000) if current == "Hitter" else (5, 280_000)
+            batch = [r for r in reports[start:start+limit] if role(r) == current]
+            raw = encoded(batch).encode()
+            while len(batch) > 1 and len(raw) > budget:
+                batch.pop()
+                raw = encoded(batch).encode()
+            start += len(batch)
+            path = f"data-report-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+            for report in batch:
+                leader = by_index[report["index"]]
+                if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
+                        or set(report) != {"index","org","score","count","ids","metrics","recent","scores"}):
+                    raise ValueError("Invalid market report")
+                if len(leader) == 3:
+                    leader.append(None)
+                leader.append(path)
+            output[path] = raw
     return leaders, [clubs, rows]
 
 
@@ -332,7 +363,7 @@ def render(snapshot, *, cloudflare=False):
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
     if models and any(p.get("free") for p in snapshot["players"]):
-        leaders, matrix = market_index(snapshot)
+        leaders, matrix = market_index(snapshot, output)
         meta["marketLeaders"] = leaders
         clubs, scores = matrix
         for major, key in ((True, "clubFitAsset"), (False, "minorFitAsset")):

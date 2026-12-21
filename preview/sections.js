@@ -104,14 +104,14 @@ function profileScore(row){
 }
 
 // Keep the current filters and selection intact while checking alternatives.
-function otherFits(p,org){
+function otherFits(p,org,scores){
   const section=element("details",null,"otherFits");
   const toggle=element("summary","Top 10 fits");
   const panel=element("div",null,"otherChart");
   section.append(toggle,panel);
   section.ontoggle=()=>{
     if(!section.open||panel.childElementCount)return;
-    const matches=allTeams(p).sort((a,b)=>b.score-a.score);
+    const matches=scores??allTeams(p).sort((a,b)=>b.score-a.score);
     const current=matches.find(m=>m.org===org);
     const rank=current?matches.filter(m=>m.score>current.score+1e-8).length:-1;
     panel.append(element("small",info(preset,p.role)[0]+" · "+(rank>=0?orgs[org]+" ranks #"+(rank+1)+" of "+matches.length:matches.length+" rated clubs")));

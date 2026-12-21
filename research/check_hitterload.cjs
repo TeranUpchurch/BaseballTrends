@@ -17,6 +17,8 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.selectOption("#marketRegion","domestic");
     await page.selectOption("#pageSize","all");
     const {extras,light,rich}=await page.evaluate(()=>{
+      // Exercise the ordinary fallback even when an exact winner is available.
+      for(const leader of marketLeaders.values())delete leader.path;
       const find=fields=>lastRows.findIndex(r=>r.score!=null&&r.player.role==="Hitter"&&
         Boolean(Object.keys(r.player.fg||{}).length)===fields);
       return {extras:snapshot.hitterFG,light:find(false),rich:find(true)};

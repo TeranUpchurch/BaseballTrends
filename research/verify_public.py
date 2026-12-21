@@ -54,6 +54,22 @@ def verify_data(chunks, date):
             seen.add(name)
             if not json.loads(checked_asset(name, "data-peers")):
                 raise RuntimeError(f"Empty comparison file for {role}")
+    # Validate all manifest references and fetch a representative file.
+    # Exhaustive raw/percentile equality runs on loopback before release.
+    reports = [leader for leader in meta.get("marketLeaders", []) if len(leader) > 4]
+    if reports:
+        if any(len(row) != 5 or not isinstance(row[4], str) or not re.fullmatch(r"data-report-[a-f0-9]{12}\.json", row[4])
+               for row in reports):
+            raise RuntimeError("Invalid market report reference")
+        index, org, score, _, path = reports[0]
+        batch = json.loads(checked_asset(path, "data-report"))
+        if not isinstance(batch, list) or not 1 <= len(batch) <= 6:
+            raise RuntimeError("Invalid report batch")
+        matches = [r for r in batch if r.get("index") == index]
+        if (len(matches) != 1 or (matches[0]["org"], matches[0]["score"]) != (org, score)
+                or not matches[0]["metrics"]):
+            raise RuntimeError("Mismatched market report")
+        print(f"Verified one detailed report and {len(reports)} report references")
     for key in ("clubFitAsset", "minorFitAsset"):
         clubs, rows = json.loads(checked_asset(meta[key], "data-clubfits"))
         if len(set(clubs)) != 30 or len(clubs) != 30 or not rows or any(len(row) != 31 for row in rows):

@@ -119,7 +119,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','profileload','panels','reporttouch','switchtime'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','profileload','panels','reporttouch','switchtime','reports','browse'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--check-packing", action="store_true", help="Compare the export with its pre-pack snapshot")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
@@ -169,8 +169,8 @@ def main():
         if "switchtime" in (args.suite or []):
             for asset in Path(tmp).rglob("data-*.js"):
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
-        if {"reporttime", "switchtime"}.intersection(args.suite or []):
-            for asset in Path(tmp).rglob("data-peers-*.json"):
+        if {"reporttime", "switchtime", "browse"}.intersection(args.suite or []):
+            for asset in [*Path(tmp).rglob("data-peers-*.json"), *Path(tmp).rglob("data-report-*.json")]:
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if "clubtime" in (args.suite or []):
             for asset in Path(tmp).glob("data-clubfits-*.json"):

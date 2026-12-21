@@ -36,6 +36,15 @@ class PublicDataTests(unittest.TestCase):
             self.check()
         self.assertCountEqual([c.args[0] for c in self.requests.call_args_list], self.files.keys())
 
+    def test_batched_report_matches_its_leader(self):
+        path = self.asset("report", json.dumps([dict(index=i, org=111, score=90, metrics=[[1]])
+                                                 for i in (7, 3)]).encode())
+        with patch("builtins.print"):
+            self.check(marketLeaders=[[3,111,90,None,path]])
+        for row in ([3,111,90,None,"../private"], [8,111,90,None,path], [3,111,91,None,path]):
+            with self.assertRaisesRegex(RuntimeError, "market report"):
+                self.check(marketLeaders=[row])
+
     def test_hitter_comparison_subset(self):
         with patch("builtins.print"):
             self.check(hitterFG=self.roles["Hitter"])

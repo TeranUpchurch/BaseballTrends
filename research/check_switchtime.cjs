@@ -16,7 +16,9 @@ const old=!rates&&revision&&Object.fromEntries([...(compareData?["data.js"]:[]),
   name,execFileSync("git",["show",revision+":preview/"+name])
 ]));
 const plain=process.env.BT_PLAIN_HITTERS==="1";
-const paired=plain||old||rates;
+const reports=process.env.BT_REPORT_PAIR==="1";
+if(reports)assert(!plain&&!old&&!rates);
+const paired=plain||old||rates||reports;
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
 assert(Number.isInteger(rounds)&&rounds>0&&rounds<=100);
 const slow=process.env.BT_SLOW==="1";
@@ -28,7 +30,9 @@ const firstPage=process.env.BT_FIRST_PAGE==="1";
 const hitterFirst=process.env.BT_HITTER_FIRST||"";
 assert(["","rich","light"].includes(hitterFirst));
 const matrix=plain||process.env.BT_HITTER_MATRIX==="1";
-const roles=matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const pitchers=process.env.BT_PITCHER_PAIR==="1";
+if(pitchers)assert(reports&&firstPage&&!matrix&&!hitterFirst);
+const roles=pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -61,6 +65,8 @@ async function trial(role,reference,slow,hitterFirst){
     await page.goto(base+((plain||rates)&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,compareData?6:5);
+    if(pitchers)await page.selectOption("#rolePick",role);
+    if(reports&&reference)await page.evaluate(()=>{for(const leader of marketLeaders.values())delete leader.path});
     // Local diagnostic only. Nested spans overlap, so never add their totals.
     if(process.env.BT_TRACE_REPORT==="1")await page.evaluate(()=>{
       const spans=window.reportSpans=[];
@@ -93,9 +99,11 @@ async function trial(role,reference,slow,hitterFirst){
     });
     const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst})=>{
       const frame=()=>new Promise(done=>requestAnimationFrame(done));
-      const peers=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
+      const peers=()=>performance.getEntriesByType("resource").filter(f=>/\/data-(peers|report)-/.test(f.name));
       if(peers().length)throw Error("Unexpected prefetch");
       const expected=snapshot.peerAssets[role];
+      const allowed=new Set(expected);
+      let needsBase=false;
       if($("pageSize").value!=="10")throw Error("Default page size changed");
       const rich=p=>Object.keys(p.fg||{}).length>0;
       const first=lastRows.findIndex(r=>r.score!=null&&r.player.role===role&&
@@ -106,6 +114,9 @@ async function trial(role,reference,slow,hitterFirst){
       async function measure(line){
         const index=Number(line.dataset.index),row=lastRows[index];
         if(readMs&&records.length)await new Promise(done=>setTimeout(done,readMs));
+        const path=typeof reportPath==="function"&&reportPath(row);
+        if(path)allowed.add(path);
+        else needsBase=true;
         const intent=performance.now();
         // Put the selected row under the user's finger before measuring.
         line.scrollIntoView({block:"center",behavior:"instant"});
@@ -136,12 +147,14 @@ async function trial(role,reference,slow,hitterFirst){
           throw Error("Incorrect player or score");
         while(!$("detailTabs").childElementCount&&performance.now()-start<30000)await frame();
         if(!$("detailTabs").childElementCount)throw Error("Report timed out");
-        if(rich(row.player)&&snapshot.peerAssets?.[role])throw Error("Missing peer data for detailed report");
+        if(path&&snapshot.peerAssets?.[role]&&!peers().some(r=>r.name.endsWith("/"+path))&&
+           (rich(row.player)||peerPaths(role,true).length))throw Error("Missing report evidence");
+        if(!path&&rich(row.player)&&snapshot.peerAssets?.[role])throw Error("Missing peer data for detailed report");
         const bytes=records.length?0:peers().reduce((sum,r)=>sum+r.encodedBodySize,0);
         const end=performance.now();
         // Count only response time still outstanding at the tap. Network and
         // rendering overlap, so the remainder is elapsed time, not CPU usage.
-        const responseEnd=Math.max(start,...peers().filter(r=>snapshot.hitterFG?.some(
+        const responseEnd=Math.max(start,...peers().filter(r=>(path&&r.name.endsWith("/"+path))||(role==="Hitter"?snapshot.hitterFG:expected)?.some(
           file=>r.name.endsWith("/"+file))).map(r=>r.responseEnd));
         const spans={};
         for(const span of window.reportSpans||[]){
@@ -167,10 +180,11 @@ async function trial(role,reference,slow,hitterFirst){
       if(others.length<(firstPage?1:3))throw Error("Too few "+role+" rows");
       for(const el of others)await measure(el);
       const files=peers().map(e=>e.name.split("/").pop());
-      if(!expected.every(f=>files.includes(f)||snapshot.hitterFG?.includes(f)&&
+      if(!expected.every(f=>files.includes(f)||(!needsBase||snapshot.hitterFG?.includes(f))&&
         snapshot.peerAssets?.[role]?.includes(f)))throw Error("Missing role");
       if(new Set(files).size!==files.length)throw Error("Duplicate comparison download");
-      records[0].extra=files.filter(f=>!expected.includes(f)).length;
+      records[0].extra=files.filter(f=>!allowed.has(f)).length;
+      records[0].transfer=peers().reduce((sum,r)=>sum+r.encodedBodySize,0);
       if(!reference&&records[0].extra)throw Error("Unrelated role loaded "+JSON.stringify({role,first,expected,files}));
       return records;
     },{role,reference,firstPage,readMs,hitterFirst});
@@ -207,11 +221,11 @@ async function compare(slow,hitterFirst){
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
       throughRich:detailed.map(x=>x.elapsed),
-      ...(role==="Hitter"?{remainingDownload:detailed.map(x=>x.remainingDownload),
-        afterDownload:detailed.map(x=>x.afterDownload)}:{}),
+      remainingDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.remainingDownload),
+      afterDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.afterDownload),
       sequence:subset.map(r=>r.rest.at(-1).elapsed),
       dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
-      bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
+      transfer:subset.map(r=>r.first.transfer),bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
       fullyLoaded:subset.flatMap(r=>r.rest.filter(x=>x.remainingDownload===0).map(x=>x.ready)),
       firstSync:subset.map(r=>r.first.sync),
       frames:subset.map(r=>r.first.frames),preview:subset.map(r=>r.first.visible),complete:subset.map(r=>r.first.ready),

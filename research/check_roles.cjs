@@ -15,6 +15,8 @@ async function sample(browser,role,full){
     await page.waitForSelector("body.ready #list .line");
     await page.selectOption("#marketRegion","domestic");
     const index=await page.evaluate(async({role,full})=>{
+      // Exercise role packs directly. check_reports covers winner files.
+      for(const leader of marketLeaders.values())delete leader.path;
       if(full){
         // Independent oracle. Reconstruct ordinary records from the same file
         // so a column-index error cannot appear on both sides of this replay.

@@ -4,17 +4,17 @@
 
 ## Current release · December 20
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 62](https://github.com/TeranUpchurch/BaseballTrends/pull/62)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 63](https://github.com/TeranUpchurch/BaseballTrends/pull/63)
 
-Release 62 (1ed73b1) serves the December 20 snapshot (22:22 UTC) with [column-based hitter comparisons](docs/refinement.md#reading-hitter-percentiles-from-columns). Reused the completed capture. Live checks passed for all 17 startup files, four comparison files, both team indexes, private paths, 23 views, 75 sort combinations and five widths.
+Release 63 (6475076) serves the December 20 snapshot (22:22 UTC). It adds [lossless rates and indexed raw lookups](docs/refinement.md#lossless-hitter-rates-and-indexed-lookups) to [release 62](https://github.com/TeranUpchurch/BaseballTrends/pull/62). Both deployments reused the completed capture. Live checks passed for all 17 startup files, four comparison files, both team indexes, private paths, 23 views, 75 sort combinations and five widths.
 
 1. **Refresh timing remains open.** December 20 wake task last run 06:50:50 Pacific, result 267014 (terminated). No verified resume. The 07:00 refresh began at 14:22:07, staged 30 clubs by 14:24:55, captured by 14:26:37 and matched the public marker by 14:28:20. Check the next trigger, resume and publication independently.
 2. **Prospective evaluation.** 90 free agents, 662 trade candidates, 30 teams and six private versions. 11 international signings with none pending. Compared dated captures. Both removed packages were December 19, 2025 trades that aged out of the 365-day feed. All 118 remain in yesterday's archive. Grade only eligible outcomes.
-3. **Mobile reports.** Live simulated first/repeat medians in ms were 989/51 for a light hitter, 1231/78 for a starter and 1679/133 for a reliever. Keep these separate from full hitter switching and physical device timings.
+3. **Mobile reports.** Release 62 live simulated first/repeat medians in ms were 989/51 for a light hitter, 1231/78 for a starter and 1679/133 for a reliever. Keep these separate from full hitter switching and physical device timings.
 
-## Current work on dev
+## Verification and next work
 
-The release candidate reduces hitter transfers and ranking memory. Chrome, Firefox and WebKit each matched 601 report panels and similarity rankings, 18,030 team scores and 545 previews. Role-specific links, Back, offline retry, custom weights, CSV, corrupt files and rapid selections passed. Forecast models and the daily schedule are unchanged.
+Release 63 reduces hitter transfers and ranking memory. The public 390 px replay opened 447, 48 and 447 metrics, matched board scores and fetched the supplemental file once. Desktop and mobile navigation, startup retry, scrolling and daily accuracy passed. Chrome, Firefox and WebKit each matched 601 report panels and similarity rankings, 18,030 team scores and 545 previews. Role-specific links, Back, offline retry, custom weights, CSV, corrupt files and rapid selections passed. Forecast models and the daily schedule are unchanged.
 
 ### Mobile report switching
 
@@ -51,7 +51,16 @@ The release candidate reduces hitter transfers and ranking memory. Chrome, Firef
 - [x] Added timestamp-only [wake checkpoints](docs/launch.md#morning-refresh-timing) to distinguish a terminated hold from a late dispatch. Verified the one-second hold and local write on Windows. No task registration changes.
 - [x] [24 paired-build mobile sessions](docs/refinement.md#december-20-switch-timing) with equal HTTP delivery. Six-player medians fell in all four scenarios. At 2 Mbps after a light hitter, the detailed tap fell from 2,371 to 2,119 ms, including 1,652 ms of download. Opening a detailed report first improved at 10 Mbps from 1,261 to 1,111 ms.
 - [x] Six further 10 Mbps pairs with no other suites running reversed the light-first slowdown. Completed first reports improved 561 → 546 ms, switches with no download 69 → 63 ms, detailed taps 777 → 656 ms. The initial preview still took longer (77 → 94 ms).
-- [ ] Profile the first two frames on physical phone hardware. Check repeat tails and forced raw expansion. Preserve Data Saver and avoid unrelated downloads. Next network experiment should test a small exact report against the full supplemental transfer and include fallback bytes.
+- [x] Prototyped one exact winner file per detailed MLB hitter. Chrome matched all 55 reports. The 2 Mbps first detailed switch after a light hitter dropped from 2,127 to 299 ms, but separate requests increased median later taps from 123 to 275 ms. Do not ship that variant.
+- [x] [Batched reports](docs/refinement.md#exact-mobile-hitter-reports) on dev. The three-per-file prototype cut 2 Mbps outstanding response time from 1,651 to 392 ms. Crossing a file boundary still slowed repeat taps. Switched to synchronous cache hits and up to six adjacent winners per request, targeting 165 KB raw per batch. The December 20 export has 19 files covering 62 MLB hitters. Startup cost +348 gzip bytes.
+- [x] On the default six-hitter sequence, 50,061 versus 631,695 comparison bytes (92% less). Four 10 Mbps pairs opened the first detailed report in 333 vs 832 ms. Later taps were 24 vs 21 ms. In two 2 Mbps pairs the first light report took 444 vs 1,323 ms and the next detailed hitter required no additional download. Results are specific to this ordering and snapshot.
+- [x] All 62 default MLB hitter reports matched the full browser scorer in Chrome, Firefox and WebKit, including raw and percentile display, acquisition comparison and top-ten rankings. Verified synchronous cached selection, stale response protection, corrupt-file fallback, failed advanced evidence, retry and custom scoring. The new race check starts in a fresh browser context with a bounded wait.
+- [x] Extended the dev report exporter to starters and relievers with separate recent-acquisition cohorts and role-specific batches. Chrome matched 62 hitters, 26 starters and 59 relievers against the full scorer. December 20 now has 35 report files and 17 startup scripts (+353 gzip bytes over the hitter-only build).
+- [x] Removed the unnecessary full comparison download for domestic market sorting. [Browsing replay](docs/refinement.md#pitcher-reports-and-market-browsing) verified 20 sorted and filtered results, 441 shuffled selections and on-demand advanced evidence. Collected JS memory measured 40.30, 31.73 and 31.60 MB after successive passes on the final build. Custom settings still use the full model.
+- [x] [Pitcher timing](docs/refinement.md#pitcher-switch-timing) at 10 Mbps. Up to five pitchers per file lowered median cold completion from 765 to 422 ms for starters and 1,139 to 391 ms for relievers. The ten-player sequence improved for both. Median later taps were 7–8 ms slower.
+- [x] Two 2 Mbps pairs per pitching role. Median first completion fell from 2,991 to 594 ms for starters and from 4,176 to 647 ms for relievers. Ten-player sequences fell from 3,809 to 2,022 ms and 5,163 to 2,133 ms. All 147 reports, 75 sorts, 23 pages at five widths and peer retries passed Chrome, Firefox and WebKit. On December 20 the next scheduled wake was still ahead.
+- [ ] Address batch-boundary waits on repeat selections. Check date-to-date batch variation and whether advanced-first visitors could avoid fetching both assets. Separate first paint, full completion and retained memory in future tests.
+- [ ] Profile the first two frames on physical phone hardware. Check repeat tails and forced raw expansion. Preserve Data Saver and avoid unrelated downloads.
 - [ ] Verify December 21 wake, scheduled dispatch and archive independently. Confirm a sleep boundary before claiming a successful resume.
 
 ## Research record

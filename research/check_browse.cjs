@@ -1,0 +1,104 @@
+"use strict";
+// Loopback only. Measure what a sorted board, random switches and a deeper
+// comparison actually cost. Never store the roster or the test inputs.
+const assert=require("node:assert/strict");
+const launch=require("./qa_browser.cjs"),base=process.env.BT_TEST_BASE;
+assert.equal(new URL(base).hostname,"127.0.0.1");
+assert.equal(process.env.BT_TEST_BROWSER,"chrome");
+(async()=>{
+  const browser=await launch();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(base+"#market");
+    await page.waitForSelector("body.ready #list .line");
+    const cdp=await page.context().newCDPSession(page);
+    const sample=async()=>{
+      await cdp.send("HeapProfiler.collectGarbage");
+      const {usedSize,backingStorageSize=0}=await cdp.send("Runtime.getHeapUsage");
+      return usedSize+backingStorageSize;
+    };
+    // Capture each ordered board once with the export, then with full evidence.
+    const boards=async()=>page.evaluate(()=>{
+      const result={};
+      const change=(key,value)=>{
+        $(key).value=value;
+        $(key).dispatchEvent(new Event("change",{bubbles:true}));
+      };
+      const record=()=>lastRows.map(r=>[profileKey(r.player),r.org,r.score]);
+      for(const option of [...$("sort").options]){
+        change("sort",option.value);
+        if(!lastRows.length)throw Error("Empty "+option.value);
+        result[option.value]=record();
+      }
+      change("sort","name");
+      // A player's name is a deterministic filter even if the roster changes.
+      $("filter").value=players.find(p=>p.free&&p.level==="MLB"&&p.discoverable!==false).name;
+      $("filter").dispatchEvent(new Event("input",{bubbles:true}));
+      result.filtered=record();
+      if(!result.filtered.length||result.filtered.length>=result.name.length)throw Error("Filter did not narrow the board");
+      $("filter").value="";
+      $("filter").dispatchEvent(new Event("input",{bubbles:true}));
+      change("sort","fit");
+      return result;
+    });
+    const baseline=await boards();
+    const transfers=()=>page.evaluate(()=>{
+      const resources=performance.getEntriesByType("resource");
+      const total=prefix=>resources.filter(r=>r.name.includes("/data-"+prefix+"-")&&r.transferSize>0)
+        .reduce((sum,r)=>sum+r.encodedBodySize,0);
+      return {reports:total("report"),peers:total("peers")};
+    });
+    assert.deepEqual(await transfers(),{reports:0,peers:0});
+    const order=await page.evaluate(()=>{
+      performance.setResourceTimingBufferSize(2000);
+      $("pageSize").value="all";
+      $("pageSize").dispatchEvent(new Event("change",{bubbles:true}));
+      let seed=231;
+      const rows=lastRows.map((r,i)=>reportPath(r)?{i,role:r.player.role,path:reportPath(r)}:null).filter(Boolean);
+      for(let j=rows.length-1;j>0;j--){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const k=seed%(j+1);
+        [rows[k],rows[j]]=[rows[j],rows[k]];
+      }
+      return rows;
+    });
+    const roles=["Starter","Reliever","Hitter"];
+    const heap=[await sample()];
+    for(let round=0;round<3;round++){
+      const indices=order.map(r=>r.i);
+      if(round===1)indices.reverse();
+      await page.evaluate(async indices=>{
+        for(const i of indices){
+          chosen=i;
+          await showDetail();
+          const row=lastRows[i];
+          if(!snapshot.peerAssets?.[row.player.role]||reportRequests.size>3||
+             !$("detailTabs").childElementCount||$("name").textContent!==row.player.name||
+             $("scoreDial").firstChild.textContent!==row.score.toFixed(1))throw Error("Incorrect shuffled selection "+i);
+        }
+      },indices);
+      heap.push(await sample());
+      console.log("Shuffled",round+1,order.length,"selections",await transfers());
+    }
+    console.log("Collected JS heap and backing storage bytes",heap);
+    assert.equal((await transfers()).peers,0);
+    for(const role of roles){
+      const row=order.find(r=>r.role===role);
+      assert(row,role);
+      await page.evaluate(async i=>{chosen=i;await showDetail()},row.i);
+      const prior=await transfers();
+      await page.locator("#detailTabs button").filter({hasText:"All metrics"}).click();
+      await page.waitForFunction(role=>!snapshot.peerAssets?.[role]&&document.querySelector(".metricExplorer"),role);
+      const delta=(await transfers()).peers-prior.peers;
+      assert(delta>0);
+      console.log(role,"advanced bytes",delta);
+      await page.locator("#detailTabs button").filter({hasText:/^Fit$/}).click();
+    }
+    await page.evaluate(()=>{marketLeaders.clear();render()});
+    assert.deepEqual(await boards(),baseline);
+    assert.deepEqual(errors,[]);
+    console.log(Object.keys(baseline).length,"sorted and filtered boards matched full scoring");
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
