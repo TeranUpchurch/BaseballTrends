@@ -8,6 +8,42 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
 (async()=>{
   const browser=await launch();
   try{
+    // Use independent pages so a lazy comparison download cannot mask a
+    // missing raw filter field. Check all winners and one target club.
+    async function skillBoards(full){
+      const board=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+      try{
+        const files=[],errors=[];
+        board.on("request",r=>{if(r.url().includes("/data-peers-"))files.push(r.url())});
+        board.on("pageerror",e=>errors.push(e.message));
+        await board.goto(base+"#market");
+        await board.waitForSelector("body.ready #list .line");
+        if(full)await board.evaluate(async()=>{await loadPeers();marketLeaders.clear();render()});
+        const result={};
+        const skills=await board.locator("#marketSkill option").evaluateAll(opts=>opts.map(o=>o.value).filter(Boolean));
+        assert(skills.includes("barrelSearch"));
+        for(const target of ["","136"]){
+          await board.selectOption("#target",target);
+          await board.waitForSelector(".work:not([aria-busy])");
+          for(const key of skills){
+            await board.selectOption("#marketSkill",key);
+            await board.waitForSelector(".work:not([aria-busy])");
+            result[target+"/"+key]=await board.evaluate(key=>{
+              if(activeSkill()?.[0]!==key)throw Error("Inactive skill "+key);
+              return lastRows.map(r=>[profileKey(r.player),r.org,r.score]);
+            },key);
+          }
+        }
+        assert(result["/barrelSearch"].length);
+        if(!full)assert.deepEqual(files,[]);
+        else assert(files.length);
+        assert.deepEqual(errors,[]);
+        return result;
+      }finally{await board.close()}
+    }
+    const skills=await skillBoards(false);
+    assert.deepEqual(skills,await skillBoards(true));
+    console.log(Object.keys(skills).length,"skill boards matched without comparison downloads");
     const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));

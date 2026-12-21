@@ -4,15 +4,13 @@
 
 ## Current release · December 21
 
-[Live market](https://baseballtrends.pages.dev/#market) | [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) | [Team directory](https://baseballtrends.pages.dev/teams) | [Release 65](https://github.com/TeranUpchurch/BaseballTrends/pull/65)
+[Live market](https://baseballtrends.pages.dev/#market) | [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) | [Team directory](https://baseballtrends.pages.dev/teams)
 
-[Release 66](https://github.com/TeranUpchurch/BaseballTrends/pull/66) (ff94d1d) is active on the publisher. Verification tools and documentation changed, with no new site assets. The morning check matched the December 21 archive and public marker, and all 147 live reports passed the exhaustive check. December 22 is the next scheduled run.
-
-Release 65 (299a4dd) remains the public UI. The winning club's [All metrics comparison](docs/refinement.md#advanced-comparisons-on-the-market) reuses the Fit report. Other teams, Trends and custom scoring retain full evidence. Sequential browsing can load one upcoming same-role file early. Forecasts and scheduling are unchanged.
+[Release 67](https://github.com/TeranUpchurch/BaseballTrends/pull/67) (6bf9089) is live. The [mobile All metrics table](docs/refinement.md#mobile-all-metrics-layout) reuses existing cells for unit switches and cached rows for filtering and sorting. Release 66 morning diagnostics remain active. Release 65 winning-club comparisons use the Fit report, with full evidence available for other clubs, Trends and custom scoring.
 
 1. **Morning refresh.** December 20's wake task terminated and the refresh ran late. On December 21 the hold ran 06:50:03 to 07:24:59 Pacific with a checkpoint at 07:00:00. Staging was visible at 07:02:16, the marker was dated 07:03:01, all 30 clubs were staged by 07:04:37 and archive files were updated by 07:05:28. The public marker matched. These times establish the sequence, not the exact scheduler start or publication time. No resume event was recorded.
 2. **Prospective evaluation.** Reused the verified capture for release. 90 free agents, 662 trade candidates, 30 teams, six private models, 7,839 offer profiles and 116 packages. All 11 tracked international events reconciled. Four KBO players moved from pending to signed, reducing international availability from 11 to seven. All 201 affiliates accounted for.
-3. **Live verification.** All 147 reports across 37 files matched their manifest. Both club indexes, 17 startup scripts, four comparison files, security headers and private path checks passed. At 390 px all three roles opened the winning club's All metrics without downloading peers. Public navigation passed 23 pages, 75 sorts and five widths, including startup recovery and daily accuracy checks.
+3. **Live verification.** All 147 reports across 37 files matched their manifest. Both club indexes, 17 startup scripts, four comparison files, security headers and private path checks passed. At 390 px, live starter, reliever and hitter tables showed 484, 395 and 49 stats respectively. All three matched their original markup after changing order, entering and clearing an empty search and switching units. No peers downloaded. Public navigation passed 23 pages, 75 sorts and five widths, including startup recovery and daily accuracy checks.
 
 ## Verification and next work
 
@@ -71,7 +69,11 @@ Release 65 (299a4dd) remains the public UI. The winning club's [All metrics comp
 - [ ] Check real devices before broadening early downloads. Measure how often visitors finish the next file only with privacy-preserving aggregate evidence.
 - [x] [All metrics experiment](docs/refinement.md#mobile-all-metrics-layout) on dev compared nine large reports against #66. Exact panel output matched. Raw switch median fell from 262 to 211 ms, clear from 215 to 194 ms, sort from 236 to 222 ms. Opening was 15 ms slower and typing 2 ms slower at the median. Dropped an offscreen layout that omitted accessible rows.
 - [x] Repeated without concurrent browser suites. Median open changed 315 to 300 ms, type 42 to 39 ms, clear 243 to 215 ms, sort 264 to 243 ms and switch 271 to 236 ms. Search p90 fell 285 to 72 ms. Clear p90 rose 264 to 284 ms. First-open improvement remains uncertain. Chrome, Firefox and WebKit matched all 147 reports and passed touch checks.
-- [ ] Check another dated snapshot before releasing the mobile table changes. Prioritize first open, clear-search tails and physical screen-reader coverage.
+- [ ] Release 67 shipped at the owner's request after repeating December 21 tests. Check the December 22 snapshot when available. Prioritize first open, clear-search tails and physical screen-reader coverage.
+- [x] Skills on the default domestic free-agent market use raw fields already in the export. On dev, all 20 filtered boards (ten skills, best club and one selected target) matched full scores with no comparison-file requests. The UI smoke test now waits through loading before comparing the Power bats board with the finder.
+- [x] [Smaller opening files](docs/refinement.md#cold-market-report-downloads) tested on 60 ten-player journeys. All 147 reports agreed. On a ready board at 2 Mbps median first completion improved by 133 to 145 ms. At 10 Mbps relievers regressed on both cold and ready boards. Kept the split in QA only. Default export retains 37 files.
+- [x] Added and ran a separate trace pass. One 2 Mbps reliever trial spent 295 ms after the synchronous detail function returned. At 10 Mbps both first completions were within 3 ms in that trace. The delay varies substantially.
+- [ ] Separate frame scheduling, scroll alignment and visibility checks from DOM readiness. Compare the first two frames on a second roster before considering an export change.
 - [ ] Profile the first two frames on physical phone hardware. Check repeat tails and forced raw expansion. Preserve Data Saver and avoid unrelated downloads.
 - [x] December 21 wake checkpoints, morning staging and archive verified independently. Resume from sleep remains unverified.
 

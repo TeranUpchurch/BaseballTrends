@@ -60,12 +60,16 @@ const launch=require("./qa_browser.cjs");
     await page.fill("#maxAav","10");
     await page.locator("#maxAav").blur();
     await page.selectOption("#sort","affordable");
+    await page.waitForSelector(".work:not([aria-busy]) #list .line");
     assert(await page.evaluate(()=>lastRows.every(({player:p},i,rows)=>
       p.role==="Starter"&&p.projection?.aav<=10000000&&
       (!i||p.projection.aav>=rows[i-1].player.projection.aav))));
     await page.click("#clearFilters");
     if(await page.locator(".filters").evaluate(el=>el.open))await page.click(".filters summary");
     await page.selectOption("#marketSkill","barrelSearch");
+    // Skill filters can load additional comparisons. An empty array while
+    // the board is busy would pass every() and hide the timing mistake.
+    await page.waitForSelector(".work:not([aria-busy]) #list .line");
     const powerBats=await page.evaluate(()=>lastRows.map(row=>row.player.name).sort());
     assert(await page.evaluate(()=>lastRows.every(({player:p})=>p.free&&p.role==="Hitter"&&
       finderValue(p,"track:quality:2","raw",p.role)>=10&&finderValue(p,"track:quality:1","raw",p.role)>=45)));
