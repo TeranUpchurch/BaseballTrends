@@ -13,7 +13,8 @@ const wide=vm.runInContext("WideFit",scope);
 const clubs=Object.keys(snapshot.orgs).map(Number),rows=[],byRole=new Map();
 // A default Fit panel needs aggregates, never a copy of every peer record.
 const reports=[];
-const recentByRole=new Map();
+const recentByRole=new Map(),seasonByRole=new Map();
+const model=vm.runInContext("FitModel",scope);
 const moves=snapshot.dates?.length&&vm.runInContext("TransactionModel",scope)
   .create(snapshot).acquisitionFilter(snapshot.dates.at(-1),"180",true);
 function report(index,leader,matches){
@@ -21,6 +22,7 @@ function report(index,leader,matches){
   if(!recentByRole.has(p.role)){
     const pool=snapshot.players.filter(q=>q.role===p.role);
     recentByRole.set(p.role,wide.index(pool,q=>moves(q).map(m=>m.org)));
+    seasonByRole.set(p.role,model.buildGroups(pool,p.role,"season"));
   }
   const recent=wide.match(p,org,wide.forPlayer(recentByRole.get(p.role),p,"complete",false),{});
   const members=players.filter(q=>q.role===p.role&&q.id!==p.id&&ids.has(q.id))
@@ -38,7 +40,23 @@ function report(index,leader,matches){
     if(!n)throw Error("Missing report evidence");
     return [key,category,rank,leader.average[i],leader.counts[i],sum/n,lo,hi];
   });
-  return {index,org,score:leader.score,count:leader.count,ids:[...ids],metrics,
+  const seasonIds=seasonByRole.get(p.role).get(org)?.ids;
+  const peers=snapshot.players.filter(q=>q.role===p.role&&q.id!==p.id&&seasonIds?.has(q.id));
+  const fit=new Map(metrics.map(m=>[m[0],m]));
+  const differences=[];
+  for(const key of scope.metricKeys(p)){
+    const m=fit.get(key),{rank,mean,n,rawCount,stats}=scope.metricEvidence(p,key,peers);
+    if(!m||m[2]!==rank||m[3]!==mean||m[4]!==n||n!==rawCount||stats.club===null){
+      differences.push([key,rank,mean,n,stats.club,rawCount]);
+    }else if(m[5]!==stats.club){
+      // Different contributor orders can change the last bits of a mean.
+      // Preserve those bits without repeating the whole comparison.
+      const delta=stats.club-m[5];
+      if(m[5]+delta===stats.club)m.push(delta);
+      else differences.push([key,rank,mean,n,stats.club,rawCount]);
+    }
+  }
+  return {index,org,score:leader.score,count:leader.count,ids:[...ids],metrics,differences,
     recent:recent&&{score:recent.score,size:recent.size},
     scores:matches.filter(Boolean).map(m=>[m.org,m.score])};
 }

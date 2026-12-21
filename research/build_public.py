@@ -331,7 +331,7 @@ def market_index(snapshot, output=None):
             for report in batch:
                 leader = by_index[report["index"]]
                 if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
-                        or set(report) != {"index","org","score","count","ids","metrics","recent","scores"}):
+                        or set(report) != {"index","org","score","count","ids","metrics","differences","recent","scores"}):
                     raise ValueError("Invalid market report")
                 if len(leader) == 3:
                     leader.append(None)
