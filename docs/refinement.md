@@ -615,3 +615,39 @@ On a 390 by 844 Chrome viewport, the December 21 roster included 10,144 domestic
 | Entire market report set | 2,008,130 | 2,008,048 |
 
 Run the Chrome browse suite against the dated publisher candidate. The check compares the exact multiset of transferred paths after each pass to the unique report files on the board. A duplicate transfer fails even if another file was skipped. Across 441 selections (seeded shuffle, reverse, replay), each of 37 files transferred once. Post-collection JS heap plus backing storage was 40.37, 40.68 and 40.51 MB. These are samples after collection, not peak process memory. Winning-club All metrics added zero comparison bytes. Switching clubs added 606,433 bytes for starters, 810,423 for relievers and 631,695 for hitters. Loopback cache reuse cannot establish real phone frame times or how often readers abandon the next file.
+
+### Mobile All metrics layout
+
+The first prototype reused row nodes across searches and sorts. In a 390 by 844 Chrome viewport at 4x CPU slowdown, median synchronous sorting fell from 42 to 19 ms. Two-frame sorting still took 228 ms versus 263 ms. This suggested that rebuilding elements was only part of the cost.
+
+Two offscreen layout experiments were rejected. One split the table into 24-row groups but skipped no groups in Chrome. A block layout did skip rendering, yet only 73 of 481 rows appeared in the Chrome accessibility tree on an isolated reproduction. Explicit ARIA roles still exposed only 97. Keep a single native table. A native moveBefore prototype cut sorting work but did not improve two-frame sorting (228 to 236 ms), so it was dropped too.
+
+The candidate keeps a single native table and reuses normalized search strings and at most one rendered row per metric. Changing clubs discards rows. Changing units updates the text in visible cells, and filtered rows update when they reappear. Sorting reorders existing nodes. Adjacent cells use zero spacing with separate borders. No scoring or download policy changes.
+
+To reproduce, set `BT_PANEL_REFERENCE=fd8ce64` and run `python -B research/qa_site.py --candidate <publisher> --browser chrome --suite metricstime` from dev. The loopback test serves the previous metrics script and stylesheet against the same snapshot in base, candidate, candidate, base order. It chooses three large reports per role. It compares full panel markup, including the empty result, raw values and reversed sorts. It checks clearing and restoring the club separately. Timings begin after the Fit report is ready and end after two animation frames. They exclude network latency, device input delay and first-page startup.
+
+December 21 results on a shared host, in ms. Each cell gives the median and 90th percentile across all three roles. These are short simulations with background load, so small changes can be noise.
+
+| Action | Observations per build | #66 | Candidate |
+| --- | ---: | ---: | ---: |
+| Open All metrics | 18 | 272 / 362 | 287 / 342 |
+| Type in search | 72 | 39 / 257 | 41 / 64 |
+| Clear search | 18 | 215 / 263 | 194 / 214 |
+| Sort | 90 | 236 / 305 | 222 / 285 |
+| Switch units | 36 | 262 / 303 | 211 / 244 |
+
+The largest reports had 473 to 577 metrics. All paired markup matched. Chrome exposed 474 accessible rows including the header for the final 473-stat report in each pass. A real screen reader and a physical phone remain separate checks. Median initial opening and typing were slightly slower in this run. Avoid claiming faster first paint. Check the next dated roster before release.
+
+Isolated repeat with no concurrent project tests. Same roster, throttling and paired order.
+
+| Action | #66 median / p90 (ms) | Candidate median / p90 (ms) |
+| --- | ---: | ---: |
+| Open All metrics | 315 / 382 | 300 / 380 |
+| Type in search | 42 / 285 | 39 / 72 |
+| Clear search | 243 / 264 | 215 / 284 |
+| Sort | 264 / 326 | 243 / 310 |
+| Switch units | 271 / 383 | 236 / 331 |
+
+Only the slower search keystrokes showed a large consistent gain. Median clear, sort and unit changes improved in both runs. Clear p90 worsened on repeat. The sign of the small opening and typing median changes reversed. Treat these as diagnostic observations on this snapshot.
+
+The reports and reporttouch suites passed in Chrome, Firefox and WebKit. All 147 reports matched full scoring. The 577-row report preserved its original markup after filtering, changing units, clearing and sorting. Sampled rows near the top, middle and end aligned with their headers at 320, 390, 768 and 1,280 px. Touch cases included portrait, landscape, reduced motion, combined pools and team targets.

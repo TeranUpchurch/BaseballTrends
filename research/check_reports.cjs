@@ -103,7 +103,8 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const menu=page.locator(".metricTools select").first();
     const winner=await menu.inputValue();
     await menu.selectOption("");
-    assert.equal(await page.locator(".metricTable tbody tr:first-child td:nth-child(3) small").textContent(),"n=0");
+    const clearedCounts=await page.locator(".metricTable tbody td:nth-child(3) small").allTextContents();
+    assert(clearedCounts.length&&clearedCounts.every(label=>label==="n=0"),"Residual club samples after clearing");
     await menu.selectOption(winner);
     assert.equal(files.length,beforeClear);
     const [first,second,other]=await page.evaluate(()=>entries.filter(([id])=>+id!==lastRows[chosen].org)
@@ -195,6 +196,62 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       return {saver,hidden,queued,stale,warmed:reportRequests.has(next)};
     });
     assert.deepEqual(policy,{saver:0,hidden:0,queued:1,stale:false,warmed:true});
+    await page.close();
+    await start();
+    const count=await page.evaluate(async()=>{
+      const options=lastRows.map((row,i)=>({i,n:reportPath(row)?metricKeys(row.player).length:0}));
+      const largest=options.sort((a,b)=>b.n-a.n)[0];
+      chosen=largest.i;
+      await showDetail();
+      [...$("detailTabs").children].find(t=>t.textContent==="All metrics").click();
+      return largest.n;
+    });
+    const table=page.locator(".metricTable");
+    assert(count>100);
+    const initial=await table.innerHTML();
+    const order=page.locator(".metricTools select").last();
+    const input=page.locator(".metricTools input");
+    await order.selectOption("alpha");
+    assert.notEqual(await table.innerHTML(),initial);
+    await input.fill(await table.locator("tbody th").first().evaluate(th=>th.firstChild.textContent.slice(0,2)));
+    const filtered=await table.innerHTML();
+    const units=page.locator(".metricExplorer .measureSwitch button");
+    await units.last().click();
+    await input.clear();
+    assert.equal(await table.locator("tbody th small").evaluateAll(notes=>notes.every(n=>n.textContent.startsWith("Percentile "))),true);
+    await units.first().click();
+    await input.fill(await table.locator("tbody th").first().evaluate(th=>th.firstChild.textContent.slice(0,2)));
+    assert.equal(await table.innerHTML(),filtered);
+    await order.selectOption("far");
+    await order.selectOption("alpha");
+    assert.equal(await table.innerHTML(),filtered);
+    await input.fill("zzz-no-stat");
+    assert.equal(await table.count(),0);
+    await input.clear();
+    await order.selectOption("original");
+    assert.equal(await table.innerHTML(),initial);
+    for(const width of [320,390,768,1280]){
+      await page.setViewportSize({width,height:844});
+      assert.equal(await table.getByRole("row").count(),count+1);
+      await table.evaluate(async table=>{
+        const frame=()=>new Promise(done=>requestAnimationFrame(done));
+        const header=table.rows[0],rows=table.rows;
+        for(const i of [1,24,25,Math.floor(rows.length/2),rows.length-1,1]){
+          const row=rows[i];
+          row.scrollIntoView({block:"center",behavior:"instant"});
+          await frame();await frame();
+          const rect=row.getBoundingClientRect();
+          if(rect.bottom<=0||rect.top>=innerHeight||rect.left< -1||rect.right>innerWidth+1)
+            throw Error("Unreachable metric "+i+" at "+innerWidth);
+          for(const cell of row.cells){
+            const col=header.cells[cell.cellIndex];
+            if(Math.abs(cell.getBoundingClientRect().left-col.getBoundingClientRect().left)>1)
+              throw Error("Misaligned metric "+i+" at "+innerWidth);
+          }
+        }
+      });
+    }
+    console.log(count,"metrics reachable and aligned across four widths");
     assert.deepEqual(errors,[]);
     console.log("Delayed selection and invalid report fallback passed");
   }finally{await browser.close()}

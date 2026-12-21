@@ -373,7 +373,7 @@ nav a[aria-current=page]:after{background:var(--tone)}
 .metricTools select,.metricTools input{padding-block:7px;font-size:.84rem;min-height:38px}
 .metricExplorer>small{display:block;margin:12px 0 4px}
 .metricExplorer>p{font-size:.79rem;line-height:1.5}
-.profileBody table.metricTable{table-layout:fixed;margin:10px 0}
+.profileBody table.metricTable{table-layout:fixed;margin:10px 0;border-collapse:separate;border-spacing:0}
 .profileBody .metricTable th:first-child{width:40%;overflow-wrap:anywhere}
 .metricTable thead th{position:sticky;top:0;z-index:2;background:var(--surface);box-shadow:inset 0 -1px var(--rule)}
 .profileBody .metricTable td{overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
