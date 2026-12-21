@@ -651,3 +651,49 @@ Isolated repeat with no concurrent project tests. Same roster, throttling and pa
 Only the slower search keystrokes showed a large consistent gain. Median clear, sort and unit changes improved in both runs. Clear p90 worsened on repeat. The sign of the small opening and typing median changes reversed. Treat these as diagnostic observations on this snapshot.
 
 The reports and reporttouch suites passed in Chrome, Firefox and WebKit. All 147 reports matched full scoring. The 577-row report preserved its original markup after filtering, changing units, clearing and sorting. Sampled rows near the top, middle and end aligned with their headers at 320, 390, 768 and 1,280 px. Touch cases included portrait, landscape, reduced motion, combined pools and team targets.
+
+### Cold market report downloads
+
+Release 67 reused the December 21 archive. A second December 21 export is a same-day replication, not an independent roster date. The publisher's next scheduled snapshot is December 22.
+
+**Hypothesis.** Grouping adjacent winners saves round trips, but the first tap can bring down a half page of unused reports. Test splitting the highest-ranked file for each role into two ordered parts only when the original file contains at least four reports and is at least 100,000 bytes before compression. This size guard is an experimental choice. Both parts retain at least two reports so existing sequential reading can work. Keep later batches, role separation, the three-file memory bound, Data Saver policy, scores and fallback behavior unchanged.
+
+Set `BT_OPENING_PAIR=1`, `BT_FIRST_PAGE=1`, `BT_SWITCH_ROUNDS=2` and `BT_READ_MS=350`. Run `python -B research/qa_site.py --candidate <publisher> --browser chrome --suite switchtime`. Both exports use the same roster. The control disables only the first-file split. Every indexed report must agree before browsing. Each pair opens the same ten players with a role filter applied, alternating order. Chrome runs at 390 by 844, 6x CPU slowdown with 2 Mbps and 180 ms latency, then 4x at 10 Mbps and 100 ms. For a separate ready-board test set `BT_READY_BOARD=1` to apply throttling after page load and allow 500 ms settling time. Each trial still opens a cold report. Neither test represents physical phone data.
+
+| First role file | #67 gzip bytes | Split gzip bytes | Players before / after |
+| --- | ---: | ---: | ---: |
+| Hitter | 52,251 | 6,379 | 6 / 3 |
+| Starter | 48,410 | 11,372 | 5 / 2 |
+| Reliever | 76,974 | 27,035 | 5 / 2 |
+
+All 147 reports matched. First-file savings depend on the order in the current roster. The first three hitters have particularly light reports. Across all 441 shuffled selections, 37 files became 40, local gzip transfer increased from 2,008,048 to 2,009,390 bytes and repeat passes added no transfers. Startup data increased 25 gzip bytes. The paired comparison measures tapping the leading players, not arbitrary searches.
+
+**Skill filter regression.** On the live market, select a target and Starters, clear budget filters, then pick Power bats and immediately compare against the header's free agent barrels query. The test sometimes captured an empty list during a comparison request. An empty array passed the predicate. Wait for a populated board without aria-busy before comparing. Domestic free agents already carry raw tracking and FanGraphs values. Removing the redundant skill-only load gave identical ordered IDs, clubs and scores for ten presets across the best club and a specific club with no peer requests on mobile. Signed, international, custom and unindexed pools retain their existing safeguards.
+
+**Cold page.** Two matched pairs per role and speed. Median ms from tapping the first visible player until Fit tabs appear. The ten-player total includes reading intervals and returning to the list. Other verification tasks shared this host, so these small samples are noisy.
+
+| Mbps | Role | First #67 / split | Ten #67 / split | Repeat p90 #67 / split |
+| --- | --- | ---: | ---: | ---: |
+| 2 | Hitter | 633 / 490 | 9,499 / 9,042 | 230 / 160 |
+| 2 | Starter | 472 / 687 | 9,404 / 7,329 | 166 / 132 |
+| 2 | Reliever | 638 / 521 | 7,933 / 7,133 | 123 / 145 |
+| 10 | Hitter | 416 / 554 | 6,658 / 6,291 | 54 / 57 |
+| 10 | Starter | 394 / 391 | 6,356 / 6,299 | 60 / 59 |
+| 10 | Reliever | 408 / 478 | 6,476 / 5,973 | 59 / 50 |
+
+No extra role downloads or obscured names. A shorter transfer did not guarantee a faster first report. For example, at 2 Mbps the starter file finished 133 ms earlier at the median but the time from response to completed report grew by 347 ms. The two split runs took 947 and 426 ms overall. That difference warrants a separate test after startup.
+
+**Ready board.** Three fresh pairs per role and speed with `BT_SWITCH_ROUNDS=3` and `BT_READY_BOARD=1`. The role-filtered board was already present. Times below are ms. No obscured names or unrelated role requests.
+
+| Mbps | Role | First #67 / split | Ten #67 / split | Repeat p90 #67 / split |
+| --- | --- | ---: | ---: | ---: |
+| 2 | Hitter | 535 / 390 | 8,753 / 8,448 | 112 / 136 |
+| 2 | Starter | 545 / 412 | 8,793 / 8,404 | 165 / 158 |
+| 2 | Reliever | 644 / 505 | 9,166 / 8,069 | 121 / 123 |
+| 10 | Hitter | 422 / 397 | 7,075 / 6,167 | 51 / 56 |
+| 10 | Starter | 402 / 385 | 6,411 / 6,267 | 53 / 58 |
+| 10 | Reliever | 370 / 540 | 6,439 / 6,080 | 51 / 70 |
+
+**Decision.** Keep the split exclusively in the loopback QA exporter. Despite better ten-player medians and much smaller first files, both tests regressed the 10 Mbps reliever first tap. Even when settled, that file finished 26 ms earlier but response-to-ready time increased from 186 to 393 ms. These are small paired trials. Use `BT_TRACE_REPORT=1` for a diagnostic pass to distinguish delay before hashing, hash, parsing, individual report decoding, rendering and the wait for a frame. Spans can overlap. Do not add them or interpret them as exclusive CPU usage. The ordinary exporter and browser cache policy remain unchanged.
+
+**Trace follow-up.** One additional ready-board pair for each role and speed reproduced a long delay with the split reliever at 2 Mbps. In that trial 376 ms elapsed after response, including 17 ms of report decoding and 41 ms of synchronous detail rendering. The remaining interval after the render function returned was 295 ms, versus 1 ms for the control. At 10 Mbps the two reliever completions were nearly tied (351 vs 354 ms). The post-render intervals were 88 and 154 ms respectively. This measurement includes the harness waiting for animation frames, checking the name is visible and observing tab readiness. It is not paint time. Next capture separate DOM mutation, layout, frame and visibility timestamps, including a physical device when available, before changing the exporter or focus handling.

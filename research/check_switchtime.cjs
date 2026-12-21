@@ -19,7 +19,10 @@ const plain=process.env.BT_PLAIN_HITTERS==="1";
 const reports=process.env.BT_REPORT_PAIR==="1";
 const warm=process.env.BT_WARM_PAIR==="1";
 if(reports)assert(!plain&&!old&&!rates);
-const paired=plain||old||rates||reports;
+const opening=process.env.BT_OPENING_PAIR==="1";
+const settled=opening&&process.env.BT_READY_BOARD==="1";
+if(opening)assert(!plain&&!old&&!rates&&!reports);
+const paired=plain||old||rates||reports||opening;
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
 assert(Number.isInteger(rounds)&&rounds>0&&rounds<=100);
 const slow=process.env.BT_SLOW==="1";
@@ -33,7 +36,7 @@ assert(["","rich","light"].includes(hitterFirst));
 const matrix=plain||process.env.BT_HITTER_MATRIX==="1";
 const pitchers=process.env.BT_PITCHER_PAIR==="1";
 if(pitchers)assert(reports&&firstPage&&!matrix&&!hitterFirst);
-const roles=pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const roles=opening?["Hitter","Starter","Reliever"]:pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -59,14 +62,22 @@ async function trial(role,reference,slow,hitterFirst){
       return reference&&(!ranksOnly||file==="metrics.js")?route.fulfill({body:old[file],contentType}):route.continue();
     });
     const cdp=await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate",{rate:slow?6:4});
-    await cdp.send("Network.enable");
-    await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
-      downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
-    await page.goto(base+((plain||rates)&&reference?"plain/":"")+"#market");
+    async function throttle(){
+      await cdp.send("Emulation.setCPUThrottlingRate",{rate:slow?6:4});
+      await cdp.send("Network.enable");
+      await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
+        downloadThroughput:(slow?2000000:10000000)/8,uploadThroughput:2000000/8});
+    }
+    if(!settled)await throttle();
+    await page.goto(base+((plain||rates||opening)&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,compareData?6:5);
-    if(pitchers)await page.selectOption("#rolePick",role);
+    if(pitchers||opening)await page.selectOption("#rolePick",role);
+    // Isolate a cold report on an already usable board from page startup.
+    if(settled){
+      await throttle();
+      await page.waitForTimeout(500);
+    }
     if(warm&&reference)await page.evaluate(()=>{warmNextFile=()=>{}});
     else if(reports&&reference)await page.evaluate(()=>{for(const leader of marketLeaders.values())delete leader.path});
     // Local diagnostic only. Nested spans overlap, so never add their totals.
@@ -84,6 +95,7 @@ async function trial(role,reference,slow,hitterFirst){
       }
       crypto.subtle.digest=measure("hash",crypto.subtle.digest);
       JSON.parse=measure("parse",JSON.parse);
+      if(typeof decodeReport==="function")decodeReport=measure("report",decodeReport);
       applyPeerMetrics=measure("apply",applyPeerMetrics);
       unpackOffsets=measure("decode",unpackOffsets);
       // Measure only the synchronous render, excluding the pending fetch.
@@ -159,6 +171,13 @@ async function trial(role,reference,slow,hitterFirst){
         const responseEnd=Math.max(start,...peers().filter(r=>(path&&r.name.endsWith("/"+path))||(role==="Hitter"?snapshot.hitterFG:expected)?.some(
           file=>r.name.endsWith("/"+file))).map(r=>r.responseEnd));
         const spans={};
+        if(window.reportSpans&&path&&responseEnd>start){
+          // Time awaiting a callback or a frame is elapsed time, not decoder CPU.
+          const hash=window.reportSpans.find(s=>s.name==="hash"&&s.start>=start);
+          const render=window.reportSpans.find(s=>s.name==="detail"&&s.start>=start);
+          if(hash)spans.beforeHash=Math.max(0,hash.start-responseEnd);
+          if(render)spans.afterRender=Math.max(0,end-render.end);
+        }
         for(const span of window.reportSpans||[]){
           if(span.end<=responseEnd||span.start>=end)continue;
           const duration=Math.min(end,span.end)-Math.max(responseEnd,span.start);
@@ -216,8 +235,9 @@ async function compare(slow,hitterFirst){
   for(const role of roles)for(const ref of paired?[true,false]:[false]){
     const subset=results.filter(r=>r.role===role&&r.reference===ref);
     const detailed=subset.map(r=>[r.first,...r.rest].find(x=>x.rich)).filter(Boolean);
-    if(process.env.BT_TRACE_REPORT==="1")for(const row of detailed){
-      console.log("Post-response spans",JSON.stringify({total:row.afterDownload,...row.spans},(_,v)=>
+    const traces=opening?subset.map(r=>r.first):detailed;
+    if(process.env.BT_TRACE_REPORT==="1")for(const row of traces){
+      console.log("Post-response spans",role,ref?"base":"new",JSON.stringify({total:row.afterDownload,...row.spans},(_,v)=>
         typeof v==="number"?Math.round(v):v));
     }
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
@@ -238,6 +258,14 @@ async function compare(slow,hitterFirst){
   }
 }
 (async()=>{
+  if(opening){
+    assert(firstPage);
+    for(const constrained of [true,false]){
+      console.log(settled?"Ready board":"Cold page",constrained?"2 Mbps":"10 Mbps");
+      await compare(constrained,"");
+    }
+    return;
+  }
   if(!matrix||hitterFirst)return compare(slow,hitterFirst);
   for(const constrained of [true,false])for(const first of ["light","rich"]){
     console.log("Hitter sequence",constrained?"2 Mbps":"10 Mbps",first);

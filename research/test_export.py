@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import build_public
 import pages
+import qa_site
 
 
 def export_fixture():
@@ -71,6 +72,27 @@ class ExportTest(unittest.TestCase):
         for index, *_, path in leaders:
             self.assertIn(index, [r["index"] for r in json.loads(output[path])])
             self.assertLessEqual(len(output[path]), 165_000)
+
+    def test_only_large_first_batch_splits_without_reordering(self):
+        sample = export_fixture()
+        sample["players"] = [dict(sample["players"][0], free=True, id=i) for i in range(12)]
+        clubs = sorted(map(int, sample["orgs"]))
+        rows = [[i, 111, [70+i]*len(clubs), []] for i in range(12)]
+        reports = [dict(index=i, org=111, score=70+i, count=500, ids=[1,2,3], differences=[],
+                        metrics=[["fg:AVG","overall",20,30,3,.2,.1,.4]]*500,
+                        recent=None, scores=[[111,70+i]]) for i in range(12)]
+        output = {}
+        with patch("build_public.subprocess.check_output",
+                   return_value=json.dumps(dict(clubs=clubs, rows=rows, reports=reports))):
+            leaders, _ = qa_site.split_market_index(sample, output)
+        batches = sorted((json.loads(raw) for raw in output.values()), key=lambda batch: -batch[0]["score"])
+        self.assertEqual([len(batch) for batch in batches], [3, 3, 6])
+        self.assertEqual([r for batch in batches for r in batch], reports[::-1])
+        for index, *_, path in leaders:
+            self.assertIn(reports[index], json.loads(output[path]))
+        for n, size, lengths in [(3, 200_000, [3]), (4, 99_999, [4]), (4, 100_000, [2,2]), (5, 180_000, [2,3])]:
+            with self.subTest(n=n, size=size):
+                self.assertEqual(list(map(len, qa_site.opening_parts(reports[:n], size))), lengths)
 
     def test_pitcher_reports_keep_roles_separate_across_a_two_way_id(self):
         sample = export_fixture()
