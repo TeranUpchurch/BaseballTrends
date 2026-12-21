@@ -11,6 +11,29 @@ import prospective
 import verify_daily as check
 
 
+class WakeEvidence(unittest.TestCase):
+    def test_hold_requires_ordered_same_day_checkpoints(self):
+        from datetime import datetime
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "wake").mkdir()
+            for day, offset in (("2026-12-21", "-08:00"), ("2026-07-01", "-07:00")):
+                now = datetime.fromisoformat(day + "T08:00:00" + offset)
+                path = root / "wake" / (day + ".log")
+                def status():
+                    return check.wake_window(root, now)["status"]
+                self.assertEqual(status(), "no log")
+                lines = [day + "T" + t + ".1234567" + offset + " " + event for t, event in
+                         [("06:50:03", "started"), ("06:50:04", "held"),
+                          ("07:00:00", "dispatch-window"), ("07:24:59", "released")]]
+                for entries, expected in [(lines, "held across 07:00"), (lines[:-1], "incomplete or unexpected sequence"),
+                                          (lines[::-1], "invalid log"), (["bad"], "invalid log"),
+                                          ([s.replace("T07:00", "T06:59") for s in lines], "outside window"),
+                                          ([s.replace("released", "failed") for s in lines], "failed")]:
+                    path.write_text(chr(10).join(entries), encoding="utf-8-sig")
+                    self.assertEqual(status(), expected)
+
+
 class DailyHealth(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -76,16 +99,17 @@ class DailyHealth(unittest.TestCase):
     @patch("verify_daily.shadow.load_day", return_value=True)
     @patch("verify_daily.arrivals.expected_ledger", return_value=None)
     def test_pending_dispatch_confined_to_morning_diagnostic(self, expected, load):
-        from datetime import date, timedelta
+        from datetime import datetime, timedelta
         self.archive()
-        day = date.fromisoformat(self.day)
-        with patch.object(check, "pacific_today", return_value=day + timedelta(days=1)):
+        day = datetime.fromisoformat(self.day).replace(hour=6, minute=59, second=59)
+        with patch.object(check, "pacific_now", return_value=day + timedelta(days=1)):
             with self.assertRaisesRegex(ValueError, "Database"):
                 check.run(self.root)
             result = check.run(self.root, before_dispatch=True)
             self.assertIn("Pending", result["schedule"])
             self.assertEqual(result["day"], self.day)
-        with patch.object(check, "pacific_today", return_value=day + timedelta(days=2)):
-            with self.assertRaisesRegex(ValueError, "Database"):
-                check.run(self.root, before_dispatch=True)
+        for delay in (timedelta(days=1, seconds=1), timedelta(days=1, hours=6), timedelta(days=2)):
+            with self.subTest(delay=delay), patch.object(check, "pacific_now", return_value=day + delay):
+                with self.assertRaisesRegex(ValueError, "Database"):
+                    check.run(self.root, before_dispatch=True)
         self.assertNotIn("schedule", check.run(self.root, before_dispatch=True))

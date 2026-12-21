@@ -604,3 +604,14 @@ The report suite hashes both unrounded evidence and rendered raw and percentile 
 After two successive taps on adjacent rows from one loaded file, the market can request the next visible same-role file during idle time. It requires Fit order, an available network preference API and idle callback, and an active visible page with Data Saver off. A superseded selection cancels queued work. The cache remains bounded to three batches and a failed early request can be retried by a selection.
 
 Set `BT_WARM_PAIR=1` alongside the pitcher comparison settings above, with `BT_SLOW=1`, `BT_SWITCH_ROUNDS=2` and `BT_READ_MS=350`. Both versions use the same new report files. The reference disables only the early request. The median of the longest later tap in each ten-player session fell from 554 to 201 ms for starters and 481 to 122 ms for relievers. Median later taps moved from 21 to 28 ms and 25 to 17 ms respectively. Both versions fetched 131,963 bytes for the ten starters and 137,944 bytes for the ten relievers. These runs finish the whole page. Someone who stops reading just before crossing a boundary may download one unused file. The small simulated sample cannot establish how frequently that happens.
+
+### December 21 repeat browsing
+
+On a 390 by 844 Chrome viewport, the December 21 roster included 10,144 domestic profiles, 765 international profiles and 4,264 transactions. The independent scorer matched raw and percentile reports for 62 hitters, 26 starters and 59 relievers. All 20 filtered and sorted boards matched full scoring.
+
+| Local gzip bytes | December 20 | December 21 |
+| --- | ---: | ---: |
+| Startup data | 1,693,926 | 1,687,555 |
+| Entire market report set | 2,008,130 | 2,008,048 |
+
+Run the Chrome browse suite against the dated publisher candidate. The check compares the exact multiset of transferred paths after each pass to the unique report files on the board. A duplicate transfer fails even if another file was skipped. Across 441 selections (seeded shuffle, reverse, replay), each of 37 files transferred once. Post-collection JS heap plus backing storage was 40.37, 40.68 and 40.51 MB. These are samples after collection, not peak process memory. Winning-club All metrics added zero comparison bytes. Switching clubs added 606,433 bytes for starters, 810,423 for relievers and 631,695 for hitters. Loopback cache reuse cannot establish real phone frame times or how often readers abandon the next file.

@@ -66,6 +66,8 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
     });
     const roles=["Starter","Reliever","Hitter"];
     const heap=[await sample()];
+    const expectedFiles=[...new Set(order.map(row=>new URL(row.path,base).href))].sort();
+    assert(expectedFiles.length>0,"No market reports exercised");
     for(let round=0;round<3;round++){
       const indices=order.map(r=>r.i);
       if(round===1)indices.reverse();
@@ -80,7 +82,12 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
         }
       },indices);
       heap.push(await sample());
-      console.log("Shuffled",round+1,order.length,"selections",await transfers());
+      // Cached reads are allowed. A second network transfer, even of a single
+      // earlier batch after the in-memory cache evicts it, is a regression.
+      const downloaded=await page.evaluate(()=>performance.getEntriesByType("resource")
+        .filter(r=>r.name.includes("/data-report-")&&r.transferSize>0).map(r=>r.name).sort());
+      assert.deepEqual(downloaded,expectedFiles,"Expected one transfer per report file through pass "+(round+1));
+      console.log("Shuffled",round+1,order.length,"selections",downloaded.length,"files",await transfers());
     }
     console.log("Collected JS heap and backing storage bytes",heap);
     assert.equal((await transfers()).peers,0);
