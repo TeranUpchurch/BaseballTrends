@@ -59,7 +59,7 @@ class ExportTest(unittest.TestCase):
         sample["players"] = [dict(sample["players"][0], free=True, id=i) for i in range(9)]
         clubs = sorted(map(int, sample["orgs"]))
         rows = [[i, 111, [70+i]*len(clubs), []] for i in range(9)]
-        reports = [dict(index=i, org=111, score=70+i, count=1, ids=[1,2,3],
+        reports = [dict(index=i, org=111, score=70+i, count=1, ids=[1,2,3], differences=[],
                         metrics=[["fg:AVG","overall",20,30,3,.2,.1,.4]]*(3000 if i<3 else 1),
                         recent=None, scores=[[111,70+i]]) for i in range(9)]
         output = {}
@@ -98,6 +98,22 @@ class ExportTest(unittest.TestCase):
                 self.assertEqual(report["recent"]["size"], 3)
                 self.assertEqual(next(m for m in report["metrics"] if m[0] == "fg:WAR")[5], mean)
 
+    def test_all_metrics_keeps_undercovered_fields_out_of_fit(self):
+        sample = export_fixture()
+        base = dict(sample["players"][0], name="Example", bio={}, values=[0.5], ranks=[60],
+                    members=[None], fg={"WAR": 2})
+        sample["players"] = [dict(base, free=True)]
+        for i in range(3):
+            sample["players"].append(dict(base, id=2+i, members=[111],
+                                          fg={"WAR": i} if i else {}))
+        output = {}
+        build_public.market_index(sample, output)
+        report, = json.loads(next(iter(output.values())))
+        self.assertNotIn("fg:WAR", [m[0] for m in report["metrics"]])
+        key, rank, mean, n, club, count = next(m for m in report["differences"] if m[0] == "fg:WAR")
+        self.assertIsNotNone(rank)
+        self.assertEqual((mean,n,club,count), (None,2,None,2))
+
     def test_hitter_report_uses_only_measured_peers_and_recent_moves(self):
         sample = export_fixture()
         base = dict(sample["players"][0], name="Example", bio={}, values=[0.5], ranks=[60],
@@ -119,7 +135,7 @@ class ExportTest(unittest.TestCase):
         item = next(m for m in report["metrics"] if m[0] == "fg:AVG")
         self.assertEqual(item[4], 4)
         self.assertAlmostEqual(item[5], .45)
-        self.assertEqual(item[6:], [.3,.6])
+        self.assertEqual(item[6:8], [.3,.6])
 
     def test_market_highlights_allow_only_two_qualified_categories(self):
         sample = export_fixture()

@@ -1308,12 +1308,15 @@ function render(){
   legend.lastElementChild.textContent=combinedMode?"Model share":view==="roster"?"Select to preview":"Percentile fit · 0–100";
 
   const fragment=document.createDocumentFragment();
+  let previousTap=-1;
   lastRows.slice(start,start+size).forEach((row,i)=>{
 
     const p=row.player;
     const line=button("",()=>{
       rememberPick(row);
       chosen=start+i;showDetail();countActivity("profile");
+      if(previousTap>=0&&chosen===previousTap+1&&i+1<size)warmNextFile(chosen);
+      previousTap=chosen;
       if(window.matchMedia("(max-width:850px), (max-height:599px)").matches){
         focusReportTarget($("inspect"),"start");
       }
@@ -1494,13 +1497,6 @@ function comparisonHeader(row){
 }
 
 let showRaw=preference("bt.comparison")==="stats";
-function compareValues(player,values,nearest){
-  if(!values.length)return {club:null,gap:null};
-  const club=values.reduce((sum,v)=>sum+v,0)/values.length;
-  const gap=!Number.isFinite(player)?null:nearest?
-    values.reduce((s,v)=>s+Math.abs(v-player),0)/values.length:Math.abs(player-club);
-  return {club,gap};
-}
 function comparisonValue(v,unit,gap=false){
   if(!Number.isFinite(v))return "—";
   if(unit==="%"&&gap)return (100*v).toFixed(1)+" pp";
@@ -1809,28 +1805,43 @@ function reportPath(row){
   if(row.expand&&leader?.path&&leader.org===row.org&&leader.score===row.score&&
      defaultMarket()&&$("window").value==="180"&&!signing(p))return leader.path;
 }
+function reportEvidence(report){
+  if(report.cachedEvidence)return report.cachedEvidence;
+  const evidence=new Map();
+  const add=(key,rank,mean,n,club,rawCount)=>{
+    const value=statValue(report.player,key);
+    const gap=Number.isFinite(rank)&&mean!==null?Math.abs(rank-mean):null;
+    const stats={club,gap:club===null?null:Math.abs(value-club)};
+    evidence.set(key,{rank,mean,n,gap,stats,rawCount});
+  };
+  report.columns.forEach(({key,rank},i)=>{
+    const n=report.counts[i];
+    const [club,,,delta=0]=report.bounds[i];
+    add(key,rank,report.average[i],n,club+delta,n);
+  });
+  for(const fields of report.differences)add(...fields);
+  report.cachedEvidence=evidence;
+  return evidence;
+}
 function decodeReport(row,asset){
   const {index,org,score,ids,count,metrics,recent,scores}=asset,player=row.player;
   if(snapshot.players[index]!==player||row.org!==org||row.score!==score||
      !metrics.length||metrics.length>count||!scores.some(([id,v])=>id===org&&v===score))
     throw Error("Invalid report");
   const columns=[],average=[],gaps=[],counts=[],bounds=[],data={ranks:[],values:[]};
-  for(const [key,category,rank,mean,n,club,lo,hi] of metrics){
+  for(const [key,category,rank,mean,n,club,lo,hi,delta=0] of metrics){
     const value=statValue(player,key);
-    if(![rank,mean,n,club,lo,hi,value].every(Number.isFinite)||n<3||!WideFit.labels[category])
+    if(![rank,mean,n,club,lo,hi,value,delta].every(Number.isFinite)||n<3||!WideFit.labels[category])
       throw Error("Invalid report metric");
     columns.push({key,rank,category});
     average.push(mean);gaps.push(Math.abs(rank-mean));counts.push(n);
-    bounds.push([club,lo,hi]);data.ranks.push(rank);data.values.push(value);
+    bounds.push([club,lo,hi,delta]);data.ranks.push(rank);data.values.push(value);
   }
-  return {player,org,score,columns,average,gaps,counts,count,bounds,data,recent,
+  return {player,org,score,columns,average,gaps,counts,count,bounds,data,recent,differences:asset.differences,
     ids:new Set(ids),size:ids.length,scores:scores.map(([org,score])=>({player,org,score})).sort(byScore)};
 }
 const reportRequests=new Map();
-function openReport(row,path){
-  const intent=peerIntent;
-  $("peerStatus").textContent="Loading comparison stats…";
-  $("peerStatus").hidden=false;
+function requestReports(path){
   if(!reportRequests.has(path)){
     const job=readAsset(path,2500).then(batch=>{
       if(!Array.isArray(batch)||!batch.length||batch.length>6)throw Error("Invalid report batch");
@@ -1846,15 +1857,42 @@ function openReport(row,path){
     if(reportRequests.size>3)reportRequests.delete(reportRequests.keys().next().value);
   }
   const request=reportRequests.get(path);
-  const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
-  return Promise.resolve(request).then(reports=>{
+  if(request instanceof Map)return Promise.resolve(request);
+  return request.then(reports=>{
     if(reportRequests.get(path)===request)reportRequests.set(path,reports);
+    return reports;
+  },error=>{
+    if(reportRequests.get(path)===request)reportRequests.delete(path);
+    throw error;
+  });
+}
+// Two adjacent taps in the same batch indicate sequential reading. Only
+// cross one file boundary on this page, in the same role, while idle.
+function warmNextFile(index){
+  if(!window.requestIdleCallback||document.hidden||!navigator.connection||
+     navigator.connection.saveData||$("sort").value!=="fit")return;
+  const [before,row,next]=lastRows.slice(index-1,index+2);
+  if(!next||row.player.role!==next.player.role||!snapshot.peerAssets?.[row.player.role])return;
+  const current=reportPath(row),path=reportPath(next);
+  if(!current||current!==reportPath(before)||!(reportRequests.get(current) instanceof Map)||
+     !path||reportRequests.has(path))return;
+  const intent=peerIntent;
+  requestIdleCallback(()=>{
+    if(intent!==peerIntent||document.hidden||navigator.connection?.saveData||reportRequests.has(path))return;
+    requestReports(path).catch(()=>{}); // Foreground selection retries.
+  });
+}
+function openReport(row,path){
+  const intent=peerIntent;
+  $("peerStatus").textContent="Loading comparison stats…";
+  $("peerStatus").hidden=false;
+  const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
+  return requestReports(path).then(reports=>{
     if(intent!==peerIntent)return;
     const report=reports.get(row.player);
     if(!report)return fallback();
     showDetail(report);
   },()=>{
-    if(reportRequests.get(path)===request)reportRequests.delete(path);
     if(intent===peerIntent)return fallback();
   });
 }
@@ -1868,7 +1906,7 @@ function showDetail(prepared){
     defaultMarket()&&snapshot.hitterFG?.length&&!hasFanGraphs(selected.player);
   const pending=!prepared&&selected&&peerPaths(selected.player.role,skipFG).length;
   const panel=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
-  const path=pending&&!["All metrics","Trends"].includes(panel)&&reportPath(selected);
+  const path=pending&&panel!=="Trends"&&reportPath(selected);
   // A fulfilled batch can paint synchronously, skipping the temporary preview.
   const cached=path&&reportRequests.get(path);
   if(cached instanceof Map)prepared=cached.get(selected.player);
@@ -2041,7 +2079,8 @@ function showDetail(prepared){
       // A later tab selection supersedes a pending load or Retry.
       peerIntent++;
       $("peerStatus").hidden=true;
-      if(snapshot.peerAssets?.[p.role]&&["All metrics","Trends"].includes(panes[index][0]))
+      const label=panes[index][0];
+      if(snapshot.peerAssets?.[p.role]&&(label==="Trends"||label==="All metrics"&&!prepared.differences))
         return withPeers(()=>choose(index),p.role);
     }
     rememberPanel(panes[index][0]);

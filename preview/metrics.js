@@ -137,7 +137,29 @@ function metricPeers(p,row,club){
   }
   return ids?snapshot.players.filter(q=>q.role===p.role&&q.id!==p.id&&ids.has(q.id)):[];
 }
-function metricRows(p,peers){
+function compareValues(player,values,nearest){
+  if(!values.length)return {club:null,gap:null};
+  const club=values.reduce((sum,v)=>sum+v,0)/values.length;
+  const gap=!Number.isFinite(player)?null:nearest?
+    values.reduce((s,v)=>s+Math.abs(v-player),0)/values.length:Math.abs(player-club);
+  return {club,gap};
+}
+// Fit uses measured contributors. All metrics uses ranked season peers,
+// and includes fields that did not qualify for the Fit score.
+function metricEvidence(p,key,peers,nearest=false){
+  const read=statReader(key),percentile=rankReader(key);
+  const value=read(p),rank=percentile(p);
+  const ranks=[],values=[];
+  for(const q of peers){
+    const other=percentile(q),stat=read(q);
+    if(Number.isFinite(other))ranks.push(other);
+    if(Number.isFinite(stat)&&(Number.isFinite(other)||!Number.isFinite(rank)))values.push(stat);
+  }
+  const {club:mean,gap}=compareValues(rank,ranks.length>=3?ranks:[],nearest);
+  const stats=compareValues(value,values.length>=3?values:[],nearest);
+  return {rank,mean,n:ranks.length,gap,stats,rawCount:values.length};
+}
+function metricRows(p,peers,evidence){
   return metricKeys(p).map(key=>{
     const [kind,group,i]=key.split(":");
     const name=statTitle(key,p.role);
@@ -145,17 +167,8 @@ function metricRows(p,peers){
     const source=kind==="track"?((p.tracking?.[group]?.n||statcastGroups[group])?"Statcast":"Profiles"):label;
     const value=statValue(p,key);
     const raw=key==="stats:inningsPitched"?p.stats.inningsPitched:rawFmt(value,metricUnit(key,p.role));
-    const rank=metricRank(p,key);
-    const ranks=[],values=[];
-    for(const q of peers){
-      const other=metricRank(q,key),stat=statValue(q,key);
-      if(Number.isFinite(other))ranks.push(other);
-      if(Number.isFinite(stat)&&(Number.isFinite(other)||!Number.isFinite(rank)))values.push(stat);
-    }
-    const nearest=$("basis").value==="neighbors";
-    const {club:mean,gap}=compareValues(rank,ranks.length>=3?ranks:[],nearest);
-    const stats=compareValues(value,values.length>=3?values:[],nearest);
-    return {key,name,source,label,raw,rank,mean,n:ranks.length,gap,stats,rawCount:values.length,
+    const detail=evidence?evidence.get(key):metricEvidence(p,key,peers,$("basis").value==="neighbors");
+    return {key,name,source,label,raw,...detail,
       unit:metricUnit(key,p.role),sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
   });
 }
@@ -214,11 +227,18 @@ function allMetrics(p,row){
     }
     results.append(table);
   }
+  let previousClub;
   function load(){
+    previousClub=org.value;
     const basis=$("basis").value==="neighbors"?"Nearest players":$("basis").value==="acquisitions"?"Acquisitions · "+windowLabel(org.value):"Overall system";
     context.textContent=basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
       (row?.transaction?" · before "+row.transaction.date:" · "+snapshot.dates[dateIndex]);
-    metrics=metricRows(p,metricPeers(p,row,Number(org.value)));
+    const club=Number(org.value);
+    const evidence=row?.differences&&(!club||club===row.org)&&reportEvidence(row);
+    metrics=metricRows(p,evidence?null:metricPeers(p,row,club),evidence);
+    if(evidence&&!club)for(const m of metrics){
+      m.mean=m.gap=null;m.n=m.rawCount=0;m.stats={club:null,gap:null};
+    }
     const groups=new Map(metrics.filter(m=>m.key.startsWith("track:")).map(m=>[m.label,StatPicker.category(m.key)]));
     const sources=[...new Set(metrics.map(m=>m.source))];
     choices=[["","All metrics","Sources"],...sources.map(s=>[s,s,"Sources"]),
@@ -226,7 +246,16 @@ function allMetrics(p,row){
     group.showChoice(choices.find(([k])=>k===selectedGroup)[1]);
     if(format.childElementCount)display();
   }
-  org.onchange=load;
+  org.onchange=()=>{
+    if(!row?.differences||!snapshot.peerAssets?.[p.role])return load();
+    // A selector change must never relabel the old team's numbers.
+    const requested=org.value;
+    org.value=previousClub;
+    peerIntent++;
+    $("peerStatus").hidden=true;
+    if(!requested||Number(requested)===row.org){org.value=requested;return load()}
+    withPeers(()=>{org.value=requested;load()},p.role);
+  };
   search.oninput=order.onchange=display;
   load();
   comparisonSwitch(format,()=>{

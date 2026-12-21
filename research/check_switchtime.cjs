@@ -17,6 +17,7 @@ const old=!rates&&revision&&Object.fromEntries([...(compareData?["data.js"]:[]),
 ]));
 const plain=process.env.BT_PLAIN_HITTERS==="1";
 const reports=process.env.BT_REPORT_PAIR==="1";
+const warm=process.env.BT_WARM_PAIR==="1";
 if(reports)assert(!plain&&!old&&!rates);
 const paired=plain||old||rates||reports;
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||3);
@@ -66,7 +67,8 @@ async function trial(role,reference,slow,hitterFirst){
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,compareData?6:5);
     if(pitchers)await page.selectOption("#rolePick",role);
-    if(reports&&reference)await page.evaluate(()=>{for(const leader of marketLeaders.values())delete leader.path});
+    if(warm&&reference)await page.evaluate(()=>{warmNextFile=()=>{}});
+    else if(reports&&reference)await page.evaluate(()=>{for(const leader of marketLeaders.values())delete leader.path});
     // Local diagnostic only. Nested spans overlap, so never add their totals.
     if(process.env.BT_TRACE_REPORT==="1")await page.evaluate(()=>{
       const spans=window.reportSpans=[];
@@ -225,6 +227,7 @@ async function compare(slow,hitterFirst){
       afterDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.afterDownload),
       sequence:subset.map(r=>r.rest.at(-1).elapsed),
       dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
+      worstRepeat:subset.map(r=>Math.max(...r.rest.map(x=>x.ready))),
       transfer:subset.map(r=>r.first.transfer),bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
       fullyLoaded:subset.flatMap(r=>r.rest.filter(x=>x.remainingDownload===0).map(x=>x.ready)),
       firstSync:subset.map(r=>r.first.sync),

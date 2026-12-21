@@ -44,6 +44,23 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
           b.click();
           output.push(root.innerHTML);
         }
+        [...$("detailTabs").children].find(t=>t.textContent==="All metrics").click();
+        const explorer=root.querySelector(".metricExplorer");
+        // Compare every numeric cell before formatting as well as the rendered UI.
+        const row=lastRows[i],p=row.player;
+        if(snapshot.peerAssets?.[p.role]){
+          const reports=reportRequests.get(reportPath(row));
+          const data=reportEvidence(reports.get(p));
+          output.push(JSON.stringify(metricKeys(p).map(k=>data.get(k))));
+        }else{
+          const peers=metricPeers(p,row,row.org);
+          output.push(JSON.stringify(metricKeys(p).map(k=>metricEvidence(p,k,peers))));
+        }
+        if(!explorer)throw Error("Missing instant metrics");
+        for(const b of explorer.querySelectorAll(".measureSwitch button")){
+          b.click();
+          output.push(explorer.querySelector(".metricTable").innerHTML);
+        }
         for(const label of ["Stats","Bio & pay"]){
           [...$("detailTabs").children].find(t=>t.textContent===label).click();
           output.push(root.innerHTML);
@@ -81,7 +98,40 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await tab(/^Fit$/);
     assert(await page.locator("#peerStatus").isHidden());
     await tab("All metrics");
+    assert(await page.evaluate(()=>!!snapshot.peerAssets?.[lastRows[chosen].player.role]));
+    const beforeClear=files.length;
+    const menu=page.locator(".metricTools select").first();
+    const winner=await menu.inputValue();
+    await menu.selectOption("");
+    assert.equal(await page.locator(".metricTable tbody tr:first-child td:nth-child(3) small").textContent(),"n=0");
+    await menu.selectOption(winner);
+    assert.equal(files.length,beforeClear);
+    const [first,second,other]=await page.evaluate(()=>entries.filter(([id])=>+id!==lastRows[chosen].org)
+      .slice(0,3).map(([id])=>String(id)));
+    // Keep the original label while loading, switch away from the tab,
+    // then make two competing choices before the response arrives.
+    let unlock;
+    const delayed=new Promise(resolve=>unlock=resolve);
+    await page.route("**/data-peers-*.json",async route=>{
+      await delayed;
+      await route.continue();
+    },{times:1});
+    try{
+      await Promise.all([page.waitForRequest("**/data-peers-*.json",{timeout:10000}),menu.selectOption(first)]);
+      assert.equal(await menu.inputValue(),winner);
+      await tab(/^Fit$/);
+      assert(await page.locator("#peerStatus").isHidden());
+      await tab("All metrics");
+      await menu.selectOption(second);
+      await menu.selectOption(other);
+      assert.equal(await menu.inputValue(),winner);
+    }finally{unlock()}
     await page.waitForFunction(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]&&$("peerStatus").hidden);
+    assert.equal(await menu.inputValue(),other);
+    const displayed=await page.locator(".metricTable").innerHTML();
+    await menu.selectOption(first);
+    await menu.selectOption(other);
+    assert.equal(await page.locator(".metricTable").innerHTML(),displayed,"Stale club data");
     assert.equal(await page.evaluate(()=>$("detailTabs").querySelector('[aria-pressed=true]').textContent),"All metrics");
     await page.evaluate(()=>loadPeers());
     for(const [j,i] of indices.entries())assert.equal(await check(i),expected[j],"Mismatch at "+i);
@@ -112,6 +162,39 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.route("**/data-report-*.json",route=>route.fulfill({body:"{}"}),{times:1});
     assert.equal(await check(broken),expected[indices.indexOf(broken)]);
     assert(await page.evaluate(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]));
+    await page.close();
+    await start();
+    await page.selectOption("#rolePick","Reliever");
+    await page.selectOption("#pageSize","all");
+    const policy=await page.evaluate(async()=>{
+      const i=lastRows.findIndex((r,j)=>j>0&&lastRows[j+1]&&reportPath(r)&&
+        reportPath(r)===reportPath(lastRows[j-1])&&reportPath(lastRows[j+1])&&
+        reportPath(r)!==reportPath(lastRows[j+1]));
+      if(i<1)throw Error("No report boundary");
+      chosen=i;
+      await showDetail();
+      const callbacks=[],connection={saveData:true};
+      Object.defineProperty(navigator,"connection",{value:connection,configurable:true});
+      window.requestIdleCallback=cb=>callbacks.push(cb);
+      warmNextFile(i);
+      const saver=callbacks.length;
+      connection.saveData=false;
+      Object.defineProperty(document,"hidden",{value:true,configurable:true});
+      warmNextFile(i);
+      const hidden=callbacks.length;
+      delete document.hidden;
+      warmNextFile(i);
+      const queued=callbacks.length;
+      const next=reportPath(lastRows[i+1]);
+      peerIntent++;
+      callbacks.shift()();
+      const stale=reportRequests.has(next);
+      warmNextFile(i);
+      callbacks.shift()();
+      await reportRequests.get(next);
+      return {saver,hidden,queued,stale,warmed:reportRequests.has(next)};
+    });
+    assert.deepEqual(policy,{saver:0,hidden:0,queued:1,stale:false,warmed:true});
     assert.deepEqual(errors,[]);
     console.log("Delayed selection and invalid report fallback passed");
   }finally{await browser.close()}

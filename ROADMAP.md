@@ -4,15 +4,17 @@
 
 ## Current release · December 20
 
-[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 63](https://github.com/TeranUpchurch/BaseballTrends/pull/63)
+[Live market](https://baseballtrends.pages.dev/#market) · [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) · [Team directory](https://baseballtrends.pages.dev/teams) · [Release 64](https://github.com/TeranUpchurch/BaseballTrends/pull/64)
 
-Release 63 (6475076) serves the December 20 snapshot (22:22 UTC). It adds [lossless rates and indexed raw lookups](docs/refinement.md#lossless-hitter-rates-and-indexed-lookups) to [release 62](https://github.com/TeranUpchurch/BaseballTrends/pull/62). Both deployments reused the completed capture. Live checks passed for all 17 startup files, four comparison files, both team indexes, private paths, 23 views, 75 sort combinations and five widths.
+Release 64 (fe46fde) is live with [mobile hitter reports](docs/refinement.md#exact-mobile-hitter-reports), [pitcher reports and market sorting](docs/refinement.md#pitcher-reports-and-market-browsing). Reused the verified December 20 capture without recording new forecasts. Public checks passed for 147 report references, both club indexes, 17 startup scripts, four comparison files, cache headers, private paths and the daily marker. Live mobile Chrome opened and revisited each role, sorted by name and fit, verified the selected scores and loaded All metrics. Navigation passed for 23 pages, 75 sorts and five widths.
 
 1. **Refresh timing remains open.** December 20 wake task last run 06:50:50 Pacific, result 267014 (terminated). No verified resume. The 07:00 refresh began at 14:22:07, staged 30 clubs by 14:24:55, captured by 14:26:37 and matched the public marker by 14:28:20. Check the next trigger, resume and publication independently.
 2. **Prospective evaluation.** 90 free agents, 662 trade candidates, 30 teams and six private versions. 11 international signings with none pending. Compared dated captures. Both removed packages were December 19, 2025 trades that aged out of the 365-day feed. All 118 remain in yesterday's archive. Grade only eligible outcomes.
 3. **Mobile reports.** Release 62 live simulated first/repeat medians in ms were 989/51 for a light hitter, 1231/78 for a starter and 1679/133 for a reliever. Keep these separate from full hitter switching and physical device timings.
 
 ## Verification and next work
+
+On dev, the winning club's [All metrics comparison](docs/refinement.md#advanced-comparisons-on-the-market) uses the downloaded Fit report. Other teams, Trends and custom scoring retain full evidence. The first experiment duplicated too much data. Saving only different values reduced the full-market overhead from 17.8% to 5.9% on December 20's snapshot. A sequential reading experiment loads the next report file early at a same-role boundary. No forecast changes.
 
 Release 63 reduces hitter transfers and ranking memory. The public 390 px replay opened 447, 48 and 447 metrics, matched board scores and fetched the supplemental file once. Desktop and mobile navigation, startup retry, scrolling and daily accuracy passed. Chrome, Firefox and WebKit each matched 601 report panels and similarity rankings, 18,030 team scores and 545 previews. Role-specific links, Back, offline retry, custom weights, CSV, corrupt files and rapid selections passed. Forecast models and the daily schedule are unchanged.
 
@@ -59,9 +61,13 @@ Release 63 reduces hitter transfers and ranking memory. The public 390 px replay
 - [x] Removed the unnecessary full comparison download for domestic market sorting. [Browsing replay](docs/refinement.md#pitcher-reports-and-market-browsing) verified 20 sorted and filtered results, 441 shuffled selections and on-demand advanced evidence. Collected JS memory measured 40.30, 31.73 and 31.60 MB after successive passes on the final build. Custom settings still use the full model.
 - [x] [Pitcher timing](docs/refinement.md#pitcher-switch-timing) at 10 Mbps. Up to five pitchers per file lowered median cold completion from 765 to 422 ms for starters and 1,139 to 391 ms for relievers. The ten-player sequence improved for both. Median later taps were 7–8 ms slower.
 - [x] Two 2 Mbps pairs per pitching role. Median first completion fell from 2,991 to 594 ms for starters and from 4,176 to 647 ms for relievers. Ten-player sequences fell from 3,809 to 2,022 ms and 5,163 to 2,133 ms. All 147 reports, 75 sorts, 23 pages at five widths and peer retries passed Chrome, Firefox and WebKit. On December 20 the next scheduled wake was still ahead.
-- [ ] Address batch-boundary waits on repeat selections. Check date-to-date batch variation and whether advanced-first visitors could avoid fetching both assets. Separate first paint, full completion and retained memory in future tests.
+- [x] Release 64 merged and deployed (fe46fde). Verified public navigation, desktop and mobile accuracy views, mobile scores for all three roles, access to All metrics and recovery from interrupted startup.
+- [x] Dev advanced-first replay. All metrics for the original winning club needs no full role transfer. Shuffling 147 selections three times transferred 2,008,130 comparison bytes in total with no peer file until the comparison club changed.
+- [x] Tested consecutive taps with 350 ms reading time at 2 Mbps. The median worst repeat fell from 554 to 201 ms for starters and 481 to 122 ms for relievers. If browsing stops at a boundary the next file may be unused. Keep the guardrails and test more days before promotion.
+- [x] Chrome, Firefox and WebKit matched all 147 default All metrics tables before formatting and in both rendered modes. Tested clearing and restoring the club, leaving the tab while loading and making two more choices before releasing the delayed response. The last selection and values won. Data Saver, hidden documents and stale selections suppressed idle work.
+- [ ] Compare file sizes, cache behavior and coverage on another dated snapshot. Check real devices before broadening early downloads. Measure how often visitors finish the next file only with privacy-preserving aggregate evidence.
 - [ ] Profile the first two frames on physical phone hardware. Check repeat tails and forced raw expansion. Preserve Data Saver and avoid unrelated downloads.
-- [ ] Verify December 21 wake, scheduled dispatch and archive independently. Confirm a sleep boundary before claiming a successful resume.
+- [ ] Verify December 21 wake, scheduled dispatch and archive independently. At the post-release check before 07:00 Pacific the December 20 capture was the latest available. Confirm a sleep boundary before claiming a successful resume.
 
 ## Research record
 
