@@ -72,6 +72,32 @@ class ExportTest(unittest.TestCase):
             self.assertIn(index, [r["index"] for r in json.loads(output[path])])
             self.assertLessEqual(len(output[path]), 165_000)
 
+    def test_pitcher_reports_keep_roles_separate_across_a_two_way_id(self):
+        sample = export_fixture()
+        sample["players"] = []
+        for role, org, values in [("Starter", 111, [2,3,4]), ("Reliever", 108, [5,7,9])]:
+            base = dict(role=role, name="Player", bio={}, values=[1.0], level="MLB",
+                        ranks=[60], members=[None], free=True, fg={"WAR": 2})
+            # A traded player may have more than one measured line.
+            sample["players"].extend(dict(base, id=i) for i in range(6))
+            for i, value in enumerate(values, 21):
+                sample["players"].append(dict(base, id=i, members=[org], free=False,
+                                              fg={"WAR": value},
+                                              acquisitions=[dict(org=org,date="2026-12-10")]))
+        files = {}
+        leaders, _ = build_public.market_index(sample, files)
+        self.assertEqual(len(leaders), 12)
+        self.assertEqual(sorted(len(json.loads(raw)) for raw in files.values()), [1,1,5,5])
+        for raw in files.values():
+            batch = json.loads(raw)
+            roles = {sample["players"][r["index"]]["role"] for r in batch}
+            self.assertEqual(len(roles), 1)
+            org, mean = (111, 3) if roles == {"Starter"} else (108, 7)
+            for report in batch:
+                self.assertEqual(report["org"], org)
+                self.assertEqual(report["recent"]["size"], 3)
+                self.assertEqual(next(m for m in report["metrics"] if m[0] == "fg:WAR")[5], mean)
+
     def test_hitter_report_uses_only_measured_peers_and_recent_moves(self):
         sample = export_fixture()
         base = dict(sample["players"][0], name="Example", bio={}, values=[0.5], ranks=[60],

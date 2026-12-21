@@ -60,7 +60,7 @@ def verify_data(chunks, date):
     if reports:
         if any(len(row) != 5 or not isinstance(row[4], str) or not re.fullmatch(r"data-report-[a-f0-9]{12}\.json", row[4])
                for row in reports):
-            raise RuntimeError("Invalid hitter report reference")
+            raise RuntimeError("Invalid market report reference")
         index, org, score, _, path = reports[0]
         batch = json.loads(checked_asset(path, "data-report"))
         if not isinstance(batch, list) or not 1 <= len(batch) <= 6:
@@ -68,7 +68,7 @@ def verify_data(chunks, date):
         matches = [r for r in batch if r.get("index") == index]
         if (len(matches) != 1 or (matches[0]["org"], matches[0]["score"]) != (org, score)
                 or not matches[0]["metrics"]):
-            raise RuntimeError("Mismatched hitter report")
+            raise RuntimeError("Mismatched market report")
         print(f"Verified one detailed report and {len(reports)} report references")
     for key in ("clubFitAsset", "minorFitAsset"):
         clubs, rows = json.loads(checked_asset(meta[key], "data-clubfits"))

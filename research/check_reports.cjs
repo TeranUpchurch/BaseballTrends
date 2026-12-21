@@ -60,7 +60,18 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       showDetail();
       return $("peerStatus").hidden&&$("detailTabs").childElementCount>0;
     },indices.at(-1)));
-    assert.equal(files.length,distinct.length);
+    assert.equal(new Set(files).size,distinct.length);
+    const counts=await page.evaluate(rows=>{
+      const counts={},roles=new Map();
+      for(const i of rows){
+        const row=lastRows[i],role=row.player.role,path=reportPath(row);
+        if(roles.has(path)&&roles.get(path)!==role)throw Error("Mixed roles in a report file");
+        roles.set(path,role);
+        counts[role]=(counts[role]||0)+1;
+      }
+      return counts;
+    },indices);
+    console.log("Verified role boundaries",counts);
     assert(files.every(f=>f.includes("data-report-")));
     // Losing advanced evidence must leave the exact Fit panel usable.
     await page.route("**/data-peers-*.json",route=>route.fulfill({status:503,body:"busy"}),{times:1});
@@ -70,8 +81,9 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await tab(/^Fit$/);
     assert(await page.locator("#peerStatus").isHidden());
     await tab("All metrics");
-    await page.waitForFunction(()=>!snapshot.peerAssets?.Hitter&&$("peerStatus").hidden);
+    await page.waitForFunction(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]&&$("peerStatus").hidden);
     assert.equal(await page.evaluate(()=>$("detailTabs").querySelector('[aria-pressed=true]').textContent),"All metrics");
+    await page.evaluate(()=>loadPeers());
     for(const [j,i] of indices.entries())assert.equal(await check(i),expected[j],"Mismatch at "+i);
     console.log(indices.length,"reports matched full raw and percentile panels, top ten, stats and bio");
     // WebKit can restore the old scroll position on reload and load the first
@@ -99,7 +111,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     assert(await page.evaluate(i=>chosen===i&&$("name").textContent===lastRows[i].player.name,next));
     await page.route("**/data-report-*.json",route=>route.fulfill({body:"{}"}),{times:1});
     assert.equal(await check(broken),expected[indices.indexOf(broken)]);
-    assert(await page.evaluate(()=>!snapshot.peerAssets?.Hitter));
+    assert(await page.evaluate(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]));
     assert.deepEqual(errors,[]);
     console.log("Delayed selection and invalid report fallback passed");
   }finally{await browser.close()}

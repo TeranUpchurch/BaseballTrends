@@ -42,7 +42,7 @@ class PublicDataTests(unittest.TestCase):
         with patch("builtins.print"):
             self.check(marketLeaders=[[3,111,90,None,path]])
         for row in ([3,111,90,None,"../private"], [8,111,90,None,path], [3,111,91,None,path]):
-            with self.assertRaisesRegex(RuntimeError, "hitter report"):
+            with self.assertRaisesRegex(RuntimeError, "market report"):
                 self.check(marketLeaders=[row])
 
     def test_hitter_comparison_subset(self):

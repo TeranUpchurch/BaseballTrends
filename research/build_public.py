@@ -311,14 +311,19 @@ def market_index(snapshot, output=None):
     if output is not None:
         by_index = {row[0]: row for row in leaders}
         # Neighboring winners on the default board share one request.
-        reports = sorted(result.get("reports", []), key=lambda r: -r["score"])
+        def role(report):
+            return payload["players"][report["index"]]["role"]
+
+        reports = sorted(result.get("reports", []), key=lambda r: (role(r), -r["score"]))
         start = 0
         while start < len(reports):
-            # Allow sparse profiles to share a request without doubling the
-            # cost of opening a dense group. Never split an individual hitter.
-            batch = reports[start:start+6]
+            # Five dense pitchers fit half a default page. Sparse hitters
+            # share the smaller budget. Never mix different comparison pools.
+            current = role(reports[start])
+            limit, budget = (6, 165_000) if current == "Hitter" else (5, 280_000)
+            batch = [r for r in reports[start:start+limit] if role(r) == current]
             raw = encoded(batch).encode()
-            while len(batch) > 1 and len(raw) > 165_000:
+            while len(batch) > 1 and len(raw) > budget:
                 batch.pop()
                 raw = encoded(batch).encode()
             start += len(batch)
@@ -327,7 +332,7 @@ def market_index(snapshot, output=None):
                 leader = by_index[report["index"]]
                 if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
                         or set(report) != {"index","org","score","count","ids","metrics","recent","scores"}):
-                    raise ValueError("Invalid hitter report")
+                    raise ValueError("Invalid market report")
                 if len(leader) == 3:
                     leader.append(None)
                 leader.append(path)

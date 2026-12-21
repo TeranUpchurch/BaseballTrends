@@ -1225,7 +1225,9 @@ function render(){
     const complete=!target||[...marketLeaders.keys()].every(p=>
       !FitModel.inLevel(p,region)||indexed?.has(p));
     if(!defaultMarket()||!complete||!["mlb","domestic","milb"].includes(region)||
-       signedMarket()||activeSkill()||$("sort").value!=="fit"){
+       signedMarket()||activeSkill()){
+      // Domestic free agents already carry their sort fields. Only changes
+      // to the scoring inputs or an uncovered pool need full comparison data.
       lastRows=[];
       $("list").replaceChildren();
       document.querySelector(".work").setAttribute("aria-busy","true");

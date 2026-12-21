@@ -30,7 +30,9 @@ const firstPage=process.env.BT_FIRST_PAGE==="1";
 const hitterFirst=process.env.BT_HITTER_FIRST||"";
 assert(["","rich","light"].includes(hitterFirst));
 const matrix=plain||process.env.BT_HITTER_MATRIX==="1";
-const roles=matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const pitchers=process.env.BT_PITCHER_PAIR==="1";
+if(pitchers)assert(reports&&firstPage&&!matrix&&!hitterFirst);
+const roles=pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -63,6 +65,7 @@ async function trial(role,reference,slow,hitterFirst){
     await page.goto(base+((plain||rates)&&reference?"plain/":"")+"#market");
     await page.waitForSelector("body.ready #list .line");
     if(old)assert.equal(script,compareData?6:5);
+    if(pitchers)await page.selectOption("#rolePick",role);
     if(reports&&reference)await page.evaluate(()=>{for(const leader of marketLeaders.values())delete leader.path});
     // Local diagnostic only. Nested spans overlap, so never add their totals.
     if(process.env.BT_TRACE_REPORT==="1")await page.evaluate(()=>{
@@ -151,7 +154,7 @@ async function trial(role,reference,slow,hitterFirst){
         const end=performance.now();
         // Count only response time still outstanding at the tap. Network and
         // rendering overlap, so the remainder is elapsed time, not CPU usage.
-        const responseEnd=Math.max(start,...peers().filter(r=>(path&&r.name.endsWith("/"+path))||snapshot.hitterFG?.some(
+        const responseEnd=Math.max(start,...peers().filter(r=>(path&&r.name.endsWith("/"+path))||(role==="Hitter"?snapshot.hitterFG:expected)?.some(
           file=>r.name.endsWith("/"+file))).map(r=>r.responseEnd));
         const spans={};
         for(const span of window.reportSpans||[]){
@@ -218,8 +221,8 @@ async function compare(slow,hitterFirst){
     const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
       throughRich:detailed.map(x=>x.elapsed),
-      ...(role==="Hitter"?{remainingDownload:detailed.map(x=>x.remainingDownload),
-        afterDownload:detailed.map(x=>x.afterDownload)}:{}),
+      remainingDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.remainingDownload),
+      afterDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.afterDownload),
       sequence:subset.map(r=>r.rest.at(-1).elapsed),
       dense:subset.flatMap(r=>r.rest.filter(x=>x.rich).slice(0,1).map(x=>x.ready)),
       transfer:subset.map(r=>r.first.transfer),bytes:subset.map(r=>r.first.bytes),repeatReady:subset.flatMap(r=>r.rest.map(x=>x.ready)),
