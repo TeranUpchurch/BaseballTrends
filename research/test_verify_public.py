@@ -45,6 +45,26 @@ class PublicDataTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "market report"):
                 self.check(marketLeaders=[row])
 
+    @patch("builtins.print")
+    def test_exhaustive_market_batches(self, _):
+        def batch(*indexes):
+            return self.asset("report", json.dumps([dict(index=i, org=111, score=90, metrics=[[1]])
+                                                    for i in indexes]).encode())
+        first, last = batch(1, 2), batch(3)
+        rows = [[i, 111, 90, None, path] for i, path in enumerate([first, first, last], 1)]
+        verify_public.verify_reports(rows, False)
+        self.assertEqual([c.args[0] for c in self.requests.call_args_list], [first])
+        self.requests.reset_mock()
+        verify_public.verify_reports(rows, True)
+        self.assertEqual([c.args[0] for c in self.requests.call_args_list], [first, last])
+        for broken in ([], rows[1:], rows + rows[:1], rows[:2] + [[3, 111, 91, None, last]],
+                       [[1, 111, 90, None, batch(1, 1)]]):
+            with self.subTest(rows=broken), self.assertRaises(RuntimeError):
+                verify_public.verify_reports(broken, True)
+        self.files[last] = b"stale"
+        with self.assertRaisesRegex(RuntimeError, "mismatched"):
+            verify_public.verify_reports(rows, True)
+
     def test_hitter_comparison_subset(self):
         with patch("builtins.print"):
             self.check(hitterFG=self.roles["Hitter"])

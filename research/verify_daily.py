@@ -1,13 +1,14 @@
 """Verify one completed publisher day without writing or recreating missing evidence."""
 import argparse
-from datetime import timedelta
+from datetime import datetime, timedelta
 from contextlib import closing
 import json
 from pathlib import Path
 
 from office import matching_stage
 from offer_archive import dated_context, validate
-from prospective import database, pacific_today
+from prospective import database
+from refresh_daily import pacific_now
 from release_review import readonly
 import shadow
 import track_arrivals as arrivals
@@ -41,8 +42,38 @@ def models(public, private, day):
     return versions
 
 
-def run(root, live=False, *, before_dispatch=False):
-    today = pacific_today()
+def wake_window(root, now):
+    """Read today's publisher checkpoints independently of the verified roster day."""
+    day = now.date().isoformat()
+    path = root / "wake" / f"{day}.log"
+    if not path.exists():
+        return dict(day=day, status="no log")
+    events = []
+    try:
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            stamp, label = line.split()
+            at = datetime.fromisoformat(stamp)
+            if (at.date() != now.date() or at.utcoffset() != now.utcoffset()
+                    or at > now or (events and at < events[-1][0])):
+                raise ValueError
+            events.append((at, label))
+    except (ValueError, OSError):
+        return dict(day=day, status="invalid log")
+    labels = [label for _, label in events]
+    expected = ["started", "held", "dispatch-window", "released"]
+    if labels != expected:
+        status = "failed" if "failed" in labels else "incomplete or unexpected sequence"
+        return dict(day=day, status=status)
+    start, held, checkpoint, end = [at for at, _ in events]
+    dispatch = now.replace(hour=7, minute=0, second=0, microsecond=0)
+    covered = dispatch - timedelta(minutes=10) <= start <= held < dispatch <= checkpoint <= end
+    return dict(day=day, status="held across 07:00" if covered else "outside window",
+                checkpoints={label: at.isoformat(timespec="seconds") for at, label in events})
+
+
+def run(root, live=False, *, before_dispatch=False, wake=False):
+    now = pacific_now()
+    today = now.date()
     day = today.isoformat()
     with closing(readonly(root / "fit.sqlite3")) as db:
         row = db.execute("SELECT value FROM refresh_meta WHERE key='refresh'").fetchone()
@@ -50,7 +81,7 @@ def run(root, live=False, *, before_dispatch=False):
             raise ValueError("Missing database refresh marker")
         refresh = json.loads(row[0])
     previous = (today - timedelta(days=1)).isoformat()
-    pending = before_dispatch and refresh.get("asOf") == previous
+    pending = before_dispatch and now.hour < 7 and refresh.get("asOf") == previous
     if pending:
         day = previous
     completed = refresh["completedAt"]
@@ -72,6 +103,8 @@ def run(root, live=False, *, before_dispatch=False):
                   packages=len(board["deals"]), arrivals=ledger(stage, root / "transition-study"))
     if pending:
         result["schedule"] = "Pending 07:00 Pacific dispatch. Verified previous day only."
+    if wake:
+        result["wake"] = wake_window(root, now)
     if live:
         from verify_public import request
         status, marker = request("refresh.json")
@@ -89,8 +122,9 @@ if __name__ == "__main__":
     parser.add_argument("--before-dispatch", action="store_true",
                         help="Morning diagnostic only. Allow the previous Pacific day before the scheduled run.")
     parser.add_argument("--coverage", action="store_true", help="Summarize dated private coverage and affiliate reports")
+    parser.add_argument("--wake", action="store_true", help="Show local hold evidence separately from archive health")
     args = parser.parse_args()
-    evidence = run(args.data, args.live, before_dispatch=args.before_dispatch)
+    evidence = run(args.data, args.live, before_dispatch=args.before_dispatch, wake=args.wake)
     if args.coverage:
         from coverage_report import diagnostic
         evidence["coverage"] = diagnostic(args.data, evidence["day"])

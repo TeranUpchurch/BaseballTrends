@@ -309,15 +309,19 @@ def refresh(stage, as_of):
 
 
 def pacific_today():
+    return pacific_now().date()
+
+
+def pacific_now():
     try:
-        return datetime.now(ZoneInfo("America/Los_Angeles")).date()
+        return datetime.now(ZoneInfo("America/Los_Angeles"))
     except ZoneInfoNotFoundError:
         if os.name!="nt":
             raise
         # Windows ships its own daylight-saving rules, even without Python tzdata.
         value=subprocess.check_output(["powershell","-NoProfile","-Command",
-            "[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow,'Pacific Standard Time').ToString('yyyy-MM-dd')"],text=True)
-        return date.fromisoformat(value.strip())
+            "[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTimeOffset]::UtcNow,'Pacific Standard Time').ToString('o')"],text=True)
+        return datetime.fromisoformat(value.strip())
 
 
 def main():

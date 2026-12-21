@@ -1,4 +1,5 @@
 """Anonymous release checks for the public, static Baseball Trends site."""
+import argparse
 import hashlib
 import json
 import re
@@ -27,7 +28,42 @@ def checked_asset(path, category):
     return data
 
 
-def verify_data(chunks, date):
+def verify_reports(leaders, exhaustive):
+    """Check each referenced batch once, preserving the lightweight daily smoke test."""
+    batches = {}
+    seen = set()
+    for row in leaders:
+        if len(row) <= 4:
+            continue
+        if (len(row) != 5 or not isinstance(row[4], str)
+                or not re.fullmatch(r"data-report-[a-f0-9]{12}\.json", row[4])
+                or type(row[0]) is not int or row[0] in seen):
+            raise RuntimeError("Invalid or repeated market report reference")
+        index, org, score, _, path = row
+        batches.setdefault(path, {})[index] = (org, score)
+        seen.add(index)
+    if exhaustive and not batches:
+        raise RuntimeError("No market reports to verify")
+    checked = 0
+    for path, expected in batches.items():
+        batch = json.loads(checked_asset(path, "data-report"))
+        if not isinstance(batch, list) or not 1 <= len(batch) <= 6:
+            raise RuntimeError(f"Invalid report batch {path}")
+        actual = {}
+        for report in batch:
+            if (not isinstance(report, dict) or type(report.get("index")) is not int
+                    or report["index"] in actual or not report.get("metrics")):
+                raise RuntimeError(f"Invalid market report in {path}")
+            actual[report["index"]] = (report.get("org"), report.get("score"))
+        if any(actual.get(i) != pair for i, pair in expected.items()) or (exhaustive and actual != expected):
+            raise RuntimeError(f"Mismatched market report in {path}")
+        checked += len(expected)
+        if not exhaustive:
+            break
+    print(f"Verified {checked} of {len(seen)} market reports across {len(batches)} referenced files")
+
+
+def verify_data(chunks, date, *, all_reports=False):
     first = checked_asset(chunks[0], "data-000")
     prefix = b"window.currentFit="
     if not first.startswith(prefix):
@@ -54,22 +90,7 @@ def verify_data(chunks, date):
             seen.add(name)
             if not json.loads(checked_asset(name, "data-peers")):
                 raise RuntimeError(f"Empty comparison file for {role}")
-    # Validate all manifest references and fetch a representative file.
-    # Exhaustive raw/percentile equality runs on loopback before release.
-    reports = [leader for leader in meta.get("marketLeaders", []) if len(leader) > 4]
-    if reports:
-        if any(len(row) != 5 or not isinstance(row[4], str) or not re.fullmatch(r"data-report-[a-f0-9]{12}\.json", row[4])
-               for row in reports):
-            raise RuntimeError("Invalid market report reference")
-        index, org, score, _, path = reports[0]
-        batch = json.loads(checked_asset(path, "data-report"))
-        if not isinstance(batch, list) or not 1 <= len(batch) <= 6:
-            raise RuntimeError("Invalid report batch")
-        matches = [r for r in batch if r.get("index") == index]
-        if (len(matches) != 1 or (matches[0]["org"], matches[0]["score"]) != (org, score)
-                or not matches[0]["metrics"]):
-            raise RuntimeError("Mismatched market report")
-        print(f"Verified one detailed report and {len(reports)} report references")
+    verify_reports(meta.get("marketLeaders", []), all_reports)
     for key in ("clubFitAsset", "minorFitAsset"):
         clubs, rows = json.loads(checked_asset(meta[key], "data-clubfits"))
         if len(set(clubs)) != 30 or len(clubs) != 30 or not rows or any(len(row) != 31 for row in rows):
@@ -79,6 +100,9 @@ def verify_data(chunks, date):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--all-reports", action="store_true", help="Fetch and verify every referenced market batch")
+    args = parser.parse_args()
     status, html = request("")
     if status != 200 or b"Baseball Trends" not in html or b"Content-Security-Policy" not in html:
         raise RuntimeError("Unexpected public index")
@@ -94,7 +118,7 @@ def main():
     if status != 200:
         raise RuntimeError("Missing refresh marker")
     date = json.loads(marker)["asOf"]
-    verify_data([name.decode("ascii") for name in chunks], date)
+    verify_data([name.decode("ascii") for name in chunks], date, all_reports=args.all_reports)
     for path in ("data/fit.sqlite3", ".git/config", "research/MAINTENANCE.md", ".env",
                  ".wrangler/cache/pages.json", "current.js"):
         status, _ = request(path, headers=True)
