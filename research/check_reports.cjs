@@ -69,6 +69,28 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
         return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].join("-");
       },i);
     }
+    // Select a second player from the same verified file. The first one
+    // should already be hot while the rest still have their original data.
+    await page.evaluate(async indices=>{
+      const pair=indices.find(i=>indices.some(j=>i!==j&&reportPath(lastRows[i])===reportPath(lastRows[j])));
+      const first=lastRows[pair],path=reportPath(first);
+      chosen=pair;
+      const loading=showDetail();
+      const link=$("name").querySelector("a");
+      link.focus({preventScroll:true});
+      await loading;
+      if(!link.isConnected||document.activeElement!==link)throw Error("Lost preview link focus");
+      const group=reportRequests.get(path),report=group.get(first.player);
+      if(!report.columns||[...group.values()].filter(r=>r.columns).length!==1)
+        throw Error("Decoded unselected reports");
+      chosen=indices.find(i=>i!==pair&&reportPath(lastRows[i])===path);
+      showDetail();
+      if(!group.get(lastRows[chosen].player).columns||!$("peerStatus").hidden)
+        throw Error("Neighbor required a second load");
+      chosen=pair;
+      showDetail();
+      if(group.get(first.player)!==report)throw Error("Rebuilt a decoded report");
+    },indices);
     const expected=[];
     for(const i of indices)expected.push(await check(i));
     // Revisiting a hot file should not replace the panel with a loading state.
@@ -252,6 +274,24 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       });
     }
     console.log(count,"metrics reachable and aligned across four widths");
+    await page.close();
+    const fresh=await start();
+    await page.evaluate(async indices=>{
+      chosen=indices.find(i=>indices.some(j=>i!==j&&reportPath(lastRows[i])===reportPath(lastRows[j])));
+      await showDetail();
+      const first=lastRows[chosen],path=reportPath(first),batch=reportRequests.get(path);
+      const [neighbor,entry]=[...batch].find(([,r])=>r.metrics);
+      const index=lastRows.findIndex(r=>r.player===neighbor);
+      if(index<0)throw Error("Missing neighbor");
+      entry.metrics=[];
+      chosen=index;
+      await showDetail();
+      // Light hitters intentionally leave the supplemental FanGraphs file deferred.
+      if(batch.has(neighbor)||!batch.has(first.player)||peerPaths(neighbor.role,!hasFanGraphs(neighbor)).length||
+         !$("peerStatus").hidden||$("name").textContent!==neighbor.name||!$("detailTabs").childElementCount||
+         $("scoreDial").firstChild.textContent!==lastRows[index].score.toFixed(1))
+        throw Error("Corrupt neighbor did not recover");
+    },fresh);
     assert.deepEqual(errors,[]);
     console.log("Delayed selection and invalid report fallback passed");
   }finally{await browser.close()}
