@@ -6,7 +6,9 @@
 
 [Live market](https://baseballtrends.pages.dev/#market) | [Ballpark fit](https://baseballtrends.pages.dev/#parks/592450) | [Team directory](https://baseballtrends.pages.dev/teams) | [Release 65](https://github.com/TeranUpchurch/BaseballTrends/pull/65)
 
-Release 65 (299a4dd) is live. The winning club's [All metrics comparison](docs/refinement.md#advanced-comparisons-on-the-market) reuses the Fit report. Other teams, Trends and custom scoring retain full evidence. Sequential browsing can load one upcoming same-role file early. Forecasts and scheduling are unchanged.
+[Release 66](https://github.com/TeranUpchurch/BaseballTrends/pull/66) (ff94d1d) is active on the publisher. Verification tools and documentation changed, with no new site assets. The morning check matched the December 21 archive and public marker, and all 147 live reports passed the exhaustive check. December 22 is the next scheduled run.
+
+Release 65 (299a4dd) remains the public UI. The winning club's [All metrics comparison](docs/refinement.md#advanced-comparisons-on-the-market) reuses the Fit report. Other teams, Trends and custom scoring retain full evidence. Sequential browsing can load one upcoming same-role file early. Forecasts and scheduling are unchanged.
 
 1. **Morning refresh.** December 20's wake task terminated and the refresh ran late. On December 21 the hold ran 06:50:03 to 07:24:59 Pacific with a checkpoint at 07:00:00. Staging was visible at 07:02:16, the marker was dated 07:03:01, all 30 clubs were staged by 07:04:37 and archive files were updated by 07:05:28. The public marker matched. These times establish the sequence, not the exact scheduler start or publication time. No resume event was recorded.
 2. **Prospective evaluation.** Reused the verified capture for release. 90 free agents, 662 trade candidates, 30 teams, six private models, 7,839 offer profiles and 116 packages. All 11 tracked international events reconciled. Four KBO players moved from pending to signed, reducing international availability from 11 to seven. All 201 affiliates accounted for.
@@ -15,7 +17,7 @@ Release 65 (299a4dd) is live. The winning club's [All metrics comparison](docs/r
 ## Verification and next work
 
 - [x] December 20 sequential test at 2 Mbps with 350 ms reading time. Median worst repeat fell from 554 to 201 ms for starters and 481 to 122 ms for relievers. A reader who stops at a boundary may leave one file unused.
-- [x] December 21 [repeat browsing](docs/refinement.md#december-21-repeat-browsing) verified against the new snapshot. Added regression checks on dev for repeated transfers, full public report coverage, local hold evidence and strict Pacific morning cutoff.
+- [x] December 21 [repeat browsing](docs/refinement.md#december-21-repeat-browsing) verified against the new snapshot. Released regression checks in #66 for repeated transfers, full public report coverage, local hold evidence and strict Pacific morning cutoff.
 - [ ] Check the next morning for an actual sleep boundary and compare the public marker with the independent local capture. Grade only eligible forecast outcomes.
 
 ### Mobile report switching
@@ -67,6 +69,9 @@ Release 65 (299a4dd) is live. The winning club's [All metrics comparison](docs/r
 - [x] Chrome, Firefox and WebKit matched all 147 default All metrics tables before formatting and in both rendered modes. Tested clearing and restoring the club, leaving the tab while loading and making two more choices before releasing the delayed response. The last selection and values won. Data Saver, hidden documents and stale selections suppressed idle work.
 - [x] Compared December 20 and 21 file sizes, cache reuse and coverage. Three shuffled passes downloaded each batch once.
 - [ ] Check real devices before broadening early downloads. Measure how often visitors finish the next file only with privacy-preserving aggregate evidence.
+- [x] [All metrics experiment](docs/refinement.md#mobile-all-metrics-layout) on dev compared nine large reports against #66. Exact panel output matched. Raw switch median fell from 262 to 211 ms, clear from 215 to 194 ms, sort from 236 to 222 ms. Opening was 15 ms slower and typing 2 ms slower at the median. Dropped an offscreen layout that omitted accessible rows.
+- [x] Repeated without concurrent browser suites. Median open changed 315 to 300 ms, type 42 to 39 ms, clear 243 to 215 ms, sort 264 to 243 ms and switch 271 to 236 ms. Search p90 fell 285 to 72 ms. Clear p90 rose 264 to 284 ms. First-open improvement remains uncertain. Chrome, Firefox and WebKit matched all 147 reports and passed touch checks.
+- [ ] Check another dated snapshot before releasing the mobile table changes. Prioritize first open, clear-search tails and physical screen-reader coverage.
 - [ ] Profile the first two frames on physical phone hardware. Check repeat tails and forced raw expansion. Preserve Data Saver and avoid unrelated downloads.
 - [x] December 21 wake checkpoints, morning staging and archive verified independently. Resume from sleep remains unverified.
 

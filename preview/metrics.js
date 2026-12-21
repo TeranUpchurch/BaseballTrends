@@ -166,10 +166,11 @@ function metricRows(p,peers,evidence){
     const label=kind==="track"?groupLabel(group,p.role):{stats:"Season statistics",fg:"FanGraphs",bio:"Player attributes"}[kind];
     const source=kind==="track"?((p.tracking?.[group]?.n||statcastGroups[group])?"Statcast":"Profiles"):label;
     const value=statValue(p,key);
-    const raw=key==="stats:inningsPitched"?p.stats.inningsPitched:rawFmt(value,metricUnit(key,p.role));
+    const unit=metricUnit(key,p.role);
+    const raw=key==="stats:inningsPitched"?p.stats.inningsPitched:rawFmt(value,unit);
     const detail=evidence?evidence.get(key):metricEvidence(p,key,peers,$("basis").value==="neighbors");
     return {key,name,source,label,raw,...detail,
-      unit:metricUnit(key,p.role),sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
+      unit,sample:kind==="track"?p.tracking?.[group]?.n?.[i]:null};
   });
 }
 function allMetrics(p,row){
@@ -195,10 +196,39 @@ function allMetrics(p,row){
   const format=element("div");
   panel.append(controls,context,format,summary,results);
   let metrics=[];
+  // Local to this panel and its current club. Never retain a second set of
+  // rows for the other unit, or attach DOM nodes to shared report evidence.
+  const rows=new Map();
+  const number=x=>Number.isFinite(x)?x.toFixed(1):"—";
+  function metricRow(m){
+    let item=rows.get(m);
+    if(!item){
+      const tr=element("tr"),name=element("th",m.name),note=element("small");
+      const player=element("td"),club=element("td"),mean=document.createTextNode("");
+      const sample=element("small"),gap=element("td");
+      name.scope="row";
+      name.append(note);
+      club.append(mean,sample);
+      if(m.gap!=null)gap.className=m.gap<=5?"near":m.gap>=25?"far":"";
+      tr.append(name,player,club,gap);
+      item={tr,note,player,mean,sample,gap};
+      rows.set(m,item);
+    }
+    // Rows hidden by a filter refresh on their next appearance.
+    if(item.raw!==showRaw){
+      item.raw=showRaw;
+      item.note.textContent=(showRaw?"Percentile "+number(m.rank):m.raw)+" · "+m.source+(m.sample?" · n="+m.sample:"");
+      item.player.textContent=showRaw?m.raw:number(m.rank);
+      item.mean.data=showRaw?comparisonValue(m.stats.club,m.unit):number(m.mean);
+      item.sample.textContent="n="+(showRaw?m.rawCount:m.n);
+      item.gap.textContent=showRaw?comparisonValue(m.stats.gap,m.unit,true):number(m.gap);
+    }
+    return item.tr;
+  }
   function display(){
     const query=clean(search.value.trim());
     const selected=metrics.filter(m=>(!selectedGroup||m.source===selectedGroup||"group:"+m.label===selectedGroup)&&
-      (!query||clean([m.name,m.key,m.label,m.source].join(" ")).includes(query)));
+      (!query||(m.searchText??=clean([m.name,m.key,m.label,m.source].join(" "))).includes(query)));
     const sort=order.value;
     if(sort==="alpha")selected.sort((a,b)=>a.name.localeCompare(b.name));
     else if(sort!=="original"){
@@ -208,27 +238,25 @@ function allMetrics(p,row){
     const count=selected.filter(m=>(showRaw?m.stats.gap:m.gap)!=null).length;
     summary.textContent=selected.length+" of "+metrics.length+" stats · "+count+" comparable. "+(org.value?
       "Each club mean uses at least 3 other players with that stat. A dash means insufficient data.":"Choose a club to see gaps.");
-    results.replaceChildren();
-    if(!selected.length){results.append(element("p","No matching stats. Clear the search or choose All metrics."));return;}
-    const table=element("table",null,"metricTable");
-    const head=table.createTHead().insertRow();
-    for(const text of ["Metric","Player","Club","Gap"])head.append(element("th",text));
-    const body=table.createTBody();
-    const number=x=>Number.isFinite(x)?x.toFixed(1):"—";
-    for(const m of selected){
-      const tr=body.insertRow(),name=element("th",m.name);
-      name.scope="row";
-      name.append(element("small",(showRaw?"Percentile "+number(m.rank):m.raw)+" · "+m.source+(m.sample?" · n="+m.sample:"")));
-      const mean=element("td",showRaw?comparisonValue(m.stats.club,m.unit):number(m.mean));
-      mean.append(element("small","n="+(showRaw?m.rawCount:m.n)));
-      const gap=element("td",showRaw?comparisonValue(m.stats.gap,m.unit,true):number(m.gap));
-      if(m.gap!=null)gap.className=m.gap<=5?"near":m.gap>=25?"far":"";
-      tr.append(name,element("td",showRaw?m.raw:number(m.rank)),mean,gap);
+    if(!selected.length){
+      results.replaceChildren(element("p","No matching stats. Clear the search or choose All metrics."));
+      return;
     }
-    results.append(table);
+    let body=results.querySelector("tbody");
+    if(!body){
+      const table=element("table",null,"metricTable");
+      const head=table.createTHead().insertRow();
+      for(const text of ["Metric","Player","Club","Gap"])head.append(element("th",text));
+      body=table.createTBody();
+      results.replaceChildren(table);
+    }
+    const visible=selected.map(metricRow);
+    if(body.rows.length!==visible.length||visible.some((tr,i)=>body.rows[i]!==tr))
+      body.replaceChildren(...visible);
   }
   let previousClub;
   function load(){
+    rows.clear();
     previousClub=org.value;
     const basis=$("basis").value==="neighbors"?"Nearest players":$("basis").value==="acquisitions"?"Acquisitions · "+windowLabel(org.value):"Overall system";
     context.textContent=basis+($("scope").value==="level"&&!["NPB","KBO"].includes(p.level)?" · same level":"")+
