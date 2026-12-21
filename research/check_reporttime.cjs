@@ -26,7 +26,7 @@ async function trial(browser,role,full){
     await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,
       downloadThroughput:10000000/8,uploadThroughput:2000000/8});
     const result=await page.evaluate(async({role,full})=>{
-      const files=()=>performance.getEntriesByType("resource").filter(f=>f.name.includes("/data-peers-"));
+      const files=()=>performance.getEntriesByType("resource").filter(f=>/\/data-(peers|report)-/.test(f.name));
       if(files().length)throw Error("Early metric download");
       const expected=full?Object.values(snapshot.peerAssets).flat():snapshot.peerAssets[role];
       const items=[...$("list").querySelectorAll(".line")].filter(el=>lastRows[el.dataset.index].player.role===role);
@@ -59,14 +59,20 @@ async function trial(browser,role,full){
         return ms;
       };
       if(full){
+        for(const leader of marketLeaders.values())delete leader.path;
         const original=withPeers;
         withPeers=resume=>original(resume);
       }
       const first=await show(items[0]),second=await show(items[1]);
       const requests=files();
       const allowed=new Set(expected);
-      const required=expected.filter(path=>full||!snapshot.hitterFG?.includes(path)||
-        items.slice(0,2).some(el=>Object.keys(lastRows[el.dataset.index].player.fg||{}).length));
+      const regular=items.slice(0,2).map(el=>lastRows[el.dataset.index]).filter(row=>{
+        const path=!full&&typeof reportPath==="function"&&reportPath(row);
+        if(path)allowed.add(path);
+        return !path||!requests.some(r=>r.name.endsWith("/"+path));
+      });
+      const required=expected.filter(path=>full||regular.length&&(!snapshot.hitterFG?.includes(path)||
+        regular.some(row=>Object.keys(row.player.fg||{}).length)));
       const paths=requests.map(r=>r.name.split("/").pop());
       if(new Set(paths).size!==paths.length||paths.some(path=>!allowed.has(path))||!required.every(path=>paths.includes(path)))
         throw Error("Unexpected peer downloads");

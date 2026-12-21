@@ -504,3 +504,47 @@ Medians in milliseconds, release 62 → candidate. Each cell represents three al
 The earlier 1,778 ms measurement was from another run. Use 1,706 ms as this run's baseline. A detailed opening also needs the base file. Medians are calculated independently. No missed selections, duplicate requests or unrelated roles. The first light report at 10 Mbps rose from 555 to 569 ms. Repeat this case in isolation and on real hardware. Treat tail numbers from these small samples as diagnostics.
 
 A follow-up with no concurrent suites set `BT_HITTER_FIRST=light`, `BT_SLOW=0` and `BT_SWITCH_ROUNDS=6`. The 10 Mbps light report completed in 546 versus 561 ms and the detailed tap in 656 versus 777 ms. Median six-player time fell from 1,807 to 1,664 ms. Across 30 later taps per version, the median dropped from 70 to 67 ms. With no outstanding download the median / p90 fell from 69 / 93 to 63 / 88 ms. The initial preview rose from 77 to 94 ms, with p90 increasing from 93 to 99 ms. No missed selections. Keep the first frames under review.
+
+## Exact mobile hitter reports
+
+### Why another file
+
+A single free-agent Fit panel was waiting for the entire league's comparisons. The daily export already scores every team. It can retain the exact evidence from the winning calculation, including the recent 180-day comparison, without sending another copy of the roster. This is a delivery change. The scorer, cohort definition and eligibility rules are unchanged.
+
+The mobile default market uses the report only for a rated MLB hitter at the winning team with standard settings. A different acquisition window, signing audit, custom weight or different destination keeps the full scorer. The exported fields include the player's ranked metric keys, category, club averages, comparison counts, raw ranges, contributor IDs and team scores. Raw player values still come from the same dated roster. Fit, the top ten, Stat comparisons and Bio & pay are interactive without a second fetch. All metrics and Trends request the full role data. A failed advanced request can be retried or dismissed by returning to Fit. The full data is also available through the existing CSV and custom analysis paths.
+
+One file per detailed hitter made the first switch much faster, but the 2 Mbps median of later taps rose from 123 to 275 ms. The first grouped test used three consecutive winners by descending score and included light hitters. The revised exporter groups up to six, reducing each batch to fit 165,000 uncompressed bytes unless a single report alone exceeds that target. The December 20 candidate adds 19 files for 62 hitters. The 17 startup data scripts increased by 348 gzip bytes in total. There is no additional speculative request. A single selection can transfer evidence for up to five unused players. At most three batches are retained in the report cache. The browser checks the content hash, snapshot index, destination and winning score, and ignores stale selections. A missing or corrupt file falls back to the existing peer loader. A full comparison after a report is more expensive than loading the full comparison directly. The final six-hitter run used 50,061 bytes. Opening advanced comparisons afterwards adds up to 631,695 bytes, for 681,756 gzip bytes excluding headers.
+
+### Timing and acceptance
+
+On a December 20 candidate use `BT_REPORT_PAIR=1`, `BT_HITTER_MATRIX=1`, `BT_FIRST_PAGE=1`, `BT_READ_MS=0`, `BT_SWITCH_ROUNDS=3` and `python -B research/qa_site.py --candidate <publisher> --browser chrome --check-packing --suite switchtime`. Reference sessions disable only the report pointers. The same browser, files and network throttling are used for both. The table shows the initial three-per-file trial. These are medians in ms across three alternating pairs per condition, with other QA activity on the host. The workload is six distinct hitters on the first screen of the default market. Later taps include network misses. A separate run checks the advanced controls and error paths.
+
+| Start | First complete Fit | First detailed hitter | Six hitters | Later taps |
+|---|---:|---:|---:|---:|
+| 2 Mbps light | 1596 → 412 | 2101 → 450 | 4421 → 1656 | 124 → 115 |
+| 2 Mbps detailed | 3553 → 453 | 3553 → 453 | 4372 → 1461 | 98 → 113 |
+| 10 Mbps light | 537 → 343 | 645 → 186 | 1581 → 989 | 72 → 66 |
+| 10 Mbps detailed | 1086 → 385 | 1086 → 385 | 1539 → 1003 | 57 → 65 |
+
+The six taps transferred 50,217 versus 631,695 bytes of comparison data. The outstanding response at the 2 Mbps detailed switch fell from 1,651 to 392 ms. These numbers precede the final change that skips preview construction for cached selections. Measure cache hits separately from crossing file boundaries. For sorted and filtered lists the next requested hitter may be in any file. A physical handset remains a separate check.
+
+Run `python -B research/qa_site.py --candidate <publisher> --check-packing --browser chrome --browser firefox --browser webkit --suite reports --suite hitterload --suite peers`. The report suite compares the rendered percentile and raw tables, graph, club ranking, contributors, acquisition comparison, statistics and biography before and after loading the full roster. It also checks stale requests, corrupt responses, a failed advanced tab and cached revisits. The full role tests explicitly bypass winner files so the fallback continues to be exercised.
+
+### Bounded batches and cached selections
+
+A follow-up with synchronous cache hits but three reports per file opened the first detailed hitter in 357 ms versus 1,016 ms. Median later taps still rose from 21 to 64 ms. With a six-report limit and the byte target above, all six opening hitters shared one 50,061-byte download. This depends on the day's rankings. No background request is needed to load neighboring files.
+
+For the final replay use the same paired settings above. Set `BT_HITTER_FIRST=rich`, `BT_SLOW=0`, `BT_SWITCH_ROUNDS=4` for the 10 Mbps comparison. Use `BT_HITTER_FIRST=light`, `BT_SLOW=1`, `BT_SWITCH_ROUNDS=2` for the 2 Mbps check. No concurrent QA suites. Each comparison controls for the same snapshot by removing report references in the baseline browser only. Compare within each run. Host timing varied between experiments.
+
+| Median in ms | Full role data | Bounded reports |
+|---|---:|---:|
+| 10 Mbps first detailed report | 832 | 333 |
+| 10 Mbps later taps | 21 | 24 |
+| 10 Mbps six selections | 1,063 | 590 |
+| 2 Mbps first light report | 1,323 | 444 |
+| 2 Mbps outstanding download at detailed tap | 1,763 | 0 |
+| 2 Mbps six selections | 4,426 | 635 |
+
+The 2 Mbps result is a small smoke sample with a slow baseline observation. The zero is the remaining wait at a later tap. The first selection already paid for the file. A different sort can still need a new file for each tap. No physical-phone results are implied.
+
+The delay test now uses a fresh browser context and waits for the specific cold file with a deadline. Previously, a restored page could have the report already available and the test waited indefinitely. A Firefox prediction-filter click and a WebKit reload timed out under concurrent load. Independent runs passed without increasing the click timeout or changing prediction behavior.

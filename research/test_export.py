@@ -54,6 +54,47 @@ class ExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Invalid market leader"):
                     build_public.market_index(sample)
 
+    def test_reports_group_by_score_with_count_and_size_limits(self):
+        sample = export_fixture()
+        sample["players"] = [dict(sample["players"][0], free=True, id=i) for i in range(9)]
+        clubs = sorted(map(int, sample["orgs"]))
+        rows = [[i, 111, [70+i]*len(clubs), []] for i in range(9)]
+        reports = [dict(index=i, org=111, score=70+i, count=1, ids=[1,2,3],
+                        metrics=[["fg:AVG","overall",20,30,3,.2,.1,.4]]*(3000 if i<3 else 1),
+                        recent=None, scores=[[111,70+i]]) for i in range(9)]
+        output = {}
+        with patch("build_public.subprocess.check_output",
+                   return_value=json.dumps(dict(clubs=clubs, rows=rows, reports=reports))):
+            leaders, _ = build_public.market_index(sample, output)
+        self.assertEqual(len(output), 4)
+        self.assertEqual([r["index"] for r in json.loads(output[leaders[8][4]])], [8,7,6,5,4,3])
+        for index, *_, path in leaders:
+            self.assertIn(index, [r["index"] for r in json.loads(output[path])])
+            self.assertLessEqual(len(output[path]), 165_000)
+
+    def test_hitter_report_uses_only_measured_peers_and_recent_moves(self):
+        sample = export_fixture()
+        base = dict(sample["players"][0], name="Example", bio={}, values=[0.5], ranks=[60],
+                    fg={"AVG": .25}, members=[None], private="excluded")
+        sample["players"] = [dict(base, free=True), dict(base, free=True, id=2, level="AAA")]
+        dates = ["2026-12-11", "2026-11-10", "2026-07-01", "2025-12-11"]
+        for i, day in enumerate(dates, 3):
+            sample["players"].append(dict(base, id=i, members=[111], fg={"AVG": i/10},
+                                          acquisitions=[dict(org=111, date=day)]))
+        files = {}
+        leaders, _ = build_public.market_index(sample, files)
+        self.assertEqual(len(files), 1)
+        raw = files[leaders[0][4]]
+        self.assertNotIn(b"excluded", raw)
+        self.assertNotIn(b"Example", raw)
+        report, = json.loads(raw)
+        self.assertEqual(report["recent"]["size"], 3)
+        self.assertEqual(report["ids"], [3,4,5,6])
+        item = next(m for m in report["metrics"] if m[0] == "fg:AVG")
+        self.assertEqual(item[4], 4)
+        self.assertAlmostEqual(item[5], .45)
+        self.assertEqual(item[6:], [.3,.6])
+
     def test_market_highlights_allow_only_two_qualified_categories(self):
         sample = export_fixture()
         sample["players"][0]["free"] = True

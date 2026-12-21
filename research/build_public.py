@@ -268,10 +268,12 @@ def shard_assets(output, name, records, count):
     return paths
 
 
-def market_index(snapshot):
+def market_index(snapshot, output=None):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
-    fields = ("id", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
+    if output is not None and "dates" in snapshot:
+        payload["dates"] = snapshot["dates"]
+    fields = ("id", "name", "acquisitions", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
               "bio", "tracking", "values", "ranks", "stats", "fg", "customRanks")
     for kind in ("players", "internationalPlayers"):
         payload[kind] = [{k: p[k] for k in fields if k in p} for p in snapshot[kind]]
@@ -306,6 +308,30 @@ def market_index(snapshot):
             leader.append(preview)
         leaders.append(leader)
         rows.append([index, *scores])
+    if output is not None:
+        by_index = {row[0]: row for row in leaders}
+        # Neighboring winners on the default board share one request.
+        reports = sorted(result.get("reports", []), key=lambda r: -r["score"])
+        start = 0
+        while start < len(reports):
+            # Allow sparse profiles to share a request without doubling the
+            # cost of opening a dense group. Never split an individual hitter.
+            batch = reports[start:start+6]
+            raw = encoded(batch).encode()
+            while len(batch) > 1 and len(raw) > 165_000:
+                batch.pop()
+                raw = encoded(batch).encode()
+            start += len(batch)
+            path = f"data-report-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+            for report in batch:
+                leader = by_index[report["index"]]
+                if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
+                        or set(report) != {"index","org","score","count","ids","metrics","recent","scores"}):
+                    raise ValueError("Invalid hitter report")
+                if len(leader) == 3:
+                    leader.append(None)
+                leader.append(path)
+            output[path] = raw
     return leaders, [clubs, rows]
 
 
@@ -332,7 +358,7 @@ def render(snapshot, *, cloudflare=False):
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
     if models and any(p.get("free") for p in snapshot["players"]):
-        leaders, matrix = market_index(snapshot)
+        leaders, matrix = market_index(snapshot, output)
         meta["marketLeaders"] = leaders
         clubs, scores = matrix
         for major, key in ((True, "clubFitAsset"), (False, "minorFitAsset")):

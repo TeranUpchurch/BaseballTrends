@@ -1003,8 +1003,8 @@ function selectionPrompt(){
 
 // One immutable snapshot carries both the default leaders and their source rows.
 // Keep the full breakdown on demand. Custom rankings always use the live engine.
-const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score,preview])=>
-  [snapshot.players[index],{org,score,preview}]));
+const marketLeaders=new Map((snapshot.marketLeaders||[]).map(([index,org,score,preview,path])=>
+  [snapshot.players[index],{org,score,preview,path}]));
 function defaultMarket(){
   return view==="market"&&dateIndex===latestDate&&preset==="complete"&&
     $("basis").value==="system"&&$("scope").value==="all"&&!combinedMode&&!returnMode()&&
@@ -1472,10 +1472,10 @@ function comparisonHeader(row){
   const team=linkedText("h3",orgs[row.org],row.org);
   team.prepend(clubMark(row.org));
   box.append(team);
-  if(view!=="player"&&!row.transaction)box.append(otherFits(p,row.org));
+  if(view!=="player"&&!row.transaction)box.append(otherFits(p,row.org,row.scores));
   const grid=element("div",null,"basisScores");
   for(const basis of [selected==="neighbors"?"neighbors":"system","acquisitions"]){
-    const other=basis===selected?row:row.columns?WideFit.match(p,row.org,getGroups(p,basis),adjustments):row.transaction?FitModel.compare(p,row.org,
+    const other=basis===selected?row:row.scores?row.recent:row.columns?WideFit.match(p,row.org,getGroups(p,basis),adjustments):row.transaction?FitModel.compare(p,row.org,
       transactionModel.groups(p,row.transaction.date,preset,basis,$("window").value,$("scope").value),preset,profileWeights(p)):
       FitModel.compare(p,row.org,getGroups(p,basis),preset,profileWeights(p));
     const tile=element("div",null,basis===selected?"inUse":"");
@@ -1534,6 +1534,11 @@ function comparisonDisplay(header,row,contributors){
     if(memo.has(i))return memo.get(i);
     const col=row.columns?.[i],player=row.data.values[i];
     const values=[];
+    if(row.bounds){
+      const [club,min,max]=row.bounds[i],lo=Math.min(player,min),hi=Math.max(player,max);
+      const scale=v=>lo===hi?50:100*(v-lo)/(hi-lo);
+      return {player,club,gap:Math.abs(player-club),a:scale(player),b:scale(club)};
+    }
     for(const q of contributors){
       if(col&&!Number.isFinite(metricRank(q,col.key)))continue;
       const v=col?statValue(q,col.key):FitModel.profile(q,preset)?.values[i];
@@ -1748,12 +1753,14 @@ function hasFanGraphs(player){
 function warmNearbyReports(row){
   if(!window.requestIdleCallback||!row?.expand||!defaultMarket()||document.hidden)return;
   const intent=peerIntent,role=row.player.role;
-  const nearby=[];
+  const candidates=[];
   const end=$("list").lastElementChild?.dataset.index;
-  for(let i=chosen+1;i<=Number(end)&&nearby.length<2;i++){
+  for(let i=chosen+1;i<=Number(end)&&candidates.length<2;i++){
     const other=lastRows[i];
-    if(other.expand&&other.player.role===role)nearby.push(other);
+    if(other.expand&&other.player.role===role)candidates.push(other);
   }
+  // Do not warm any of the missing ranks for a report served from a file.
+  const nearby=snapshot.peerAssets?.[role]?candidates.filter(r=>!reportPath(r)):candidates;
   if(!nearby.length)return;
   if(snapshot.peerAssets?.[role]&&nearby.some(r=>hasFanGraphs(r.player))){
     // Wait for evidence before computing any missing ranks. Keep the original
@@ -1793,7 +1800,63 @@ function warmNearbyReports(row){
   }
   requestIdleCallback(next);
 }
-function showDetail(){
+// Only the exact exported winner can use this path. Custom settings,
+// signing audits and other destinations require the ordinary peer model.
+function reportPath(row){
+  const p=row.player,leader=marketLeaders.get(p);
+  if(row.expand&&leader?.path&&leader.org===row.org&&leader.score===row.score&&
+     defaultMarket()&&$("window").value==="180"&&!signing(p))return leader.path;
+}
+function decodeReport(row,asset){
+  const {index,org,score,ids,count,metrics,recent,scores}=asset,player=row.player;
+  if(snapshot.players[index]!==player||row.org!==org||row.score!==score||
+     !metrics.length||metrics.length>count||!scores.some(([id,v])=>id===org&&v===score))
+    throw Error("Invalid report");
+  const columns=[],average=[],gaps=[],counts=[],bounds=[],data={ranks:[],values:[]};
+  for(const [key,category,rank,mean,n,club,lo,hi] of metrics){
+    const value=statValue(player,key);
+    if(![rank,mean,n,club,lo,hi,value].every(Number.isFinite)||n<3||!WideFit.labels[category])
+      throw Error("Invalid report metric");
+    columns.push({key,rank,category});
+    average.push(mean);gaps.push(Math.abs(rank-mean));counts.push(n);
+    bounds.push([club,lo,hi]);data.ranks.push(rank);data.values.push(value);
+  }
+  return {player,org,score,columns,average,gaps,counts,count,bounds,data,recent,
+    ids:new Set(ids),size:ids.length,scores:scores.map(([org,score])=>({player,org,score})).sort(byScore)};
+}
+const reportRequests=new Map();
+function openReport(row,path){
+  const intent=peerIntent;
+  $("peerStatus").textContent="Loading comparison stats…";
+  $("peerStatus").hidden=false;
+  if(!reportRequests.has(path)){
+    const job=readAsset(path,2500).then(batch=>{
+      if(!Array.isArray(batch)||!batch.length||batch.length>6)throw Error("Invalid report batch");
+      const reports=new Map();
+      for(const asset of batch){
+        const player=snapshot.players[asset.index],leader=marketLeaders.get(player);
+        if(leader?.path!==path||reports.has(player))throw Error("Wrong report batch");
+        reports.set(player,decodeReport({player,...leader},asset));
+      }
+      return reports;
+    });
+    reportRequests.set(path,job);
+    if(reportRequests.size>3)reportRequests.delete(reportRequests.keys().next().value);
+  }
+  const request=reportRequests.get(path);
+  const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
+  return Promise.resolve(request).then(reports=>{
+    if(reportRequests.get(path)===request)reportRequests.set(path,reports);
+    if(intent!==peerIntent)return;
+    const report=reports.get(row.player);
+    if(!report)return fallback();
+    showDetail(report);
+  },()=>{
+    if(reportRequests.get(path)===request)reportRequests.delete(path);
+    if(intent===peerIntent)return fallback();
+  });
+}
+function showDetail(prepared){
   cancelReport();
   peerIntent++;
   $("peerStatus").hidden=true;
@@ -1801,7 +1864,13 @@ function showDetail(){
   // Complete fits and similarities only read columns measured for the subject.
   const skipFG=selected?.player.role==="Hitter"&&selected.player.free&&selected.expand&&
     defaultMarket()&&snapshot.hitterFG?.length&&!hasFanGraphs(selected.player);
-  if(selected&&peerPaths(selected.player.role,skipFG).length){
+  const pending=!prepared&&selected&&peerPaths(selected.player.role,skipFG).length;
+  const panel=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
+  const path=pending&&!["All metrics","Trends"].includes(panel)&&reportPath(selected);
+  // A fulfilled batch can paint synchronously, skipping the temporary preview.
+  const cached=path&&reportRequests.get(path);
+  if(cached instanceof Map)prepared=cached.get(selected.player);
+  if(pending&&!prepared){
     prepareReport(selected.player);
     profileScore(selected);
     savedButton(selected.player);
@@ -1815,11 +1884,12 @@ function showDetail(){
     $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
     $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
     rememberSelection(selected);
+    if(path)return openReport(selected,path);
     return withPeers(showDetail,selected.player.role,skipFG);
   }
   $("inspect").scrollTop=0;
 
-  const row=lastRows[chosen]?.expand?.()??lastRows[chosen],p=row?.player||(view==="player"?active:null);
+  const row=prepared??lastRows[chosen]?.expand?.()??lastRows[chosen],p=row?.player||(view==="player"?active:null);
   rememberSelection(row);
 
   $("detailTabs").replaceChildren();
@@ -1965,6 +2035,13 @@ function showDetail(){
   if(row?.org&&row.score!=null&&!row.transaction)panes.push(["Trends",()=>historyPanel([p],row.org)]);
   panes.push(["Bio & pay",()=>reportBio(p,unmeasured)]);
   const choose=(index)=>{
+    if(prepared){
+      // A later tab selection supersedes a pending load or Retry.
+      peerIntent++;
+      $("peerStatus").hidden=true;
+      if(snapshot.peerAssets?.[p.role]&&["All metrics","Trends"].includes(panes[index][0]))
+        return withPeers(()=>choose(index),p.role);
+    }
     rememberPanel(panes[index][0]);
     // Build a hidden panel only on first selection, preserving its controls on return.
     if(typeof panes[index][1]==="function")panes[index][1]=panes[index][1](index);
@@ -2003,7 +2080,7 @@ function showDetail(){
   const preferred=boardVisits.get(history.state?.boardVisit)?.preferences?.panel;
   const match=panes.findIndex(([label])=>label===preferred);
   choose(unmeasured?(seasonStatus(p)==="line"?1:panes.length-1):match>=0?match:view==="roster"?1:0);
-  warmNearbyReports(selected);
+  if(!prepared)warmNearbyReports(selected);
 
 }
 
