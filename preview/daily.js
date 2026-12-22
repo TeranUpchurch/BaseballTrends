@@ -6,11 +6,14 @@ const DailyBoard=(()=>{
   function read(raw){
     try{
       const data=JSON.parse(raw);
-      const valid=d=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&Array.isArray(d.ids)&&
+      const valid=d=>typeof d?.date==="string"&&Number.isFinite(Date.parse(d.date))&&
+        daysBefore(d.date,0)===d.date&&Array.isArray(d.ids)&&
         (!d.recent||Array.isArray(d.recent))&&
         (!d.scope||Array.isArray(d.scope.teams)&&Array.isArray(d.scope.players))&&
         Array.isArray(d.top)&&d.top.every(r=>Array.isArray(r)&&typeof r[0]==="string"&&Number.isFinite(r[1]));
-      if(valid(data?.current))return {current:data.current,prior:valid(data.prior)?data.prior:null};
+      const prior=valid(data?.prior)?data.prior:null;
+      if(valid(data?.current))return {current:data.current,prior};
+      if(prior)return {current:prior,prior:null};
     }catch{}
     return {};
   }
@@ -93,7 +96,7 @@ const DailyBoard=(()=>{
       return {rank:i+1,previous:j+1,rising:!!old&&(j<0||j>i)};
     });
     const needs=Object.entries(current.signals.needs).map(([pos,now])=>{
-      const comparable=g=>Number.isFinite(g?.score)&&g.war!==null;
+      const comparable=g=>Number.isFinite(g?.score)&&Number.isFinite(g.war);
       const last=old?.needs[pos];
       const then=comparable(last)&&comparable(now)?last:null;
       return {pos,now,then,delta:then?now.score-then.score:null};

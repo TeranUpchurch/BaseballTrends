@@ -20,6 +20,25 @@ const launch=require("./qa_browser.cjs");
   await p.goto(base+"#home");
   await p.waitForSelector(".fanHero",{timeout:12000});
   assert.equal(await p.getByLabel("Dashboard team",{exact:true}).inputValue(),"136");
+  // Simulate broken local visit data, without damaging independent settings.
+  await p.evaluate(()=>{
+    const key="bt.daily.v1.136",visit=JSON.parse(localStorage.getItem(key));
+    visit.current.date="2026-00-01";
+    localStorage.setItem(key,JSON.stringify(visit));
+  });
+  await p.reload();
+  await p.waitForSelector(".dailyBrief");
+  assert(await p.evaluate(()=>JSON.parse(localStorage.getItem("bt.daily.v1.136")).current.date===snapshot.dates.at(-1)));
+  await p.evaluate(()=>{
+    const key="bt.daily.v1.136",visit=JSON.parse(localStorage.getItem(key));
+    visit.current.date=DailyBoard.daysBefore(visit.current.date,1);
+    for(const need of Object.values(visit.current.signals.needs))need.war="missing";
+    localStorage.setItem(key,JSON.stringify(visit));
+  });
+  await p.reload();
+  await p.click('.briefTabs [data-tab="needs"]');
+  await p.waitForSelector(".dailyBrief .briefLine");
+  assert(!/NaN|undefined|Need up|Need down/.test(await p.innerText(".dailyBrief")));
   await p.goto(base+"#watch");
   await p.getByLabel("Watchlist",{exact:true}).selectOption("0");
   assert.match(await p.innerText("#fanDesk"),/Aaron Judge/);

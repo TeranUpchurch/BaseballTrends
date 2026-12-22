@@ -22,8 +22,8 @@ test("Multiple same-day moves stay together without hiding their details",()=>{
   assert.deepEqual(daily.group(items).map(g=>g.length),[2,1]);
 });
 test("Distinguish new availability from rank changes and handle first visits",()=>{
-  const now={date:"2026-12-13",signals:{free:[4,5,6],trades:["B","C","A"],needs:{SP:{score:77},C:{score:22}}}};
-  const prior={date:"2026-12-09",signals:{free:[4,7],trades:["A","B"],needs:{SP:{score:72},C:{score:45}}}};
+  const now={date:"2026-12-13",signals:{free:[4,5,6],trades:["B","C","A"],needs:{SP:{score:77,war:0},C:{score:22,war:1}}}};
+  const prior={date:"2026-12-09",signals:{free:[4,7],trades:["A","B"],needs:{SP:{score:72,war:1},C:{score:45,war:0}}}};
   const pool=[{id:4,marketEvent:["2026-12-09"]},{id:5},{id:6,marketEvent:["2026-12-12"]}];
   const result=daily.signals(prior,now,pool,"2026-11-14");
   assert.deepEqual(result.fresh.map(p=>p.id),[5,6]);
@@ -35,10 +35,27 @@ test("Distinguish new availability from rank changes and handle first visits",()
     assert.deepEqual(first.fresh.map(p=>p.id),[4,6]);
     assert(!first.trades.some(t=>t.rising));
   }
+  for(const war of ["7",undefined,null]){
+    const damaged=structuredClone(prior);
+    damaged.signals.needs.SP.war=war;
+    const result=daily.signals(damaged,now,pool,"2026-11-14");
+    assert.deepEqual(result.needs.map(n=>n.delta),[-23,null]);
+  }
   const unchanged=daily.signals(now,now,pool,"2026-11-14");
   assert.equal(unchanged.fresh.length,0);
   assert(!unchanged.trades.some(t=>t.rising));
   assert(!unchanged.needs.some(n=>n.delta));
+});
+
+test("invalid saved days cannot block a briefing or hide a good earlier visit",()=>{
+  const prior={date:"2024-02-29",ids:[],top:[]};
+  for(const date of ["2026-00-01","2026-02-29","2026-12-32",["2026-02-28"]]){
+    const current={...prior,date};
+    const next=daily.update(JSON.stringify({prior,current}),"2026-12-03",[],[]);
+    assert.deepEqual(next.prior,prior);
+    assert.equal(daily.update(JSON.stringify({prior,current}),"2024-01-01",[],[]),null);
+    assert.equal(daily.update(JSON.stringify({current}),"2026-12-03",[],[]).prior,null);
+  }
 });
 
 test("a malformed prior event list or scope cannot break a new briefing",()=>{
