@@ -225,7 +225,11 @@ function allMetrics(p,row){
     }
     return item.tr;
   }
+  let fill;
+  const firstRows=24, batchSize=288;
   function display(){
+    cancelAnimationFrame(fill);
+    results.removeAttribute("aria-busy");
     const query=clean(search.value.trim());
     const selected=metrics.filter(m=>(!selectedGroup||m.source===selectedGroup||"group:"+m.label===selectedGroup)&&
       (!query||(m.searchText??=clean([m.name,m.key,m.label,m.source].join(" "))).includes(query)));
@@ -249,6 +253,22 @@ function allMetrics(p,row){
       for(const text of ["Metric","Player","Club","Gap"])head.append(element("th",text));
       body=table.createTBody();
       results.replaceChildren(table);
+    }
+    // Give controls and the first screen a paint before laying out hundreds
+    // of rows. Never collapse an already populated table on sort or unit change.
+    if(selected.length>120&&body.rows.length<=firstRows&&matchMedia("(max-width:850px)").matches){
+      let end=firstRows;
+      body.replaceChildren(...selected.slice(0,end).map(metricRow));
+      results.setAttribute("aria-busy","true");
+      function more(){
+        if(!panel.isConnected){fill=0;return}
+        body.append(...selected.slice(end,end+batchSize).map(metricRow));
+        end+=batchSize;
+        if(end<selected.length)fill=requestAnimationFrame(more);
+        else results.removeAttribute("aria-busy");
+      }
+      fill=requestAnimationFrame(()=>{fill=requestAnimationFrame(more)});
+      return;
     }
     const visible=selected.map(metricRow);
     if(body.rows.length!==visible.length||visible.some((tr,i)=>body.rows[i]!==tr))
@@ -291,6 +311,9 @@ function allMetrics(p,row){
     order.querySelector('[value="far"]').textContent=showRaw?"Widest percentile gap":"Widest gap";
     display();
   });
+  panel.resume=()=>{
+    if(results.hasAttribute("aria-busy")&&fill===0)display();
+  };
   return panel;
 }
 

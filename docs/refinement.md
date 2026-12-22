@@ -782,3 +782,24 @@ For the focused rerun set `BT_OPENING_ROLE=Reliever` in the switchtime test abov
 | Six | 351 to 270 ms | 17 / 30 to 17 / 53 ms | 6.06 to 5.67 s |
 
 This test checks visibility after two animation frames. Its median in the six-pair run fell from 45 to 16 ms, but p90 rose from 48 to 168 ms. These small samples support the combined change for first completion. They do not establish consistently faster repeat tails or physical-device latency.
+
+### Progressive metric tables
+
+Use the December 21 roster and `BT_PANEL_REFERENCE=a8397be` with the metricstime suite. Results below use a 390 by 844 Chrome viewport with 4x CPU slowdown. Each pair covers 18 openings and 18 clears across nine of the largest reports, 473 to 577 rows. The initial measure waits two frames. The completion measure includes an additional frame after the final batch so that its layout is counted. This correction matters especially for a single large append. The longest frame column reports p90 of the longest observed interval per action. Values are ms, with the #69 baseline first.
+
+| Strategy | Action | First screen | Complete | Longest frame p90 |
+| --- | --- | ---: | ---: | ---: |
+| One remaining batch | Open | 200 to 69 | 215 to 272 | 279 to 237 |
+| One remaining batch | Clear | 159 to 32 | 160 to 190 | 192 to 200 |
+| Up to 288 per frame | Open | 258 to 46 | 258 to 194 | 524 to 149 |
+| Up to 288 per frame | Clear | 187 to 35 | 188 to 217 | 308 to 134 |
+
+A preliminary 288-row run showed slower full completion (279 to 335 ms opening and 199 to 242 ms clearing). Treat total completion as variable. Smaller 96-row appends kept frames short but added substantially more total time. Retain native row and column semantics throughout. For more than 120 metrics on a narrow screen, show 24 rows immediately when the preceding results were empty or small. Larger existing tables keep their full height during sorting and unit changes. A new filter replaces pending work. Leaving the panel pauses it and reopening completes the current filter. No rows are excluded from the finished table.
+
+### Dashboard role changes
+
+On a 390 px Seattle dashboard with Chrome at 4x CPU slowdown, alternate #69 and dev in ABBA order. Each page starts with Team tools open. Select relievers, hitters, starters, all pitchers and all roles, then repeat in a different order. Compare each ordered list, `document.activeElement`, the tools disclosure and calls to `Storage.setItem`. Across 20 changes per build all names and scores agreed. The baseline lost focus and wrote storage 20 times. Dev retained focus and the open disclosure with zero writes. The filter only reuses the existing board within the current dashboard. Switching teams or saving players still rebuilds the appropriate state.
+
+**Focus and link checks.** Rapid Firefox replay occasionally left focus on a shortcut or missed opening Dashboard settings. Isolated clicks did not reproduce it reliably. Using instant alignment for these focus transfers passed five full Firefox dashboard replays. The daily test checks the heading of the focused card. The journey suite compares all 30 dashboard handoffs at six widths with the market and checks the return position. All three engines passed.
+
+On Compare, the selected name inherited the surrounding text color and lacked a visible link cue. On narrow screens the center of a wrapped label could hit its parent. The link now fills a continuous underlined rectangle. The access suite checks the two longest names at five widths. Chrome reported no automatic violations in 50 states. Axe could not determine every contrast ratio, including dropdowns with SVG arrows. Separate computed color tests covered 303 control appearances (minimum 6.69:1) plus the brightest end of all 30 team banners (minimum 4.92:1 for headers and shortcuts). These are targeted checks, not accessibility certification.

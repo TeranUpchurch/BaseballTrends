@@ -2136,6 +2136,7 @@ function showDetail(prepared,keepHeading=false){
     if(typeof panes[index][1]==="function")panes[index][1]=panes[index][1](index);
     content.replaceChildren(panes[index][1]);
     content.querySelector(".measureSwitch")?.refresh();
+    panes[index][1].resume?.();
     [...tabs.children].forEach((button,i)=>button.setAttribute("aria-pressed",String(index===i)));
   };
   panes.forEach(([label],i)=>{

@@ -44,8 +44,23 @@ const old=revision&&Object.fromEntries(["metrics.js","explorer.css"].map(file=>
               const start=performance.now();
               action();
               const sync=performance.now()-start;
-              await frame();await frame();
-              steps.push([name,sync,performance.now()-start]);
+              let last=start,longest=0;
+              const tick=async()=>{
+                await frame();
+                const now=performance.now();
+                longest=Math.max(longest,now-last);
+                last=now;
+              };
+              const busy=()=>root.querySelector('.metricExplorer [aria-busy="true"]');
+              // The last batch can land in frame two. Observe busy before
+              // yielding so we also include the layout that follows that batch.
+              const staged=!!busy();
+              await tick();await tick();
+              const first=performance.now()-start;
+              while(busy()&&performance.now()-start<10000)await tick();
+              if(busy())throw Error("Metric rendering stalled");
+              if(staged)await tick();
+              steps.push([name,sync,first,performance.now()-start,longest]);
               const panel=root.querySelector(".metricExplorer");
               if(panel.scrollWidth>panel.clientWidth+1)throw Error("Metric overflow "+name);
               trace.push(panel.innerHTML);
@@ -91,9 +106,9 @@ const old=revision&&Object.fromEntries(["metrics.js","explorer.css"].map(file=>
       for(const {i,role,steps,hash,count} of runs){
         if(expected.has(i))assert.equal(hash,expected.get(i),role+" changed output");
         else expected.set(i,hash);
-        for(const [name,sync,elapsed] of steps){
+        for(const [name,sync,elapsed,complete,longest] of steps){
           const key=(reference?"base":"new")+" "+name;
-          (samples[key]??=[]).push([sync,elapsed]);
+          (samples[key]??=[]).push([sync,elapsed,complete,longest]);
         }
       }
       console.log(reference?"base":"new",runs.map(r=>r.count).join(","));
@@ -102,7 +117,7 @@ const old=revision&&Object.fromEntries(["metrics.js","explorer.css"].map(file=>
     assert.deepEqual(errors,[]);
     for(const [name,values] of Object.entries(samples)){
       const q=(column,p)=>Math.round(values.map(v=>v[column]).sort((a,b)=>a-b)[Math.floor((values.length-1)*p)]);
-      console.log(name,values.length,"sync median",q(0,.5),"two frames median/p90",q(1,.5),q(1,.9));
+      console.log(name,values.length,"sync median",q(0,.5),"two frames median/p90",q(1,.5),q(1,.9),"complete median/p90",q(2,.5),q(2,.9),"longest frame p90",q(3,.9));
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -59,7 +59,14 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
         if(!explorer)throw Error("Missing instant metrics");
         for(const b of explorer.querySelectorAll(".measureSwitch button")){
           b.click();
-          output.push(explorer.querySelector(".metricTable").innerHTML);
+          const deadline=performance.now()+10000;
+          while(explorer.querySelector('[aria-busy="true"]')){
+            if(performance.now()>deadline)throw Error("Metric rows stalled");
+            await new Promise(done=>requestAnimationFrame(done));
+          }
+          const table=explorer.querySelector(".metricTable");
+          if(table.rows.length!==metricKeys(p).length+1)throw Error("Incomplete metric table");
+          output.push(table.innerHTML);
         }
         for(const label of ["Stats","Bio & pay"]){
           [...$("detailTabs").children].find(t=>t.textContent===label).click();
@@ -121,10 +128,12 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     assert(await page.locator("#peerStatus").isHidden());
     await tab("All metrics");
     assert(await page.evaluate(()=>!!snapshot.peerAssets?.[lastRows[chosen].player.role]));
+    const complete=()=>page.locator('.metricExplorer [aria-busy="true"]').waitFor({state:"detached"});
     const beforeClear=files.length;
     const menu=page.locator(".metricTools select").first();
     const winner=await menu.inputValue();
     await menu.selectOption("");
+    await complete();
     const clearedCounts=await page.locator(".metricTable tbody td:nth-child(3) small").allTextContents();
     assert(clearedCounts.length&&clearedCounts.every(label=>label==="n=0"),"Residual club samples after clearing");
     await menu.selectOption(winner);
@@ -151,6 +160,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     }finally{unlock()}
     await page.waitForFunction(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]&&$("peerStatus").hidden);
     assert.equal(await menu.inputValue(),other);
+    await complete();
     const displayed=await page.locator(".metricTable").innerHTML();
     await menu.selectOption(first);
     await menu.selectOption(other);
@@ -256,27 +266,47 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     });
     const table=page.locator(".metricTable");
     assert(count>100);
+    await complete();
     const initial=await table.innerHTML();
+    // Interrupt a refill before its next frame, change tabs and return.
+    // Every row must be restored even when the detached panel stopped work.
+    await page.evaluate(async()=>{
+      const tab=label=>[...$("detailTabs").children].find(b=>b.textContent===label).click();
+      const input=document.querySelector(".metricTools input");
+      const type=value=>{input.value=value;input.dispatchEvent(new Event("input"))};
+      type("zzz-no-stat");type("");
+      if(!document.querySelector('.metricExplorer [aria-busy="true"]'))throw Error("Expected staged refill");
+      tab("Fit");
+      for(let i=0;i<4;i++)await new Promise(done=>requestAnimationFrame(done));
+      tab("All metrics");
+    });
+    await complete();
+    assert.equal(await table.innerHTML(),initial,"Interrupted refill did not resume");
     const order=page.locator(".metricTools select").last();
     const input=page.locator(".metricTools input");
     await order.selectOption("alpha");
     assert.notEqual(await table.innerHTML(),initial);
     await input.fill(await table.locator("tbody th").first().evaluate(th=>th.firstChild.textContent.slice(0,2)));
+    await complete();
     const filtered=await table.innerHTML();
     const units=page.locator(".metricExplorer .measureSwitch button");
     await units.last().click();
     await input.clear();
+    await complete();
     assert.equal(await table.locator("tbody th small").evaluateAll(notes=>notes.every(n=>n.textContent.startsWith("Percentile "))),true);
     await units.first().click();
     await input.fill(await table.locator("tbody th").first().evaluate(th=>th.firstChild.textContent.slice(0,2)));
+    await complete();
     assert.equal(await table.innerHTML(),filtered);
     await order.selectOption("far");
     await order.selectOption("alpha");
+    await complete();
     assert.equal(await table.innerHTML(),filtered);
     await input.fill("zzz-no-stat");
     assert.equal(await table.count(),0);
     await input.clear();
     await order.selectOption("original");
+    await complete();
     assert.equal(await table.innerHTML(),initial);
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});

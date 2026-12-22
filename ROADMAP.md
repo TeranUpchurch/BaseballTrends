@@ -16,6 +16,14 @@
 
 ## Verification and next work
 
+### December 22 before the morning refresh (dev)
+
+- [x] Tested mobile All metrics against a8397be on the December 21 roster. With 24 immediate rows and up to 288 per later frame, the corrected 18-open comparison showed first rows at 46 vs 258 ms and the whole table at 194 vs 258 ms. Clearing a search restored the first screen at 35 vs 187 ms but the last row at 217 vs 188 ms. Keep the slower completion in view. [Experiment notes](docs/refinement.md#progressive-metric-tables).
+- [x] Isolated the dashboard role filter. Previously each change replaced the dashboard and lost keyboard focus. At 390 px the same 20 selections preserved all player labels and scores, focus and Team tools without writing visit history. The 30-club handoff passed in Chrome.
+- [x] Firefox intermittently missed Saved or Dashboard settings during rapid scrolling. Switched shortcuts and settings to instant alignment. Five consecutive Firefox daily replays passed. Chrome, Firefox and WebKit matched all 147 reports, checked 577 accessible rows at four widths and passed the 30-team handoff and touch cases. Wrapped Compare player links now have a continuous, underlined target.
+- [x] Chrome scanned 50 desktop and mobile states including metrics and empty search. No automatic violations. Supplemental checks covered 303 control appearances (minimum 6.69:1) and all team headers (minimum 4.92:1). Automated contrast findings remain incomplete, and physical devices were unavailable.
+- [ ] Profile the cold pinned team dashboard. Check whether roster depth, swaps, saved players and current free agents can retain full scoring without downloading every comparison file. Preserve the full path when inputs are missing.
+
 - [x] December 20 sequential test at 2 Mbps with 350 ms reading time. Median worst repeat fell from 554 to 201 ms for starters and 481 to 122 ms for relievers. A reader who stops at a boundary may leave one file unused.
 - [x] December 21 [repeat browsing](docs/refinement.md#december-21-repeat-browsing) verified against the new snapshot. Released regression checks in #66 for repeated transfers, full public report coverage, local hold evidence and strict Pacific morning cutoff.
 - [ ] A one-time local follow-up is scheduled for December 22 at 08:00 Pacific. Check the next morning for an actual sleep boundary and compare the public marker with the independent local capture. Grade only eligible forecast outcomes.

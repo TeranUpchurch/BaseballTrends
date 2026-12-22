@@ -1,9 +1,9 @@
 "use strict";
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 const assert=require("node:assert/strict");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
- const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
+ const browser=await launch();
+ const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
  try{
   const p=await browser.newPage();
   p.setDefaultTimeout(60000);
@@ -19,6 +19,7 @@ const assert=require("node:assert/strict");
     await p.setViewportSize({width,height:844});
     await p.goto(base+"#home/"+id);
     const role=["","Pitchers","Hitter","Starter","Reliever"][i%5];
+    await p.waitForFunction(id=>document.querySelector('[aria-label="Dashboard team"]')?.value===id,id);
     await p.selectOption('[aria-label="Target role"]',role);
     const top=await p.locator(".fanCard").filter({hasText:"Available MLB fits"}).locator(".fanScore").allTextContents();
     assert(top.length>0);
@@ -26,6 +27,8 @@ const assert=require("node:assert/strict");
     await ranking.scrollIntoViewIfNeeded();
     const y=await p.evaluate(()=>scrollY);
     await ranking.click();
+    await p.waitForFunction(id=>view==="market"&&$("target").value===id&&$("list").querySelector(".line")&&
+      !$("list").closest('[aria-busy="true"]')&&lastRows.some(r=>r.score!=null&&Number(r.org)===Number(id)),id);
     const board=await p.evaluate(()=>[role,preset,$("target").value,lastRows.slice(0,5).filter(r=>r.score!=null).map(r=>r.score.toFixed(1))]);
     assert.deepEqual(board,[role||"All roles","complete",id,top]);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

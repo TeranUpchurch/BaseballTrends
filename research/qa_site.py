@@ -138,7 +138,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--check-packing", action="store_true", help="Compare the export with its pre-pack snapshot")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")

@@ -27,6 +27,20 @@ const assert=require("node:assert/strict");
       assert.equal(await top(),before);
     }
     await p.setViewportSize({width:390,height:844});
+    // A local role filter must not rebuild the dashboard or lose the
+    // user's place, even when navigating the menu with a keyboard.
+    const target=p.getByLabel("Target role",{exact:true});
+    await p.locator(".teamTools summary").click();
+    await target.focus();
+    for(const role of ["Reliever","Hitter","Starter","Pitchers",""]){
+      await target.selectOption(role);
+      assert(await target.evaluate(el=>el===document.activeElement),"Role filter lost focus");
+      assert(await p.locator(".teamTools").evaluate(el=>el.open),"Team tools collapsed");
+      const scores=await target.evaluate(el=>[...el.closest(".fanCard").querySelectorAll(".fanScore")].map(n=>Number(n.textContent)));
+      assert(scores.length<=5&&scores.every(Number.isFinite));
+      assert.deepEqual(scores,[...scores].sort((a,b)=>b-a));
+    }
+    await p.locator(".teamTools summary").click();
     await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error("storage unavailable")};});
     await pin.click();
     assert.match(await p.innerText(".startNotice"),/unavailable/);
@@ -46,9 +60,13 @@ const assert=require("node:assert/strict");
       if(!(await p.locator(".teamTools").evaluate(e=>e.open)))await p.click(".teamTools summary");
       for(const label of ["Top fits","Saved","Briefing"]){
         await p.locator(".dailyShortcuts").getByText(label,{exact:true}).click();
-        const focused=await p.evaluate(()=>document.activeElement.classList.contains("fanCard")?null:
-          [document.activeElement.className,document.activeElement.tagName,document.activeElement.id]);
-        assert.equal(focused,null,width+" "+label+" focus "+focused);
+        const focused=await p.evaluate(()=>{
+          const el=document.activeElement;
+          return el.matches(".dailyGrid .fanCard")?el.querySelector("h2")?.textContent:
+            [el.tagName,el.textContent.slice(0,25),el.id,scrollY];
+        });
+        assert.equal(focused,{"Top fits":"Available MLB fits",Saved:"On your radar",Briefing:"Daily briefing"}[label],
+          width+" "+label+" focus "+focused);
       }
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }

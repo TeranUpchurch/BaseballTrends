@@ -652,18 +652,25 @@ const FanDesk=(()=>{
     tools.append(actions);
     hero.append(tools);box().append(hero);
     const grid=node("div",null,"fanGrid"),targets=card("Available MLB fits"),watch=card("On your radar");
-    targets.append(select("Target role",[["","All roles"],["Pitchers","All pitchers"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;draw();}));
+    const matches=node("div");
+    targets.append(select("Target role",[["","All roles"],["Pitchers","All pitchers"],["Starter","Starters"],["Reliever","Relievers"],["Hitter","Hitters"]],need,v=>{need=v;showTargets();}),matches);
     const board=known().filter(p=>p.free&&!p.international&&FitModel.inLevel(p,"mlb")).map(p=>[p,fit(p,team)]).filter(a=>a[1]!=null).sort((a,b)=>b[1]-a[1]||a[0].name.localeCompare(b[0].name));
     const tracked=trackedPlayers();
     const {panel,changes,prior}=briefing(events,tracked,board);
-    const top=board.filter(([p])=>fitsRole(p,need||"All roles")).slice(0,5);
-    if(!need&&prior)targets.append(node("small","Compared with "+prior.date+(changes.size?"":" · Top five unchanged")));
-    for(const [p,n] of top){
-      const info=identity(p),change=changes.get(profileKey(p));
-      if(change&&!need)info.append(node("small",change,"dailyChange"));
-      targets.append(row(info,score(n),save(p)));
+    // Only the five visible fits depend on this filter. Keep the menu,
+    // briefing, visit snapshot and saved players in place.
+    function showTargets(){
+      matches.replaceChildren();
+      const top=board.filter(([p])=>fitsRole(p,need||"All roles")).slice(0,5);
+      if(!need&&prior)matches.append(node("small","Compared with "+prior.date+(changes.size?"":" · Top five unchanged")));
+      for(const [p,n] of top){
+        const info=identity(p),change=changes.get(profileKey(p));
+        if(change&&!need)info.append(node("small",change,"dailyChange"));
+        matches.append(row(info,score(n),save(p)));
+      }
+      if(!top.length)matches.append(node("p","No scored free agents for this role."));
     }
-    if(!top.length)targets.append(node("p","No scored free agents for this role."));
+    showTargets();
     targets.append(node("small","All metrics · Overall system · Fit out of 100"),
       handoff("See full ranking →","ranking",()=>{openClubView(team,"market",need);return $("list").closest(".board");},"fanPrimary"));
     const watching=known().filter(p=>tracked.has(profileKey(p)));
@@ -680,7 +687,8 @@ const FanDesk=(()=>{
       destination.tabIndex=-1;
       jumps.append(button(label,()=>{
         destination.focus({preventScroll:true});
-        destination.scrollIntoView({block:"start"});
+        // Keep visual and keyboard positions together on rapid jumps.
+        destination.scrollIntoView({block:"start",behavior:"instant"});
       }));
     }
     hero.append(jumps);
@@ -692,8 +700,8 @@ const FanDesk=(()=>{
     box().append(prefs);
     actions.append(button("Dashboard settings",()=>{
       prefs.open=true;
-      prefs.querySelector("summary").focus();
-      prefs.scrollIntoView({block:"center"});
+      prefs.querySelector("summary").focus({preventScroll:true});
+      prefs.scrollIntoView({block:"center",behavior:"instant"});
     }));
 
   }
