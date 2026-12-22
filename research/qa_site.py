@@ -147,9 +147,12 @@ def main():
     args = parser.parse_args()
     rates = os.environ.get("BT_RATE_REFERENCE") == "1"
     revision = os.environ.get("BT_PANEL_REFERENCE", "")
-    if os.environ.get("BT_OPENING_PAIR") == "1":
-        sweep = args.suite == ["switchtime"] and not revision and os.environ.get("BT_FIRST_PAGE") == "1"
-        frames = args.suite == ["reportframes"] and re.fullmatch(r"[a-f0-9]{7,40}", revision)
+    opening = os.environ.get("BT_OPENING_PAIR") == "1"
+    if opening:
+        if revision and not re.fullmatch(r"[a-f0-9]{7,40}", revision):
+            parser.error("Use a hexadecimal commit ID for BT_PANEL_REFERENCE")
+        sweep = args.suite == ["switchtime"] and os.environ.get("BT_FIRST_PAGE") == "1"
+        frames = args.suite == ["reportframes"] and revision
         if not (sweep or frames) or args.plain_hitters or rates or os.environ.get("BT_REPORT_PAIR") == "1":
             parser.error("BT_OPENING_PAIR needs switchtime with BT_FIRST_PAGE=1 or reportframes with BT_PANEL_REFERENCE")
     if rates and (args.suite != ["switchtime"] or args.plain_hitters or
@@ -165,6 +168,11 @@ def main():
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
         export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing, args.plain_hitters)
+        if opening and revision and sweep:
+            # Keep Playwright routing off during timed report downloads.
+            (Path(tmp) / "plain" / "explorer.js").write_bytes(subprocess.check_output(
+                ["git", "show", f"{revision}:preview/explorer.js"], cwd=ROOT))
+            print("Opening comparison against explorer.js at", revision, flush=True)
         if rates:
             # Deliver both builds through the same server and throttled connection.
             for name in ("model.js", "data.js", "metrics.js", "explorer.js", "wide.js",
@@ -215,6 +223,8 @@ def main():
             try:
                 for browser in args.browser or ["chrome"]:
                     env = dict(os.environ, BT_TEST_BROWSER=browser, BT_TEST_BASE=url)
+                    if opening and sweep:
+                        env.pop("BT_PANEL_REFERENCE", None)  # Served directly from plain/.
                     if args.plain_hitters:
                         env["BT_PLAIN_HITTERS"] = "1"
                     if args.rank_baseline:

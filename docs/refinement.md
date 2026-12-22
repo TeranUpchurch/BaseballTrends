@@ -774,7 +774,7 @@ The layout-only test used two ten-player sessions per role and link for each lay
 
 A foreground tap can share an expiring background request. On timeout the selected player now retries the small file once before falling back to full scoring. A changed selection suppresses retries. Forced timeout recovery passed in Chrome, Firefox and WebKit. Invalid evidence still takes the original fallback path. The opening comparison now fails on unexpected full-role downloads.
 
-For the focused rerun set `BT_OPENING_ROLE=Reliever` in the switchtime test above (10 Mbps by default, `BT_SLOW=1` for 2 Mbps). Four pairs using the same UI gave 277 to 316 ms for first completion with smaller files alone. To compare the full change, the loopback control also used #68 explorer.js from 1fbc7a7. No unexpected peer downloads occurred across either full comparison below.
+For the focused rerun set `BT_OPENING_ROLE=Reliever` in the switchtime test above (10 Mbps by default, `BT_SLOW=1` for 2 Mbps). Four pairs using the same UI gave 277 to 316 ms for first completion with smaller files alone. To compare the full change, the loopback control also used #68 explorer.js from 1fbc7a7. Keep `BT_PANEL_REFERENCE=1fbc7a7` set for switchtime to reproduce this comparison automatically. Both builds use the current roster and serve scripts directly from loopback. No unexpected peer downloads occurred across either full comparison below.
 
 | Paired ten-player sessions at 10 Mbps | First completion median | Repeat median / p90 | Session median |
 | --- | ---: | ---: | ---: |
