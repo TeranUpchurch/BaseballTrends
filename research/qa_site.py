@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import uuid
 
 from build_public import pages_export
 
@@ -35,6 +36,10 @@ class Handler(SimpleHTTPRequestHandler):
             raw = path.with_suffix(".gz")
             self.send_response(200)
             self.send_header("Content-Type", "application/json" if path.suffix == ".json" else "text/javascript")
+            # A cached response retains the same identifier. Used only by the
+            # loopback browse test, where transferSize varies across engines.
+            if path.name.startswith(("data-report-", "data-peers-")) and path.suffix == ".json":
+                self.send_header("X-QA-Transfer", uuid.uuid4().hex)
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(raw.stat().st_size))
             self.send_header("Cache-Control", "public, max-age=3600, immutable")

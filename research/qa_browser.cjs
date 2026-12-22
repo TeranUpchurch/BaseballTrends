@@ -11,3 +11,5 @@ module.exports=function launch(){
     default:throw Error("Use chrome, firefox or webkit for BT_TEST_BROWSER");
   }
 };
+// An empty profile path asks Playwright to create and remove a temporary directory.
+module.exports.cachedWebKit=options=>webkit.launchPersistentContext("",options);

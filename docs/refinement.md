@@ -868,3 +868,50 @@ python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-1
 ```
 
 Run the timing command separately after functional checks finish. Compare against the full-scoring control from that same day.
+
+### December 22 cold reports
+
+Replayed the Release 69 paired trace on December 22 data from dev at 89a52c1. Use the reportframes commands above with `--expect-date 2026-12-22`. The control uses the #68 comparison scripts and file boundaries. Both versions use the new roster. Four alternating pairs for each of three roles at each speed and position give 12 observations per build per row below. Each candidate opened one report with no peer files and checked the selected name and score.
+
+Times in milliseconds from tap, control to dev. Visible measures the player heading. Next measures the frame after the report tabs and heading are ready. The last column isolates time from tab insertion to that frame. Medians of independent intervals do not add up to the total median.
+
+| Result | Mbps | Visible | Next | Next p90 | After tabs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 10 | 78.5 to 31.5 | 358.5 to 304.5 | 423 to 324 | 122 to 120 |
+| Second | 10 | 78.5 to 43.5 | 358.5 to 281.5 | 418 to 300 | 126.5 to 102 |
+| First | 2 | 114.5 to 48.5 | 672.5 to 523.5 | 833 to 642 | 175 to 197.5 |
+| Second | 2 | 129 to 70 | 674 to 457 | 820 to 579 | 168 to 147.5 |
+
+The first result at 2 Mbps improved overall despite a longer final interval. Its median response arrived at 272 ms versus 431.5 ms for the control. Keep inspecting starter and reliever final layout. These are small throttled Chrome samples. Touch and actual screen presentation on physical phones remain unverified.
+
+### December 22 pinned dashboards
+
+Same dashboardtime settings as the December 21 matrix, with the date pinned to December 22. Seconds to the first ready score in mobile Chrome. Each of the first three rows uses the mean of two paired observations per build and speed. The last uses the median of three per build and speed, as in the earlier long-watchlist test. All 36 opens matched full scoring for markup and visit history.
+
+| Saved lineup | 2 Mbps full to dev | 10 Mbps full to dev | Dev comparison bytes |
+| --- | ---: | ---: | ---: |
+| None | 21.87 to 11.84 | 6.46 to 3.75 | 147,924 |
+| Starter and reliever | 22.85 to 19.76 | 6.17 to 5.41 | 1,567,104 |
+| All three visible roles | 21.76 to 22.87 | 6.24 to 6.67 | 2,050,889 |
+| Six hitters visible, two pitchers below | 22.56 to 16.75 | 6.70 to 5.08 | 779,633 |
+
+The three-role path bypasses the extra indexes. It fetches the same four comparison resources as the control but determines the required roles later. At 10 Mbps the last comparison response arrived at 4.77 and 4.80 s versus 4.08 and 4.05 s. An earlier attempt at reading preferences sooner did not solve this reliably. Preserve the lower transfer paths while investigating.
+
+### Fit panel construction
+
+Construct Fit directly in its tab container and leave the active row pressed if it is already selected. Previously the report first inserted the Fit sections into the live detail area and then moved each one to the tab. The change leaves the heading, score and keyboard targets intact. For the isolated comparison use the same December 22 reportframes command with `BT_OPENING_PAIR` unset, `BT_PANEL_REFERENCE=89a52c1`, `BT_ROW=0` and `BT_SWITCH_ROUNDS=4`. Only explorer.js changes. Each pair uses the same roster, report layout, CSS and browser engine.
+
+| Speed | Next frame median (ms) | Next frame p90 (ms) | After tabs median (ms) |
+| --- | ---: | ---: | ---: |
+| 10 Mbps | 230 to 231 | 386 to 300 | 30.5 to 29 |
+| 2 Mbps | 410 to 388.5 | 599 to 452 | 45 to 35 |
+
+Twelve cold opens per build per speed. Absolute host timing changed significantly from the earlier #68 comparison. Compare within the same run only. The 10 Mbps median was flat and p90 is sensitive to individual outliers. The immediate benefit is simpler panel construction and fewer live mutations. Actual mobile rendering still needs physical-device verification.
+
+### Cross-browser transfer check
+
+Run `python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-12-22 --browser chrome --browser firefox --browser webkit --suite browse` with the appropriate day. The loopback server adds a unique response identifier to comparison and report files. A cached read keeps that identifier, so the test can count transfers independently of each engine's Resource Timing implementation. Identifiers exist only in local QA. The production server and site do not generate or record them. Only Chrome supplies heap samples.
+
+The December 22 replay passed 438 selections per browser. The same row must be selected across the list, heading and score. Each browser transferred 39 report files totaling 1,990,298 encoded bytes, with zero peer files until a different comparison club was requested. All 20 skill boards and 20 sorted or filtered boards matched full scoring. Each engine separately passed 14 touch scenarios, 23 keyboard destinations and profile actions across five widths.
+
+Playwright's private WebKit context initially produced duplicate responses on the first pass. A standalone loopback probe requesting a single gzip asset four times yielded four responses even with force-cache. A temporary non-private WebKit profile fetched it once. The browse test uses a fresh disposable WebKit profile for cache checks only, leaving independent skill pages and the other suites in private contexts. No production cache settings changed. Avoid generalizing this behavior to physical iPhones.

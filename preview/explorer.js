@@ -1955,6 +1955,12 @@ function openReport(row,path){
     if(intent===peerIntent)return fallback();
   });
 }
+function markSelection(){
+  const list=$("list"),previous=list.querySelector('[aria-pressed="true"]');
+  if(previous&&previous.dataset.index===String(chosen))return;
+  previous?.setAttribute("aria-pressed","false");
+  list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+}
 function showDetail(prepared,keepHeading=false){
   const previewed=previewRow&&previewRow===lastRows[chosen];
   cancelReport();
@@ -1974,8 +1980,7 @@ function showDetail(prepared,keepHeading=false){
     const loading=path&&openReport(selected,path);
     if(!previewed){
       renderPreview(selected);
-      $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
-      $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+      markSelection();
       rememberSelection(selected);
     }
     return loading||withPeers(showDetail,selected.player.role,skipFG);
@@ -1991,8 +1996,7 @@ function showDetail(prepared,keepHeading=false){
   // the live profile link (and keyboard focus) through report completion.
   if(!keepHeading&&!previewed)reportHeading(p,row);
 
-  $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
-  $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+  markSelection();
 
   document.querySelectorAll("#fitGraph [data-point]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.point===chosen)));
   const priorChoice=history.state?.playerChoice;
@@ -2003,7 +2007,8 @@ function showDetail(prepared,keepHeading=false){
 
   const content=element("div");
   const quick=reportStats(p);
-  if(row?.transaction)renderTransactionDetail(row,box);
+  const fit=element("div");
+  if(row?.transaction)renderTransactionDetail(row,fit);
   if(row?.score!=null){
 
     const [,names,units]=row.columns?["","",""]:info(preset,p.role);
@@ -2049,10 +2054,10 @@ function showDetail(prepared,keepHeading=false){
         });
         header.querySelector(".basisScores").after(overview);
       }
-      box.prepend(header,groups);
-    }else box.prepend(header,percentileTable(row,names,units,groupNames,display));
+      fit.prepend(header,groups);
+    }else fit.prepend(header,percentileTable(row,names,units,groupNames,display));
     const expl=explanations[preset]||(pitches[preset]?explanations.pitch:preset.startsWith("release_")?explanations.release:null);
-    if(expl) box.append(expandable("What these stats mean",element("p",expl)));
+    if(expl) fit.append(expandable("What these stats mean",element("p",expl)));
     const contributorBox=element("div",null,"contributors");
     const renderContributors=limit=>{
       contributorBox.replaceChildren();
@@ -2068,17 +2073,14 @@ function showDetail(prepared,keepHeading=false){
       }
       if(contributors.length>limit)contributorBox.append(button("Show all "+contributors.length,()=>renderContributors(contributors.length)));
     };
-    renderContributors(10);box.append(expandable("Comparison players ("+row.size+")",contributorBox));
+    renderContributors(10);fit.append(expandable("Comparison players ("+row.size+")",contributorBox));
 
   }else if(!p.ranks&&!row?.transaction){
-    box.append(element("p",coverageReason(p),"coverageNote"));
-  }else if(view!=="roster")box.append(element("p","This profile needs every selected metric and at least three measured comparison players. Try a broader acquisition window, another level, or fewer stat groups."));
+    fit.append(element("p",coverageReason(p),"coverageNote"));
+  }else if(view!=="roster")fit.append(element("p","This profile needs every selected metric and at least three measured comparison players. Try a broader acquisition window, another level, or fewer stat groups."));
 
 
-  if(view!=="player"&&p.discoverable!==false)box.append(button(!p.ranks&&!WideFit.profile(p).length?"Open player profile":"See all team fits",()=>{const emphasis=$("weight").value;pickPlayer(p);if([...$("weight").options].some(o=>o.value===emphasis)){$("weight").value=emphasis;render();}},"jump"));
-
-  const fit=element("div");
-  fit.append(...box.childNodes);
+  if(view!=="player"&&p.discoverable!==false)fit.append(button(!p.ranks&&!WideFit.profile(p).length?"Open player profile":"See all team fits",()=>{const emphasis=$("weight").value;pickPlayer(p);if([...$("weight").options].some(o=>o.value===emphasis)){$("weight").value=emphasis;render();}},"jump"));
   if(view==="roster"){
     const ranks=allTeams(p).slice(0,5);
     const top=element("section",null,"rosterPreview");

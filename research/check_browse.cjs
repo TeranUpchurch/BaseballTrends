@@ -4,9 +4,10 @@
 const assert=require("node:assert/strict");
 const launch=require("./qa_browser.cjs"),base=process.env.BT_TEST_BASE;
 assert.equal(new URL(base).hostname,"127.0.0.1");
-assert.equal(process.env.BT_TEST_BROWSER,"chrome");
+const measureHeap=process.env.BT_TEST_BROWSER==="chrome";
 (async()=>{
   const browser=await launch();
+  let cacheContext;
   try{
     // Use independent pages so a lazy comparison download cannot mask a
     // missing raw filter field. Check all winners and one target club.
@@ -44,12 +45,31 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
     const skills=await skillBoards(false);
     assert.deepEqual(skills,await skillBoards(true));
     console.log(Object.keys(skills).length,"skill boards matched without comparison downloads");
-    const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+    const options={viewport:{width:390,height:844},reducedMotion:"reduce"};
+    // Playwright's private WebKit contexts bypass the HTTP cache entirely.
+    // Use a new disposable profile only for the HTTP cache assertions.
+    if(process.env.BT_TEST_BROWSER==="webkit")cacheContext=await launch.cachedWebKit(options);
+    const page=cacheContext?await cacheContext.newPage():await browser.newPage(options);
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
+    // Count responses served by the local HTTP server. Cached reads can
+    // report a positive transferSize in WebKit, but replay the same headers.
+    await page.addInitScript(()=>{
+      const original=window.fetch;
+      window.qaTransfers=new Map();
+      window.fetch=async(...args)=>{
+        const response=await original(...args);
+        if(/\/data-(report|peers)-/.test(response.url)){
+          const id=response.headers.get("X-QA-Transfer");
+          if(!id)throw Error("Missing loopback transfer ID");
+          window.qaTransfers.set(id,{url:response.url,bytes:Number(response.headers.get("Content-Length"))});
+        }
+        return response;
+      };
+    });
     await page.goto(base+"#market");
     await page.waitForSelector("body.ready #list .line");
-    const cdp=await page.context().newCDPSession(page);
+    const cdp=measureHeap?await page.context().newCDPSession(page):null;
     const sample=async()=>{
       await cdp.send("HeapProfiler.collectGarbage");
       const {usedSize,backingStorageSize=0}=await cdp.send("Runtime.getHeapUsage");
@@ -81,14 +101,13 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
     });
     const baseline=await boards();
     const transfers=()=>page.evaluate(()=>{
-      const resources=performance.getEntriesByType("resource");
-      const total=prefix=>resources.filter(r=>r.name.includes("/data-"+prefix+"-")&&r.transferSize>0)
-        .reduce((sum,r)=>sum+r.encodedBodySize,0);
+      const resources=[...window.qaTransfers.values()];
+      const total=prefix=>resources.filter(r=>r.url.includes("/data-"+prefix+"-"))
+        .reduce((sum,r)=>sum+r.bytes,0);
       return {reports:total("report"),peers:total("peers")};
     });
     assert.deepEqual(await transfers(),{reports:0,peers:0});
     const order=await page.evaluate(()=>{
-      performance.setResourceTimingBufferSize(2000);
       $("pageSize").value="all";
       $("pageSize").dispatchEvent(new Event("change",{bubbles:true}));
       let seed=231;
@@ -101,7 +120,7 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
       return rows;
     });
     const roles=["Starter","Reliever","Hitter"];
-    const heap=[await sample()];
+    const heap=cdp?[await sample()]:[];
     const expectedFiles=[...new Set(order.map(row=>new URL(row.path,base).href))].sort();
     assert(expectedFiles.length>0,"No market reports exercised");
     for(let round=0;round<3;round++){
@@ -112,20 +131,22 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
           chosen=i;
           await showDetail();
           const row=lastRows[i];
+          const selected=$("list").querySelectorAll('[aria-pressed="true"]');
+          if(selected.length!==1||Number(selected[0].dataset.index)!==i)throw Error("Incorrect selected row "+i);
           if(!snapshot.peerAssets?.[row.player.role]||reportRequests.size>3||
              !$("detailTabs").childElementCount||$("name").textContent!==row.player.name||
              $("scoreDial").firstChild.textContent!==row.score.toFixed(1))throw Error("Incorrect shuffled selection "+i);
         }
       },indices);
-      heap.push(await sample());
+      if(cdp)heap.push(await sample());
       // Cached reads are allowed. A second network transfer, even of a single
       // earlier batch after the in-memory cache evicts it, is a regression.
-      const downloaded=await page.evaluate(()=>performance.getEntriesByType("resource")
-        .filter(r=>r.name.includes("/data-report-")&&r.transferSize>0).map(r=>r.name).sort());
+      const downloaded=await page.evaluate(()=>[...window.qaTransfers.values()]
+        .filter(r=>r.url.includes("/data-report-")).map(r=>r.url).sort());
       assert.deepEqual(downloaded,expectedFiles,"Expected one transfer per report file through pass "+(round+1));
       console.log("Shuffled",round+1,order.length,"selections",downloaded.length,"files",await transfers());
     }
-    console.log("Collected JS heap and backing storage bytes",heap);
+    if(cdp)console.log("Collected JS heap and backing storage bytes",heap);
     assert.equal((await transfers()).peers,0);
     for(const role of roles){
       const row=order.find(r=>r.role===role);
@@ -147,5 +168,5 @@ assert.equal(process.env.BT_TEST_BROWSER,"chrome");
     assert.deepEqual(await boards(),baseline);
     assert.deepEqual(errors,[]);
     console.log(Object.keys(baseline).length,"sorted and filtered boards matched full scoring");
-  }finally{await browser.close()}
+  }finally{await cacheContext?.close();await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
