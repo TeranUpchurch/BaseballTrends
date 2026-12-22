@@ -1410,8 +1410,12 @@ const FanDesk=(()=>{
   function draw(){
     // A shortlist edit in another tab can expose a previously hidden role.
     if(view==="home"&&dashboardWars&&snapshot.peerAssets){
-      const [role]=missingDashboardRoles();
-      if(role)return withPeers(()=>{if(view==="home")draw()},role);
+      const roles=missingDashboardRoles();
+      if(roles.length){
+        const resume=()=>{if(view==="home")draw()};
+        if(snapshot.radarAsset)return withComparison(resume,()=>refreshRadar(roles));
+        return withPeers(resume,roles[0]);
+      }
     }
     box().replaceChildren();
     if(["trade","control","partners"].includes(view)&&snapshot.dates[latestDate]>="2026-12-02"&&snapshot.dates[latestDate]<="2026-12-31"){

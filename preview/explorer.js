@@ -37,19 +37,22 @@ function dismissPeerStatus(){
   $("peerStatus").hidden=true;
 }
 function withPeers(resume,role,skipFG=false){
+  return withComparison(resume,()=>loadPeers(role,skipFG));
+}
+function withComparison(resume,load){
   cancelReport();
   const intent=++peerIntent;
   const status=$("peerStatus");
   status.hidden=false;
   status.textContent="Loading comparison stats…";
-  return loadPeers(role,skipFG).then(()=>{
+  return load().then(()=>{
     if(intent!==peerIntent)return;
     status.hidden=true;
     resume();
   },()=>{
     if(intent!==peerIntent)return;
     status.replaceChildren("Comparison stats unavailable. ",button("Retry",()=>{
-      withPeers(resume,role,skipFG);
+      withComparison(resume,load);
     }));
   });
 }
@@ -2224,6 +2227,9 @@ function entryRole(){
   return mobilePlayerEntry()?resolvePlayer(location.hash.split("/")[1])?.role:null;
 }
 function routeFromHash(){
+  // Returning after reloading Watchlists has no in-memory team indexes yet.
+  if(snapshot.peerAssets&&dashboardEntry()&&!dashboardWars)
+    return withComparison(routeFromHash,prepareDashboard);
   if(snapshot.peerAssets&&!marketEntry()&&!watchEntry()&&!indexedDashboard()){
     const requested=entryRole();
     if(!requested||snapshot.peerAssets[requested])return withPeers(routeFromHash,requested);
@@ -2364,7 +2370,17 @@ async function loadRadar(){
   };
 }
 function indexedDashboard(){
-  return dashboardWars&&dashboardEntry()&&!FanDesk.missingDashboardRoles().length;
+  // FanDesk.draw resolves changes to the visible shortlist before rendering.
+  return dashboardWars&&dashboardEntry();
+}
+// A new save can make the card file necessary after an empty dashboard start.
+let pendingRadar;
+function refreshRadar(roles){
+  if(!pendingRadar){
+    pendingRadar=loadRadar().then(scores=>{dashboardRadar=scores})
+      .finally(()=>{pendingRadar=null});
+  }
+  return pendingRadar.catch(()=>Promise.all(roles.map(role=>loadPeers(role))));
 }
 async function prepareDashboard(){
   const roles=FanDesk.missingDashboardRoles();

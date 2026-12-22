@@ -945,3 +945,9 @@ Watchlists can open with just the directory and moves. The cross-browser dashboa
 #### Publisher overhead
 
 Separately replayed market_index on the publisher's December 22 preview without writing any publisher files. Four builds in off/on/on/off order preserved all previous market outputs and report files byte for byte. The market build averaged 19.14 s without the score file and 27.74 s with it. The two enabled Node jobs took 26.99 and 25.52 s against the existing 90 s timeout. These measurements cover only the market build. The publisher preview produced 862,438 raw bytes and 280,685 compressed bytes for radar. The rebuilt dev candidate above produced 280,650 compressed bytes. These figures come from separate inputs. Recheck headroom on a busier market day.
+
+#### First save and return
+
+With no players saved, team startup skips the score file. On the next dashboard draw after a save, the browser checks the visible players again. The card request is shared while in flight. On failure it requests the required roles. The same request status and navigation safeguards used by player reports prevent late completion from reopening a page. Returning through browser history after a full Watchlists reload rebuilds the missing dashboard indexes.
+
+The dashboard suite exercises a real first save via player search, a separate browser tab updating the shortlist, Back, a direct Watchlists reload and another Back. It compares the restored card with a fully scored reference and checks that all three role files remain deferred. The reports suite separately verifies the comparison loading and retry behavior shared with this path.
