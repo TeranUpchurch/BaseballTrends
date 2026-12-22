@@ -36,7 +36,9 @@ assert(["","rich","light"].includes(hitterFirst));
 const matrix=plain||process.env.BT_HITTER_MATRIX==="1";
 const pitchers=process.env.BT_PITCHER_PAIR==="1";
 if(pitchers)assert(reports&&firstPage&&!matrix&&!hitterFirst);
-const roles=opening?["Hitter","Starter","Reliever"]:pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
+const focus=process.env.BT_OPENING_ROLE;
+if(focus)assert(opening&&["Hitter","Starter","Reliever"].includes(focus));
+const roles=focus?[focus]:opening?["Hitter","Starter","Reliever"]:pitchers?["Starter","Reliever"]:matrix||hitterFirst?["Hitter"]:firstPage?["Hitter","Reliever"]:["Hitter","Starter","Reliever"];
 const quantile=(numbers,q)=>{
   const sorted=numbers.slice().sort((a,b)=>a-b);
   const offset=(sorted.length-1)*q,low=Math.floor(offset),high=Math.ceil(offset);
@@ -111,7 +113,7 @@ async function trial(role,reference,slow,hitterFirst){
       comparisonHeader=measure("header",comparisonHeader);
       for(const row of lastRows)if(row.expand)row.expand=measure("expand",row.expand);
     });
-    const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst})=>{
+    const result=await page.evaluate(async ({role,reference,firstPage,readMs,hitterFirst,opening})=>{
       const frame=()=>new Promise(done=>requestAnimationFrame(done));
       const peers=()=>performance.getEntriesByType("resource").filter(f=>/\/data-(peers|report)-/.test(f.name));
       if(peers().length)throw Error("Unexpected prefetch");
@@ -203,12 +205,15 @@ async function trial(role,reference,slow,hitterFirst){
       const files=peers().map(e=>e.name.split("/").pop());
       if(!expected.every(f=>files.includes(f)||(!needsBase||snapshot.hitterFG?.includes(f))&&
         snapshot.peerAssets?.[role]?.includes(f)))throw Error("Missing role");
+      if(opening&&!needsBase&&files.some(f=>f.startsWith("data-peers-")))
+        throw Error("Unexpected full-role fallback "+JSON.stringify({role,reference,files,
+          timing:peers().map(r=>[r.duration,r.encodedBodySize]),ready:records.map(r=>r.ready)}));
       if(new Set(files).size!==files.length)throw Error("Duplicate comparison download");
       records[0].extra=files.filter(f=>!allowed.has(f)).length;
       records[0].transfer=peers().reduce((sum,r)=>sum+r.encodedBodySize,0);
       if(!reference&&records[0].extra)throw Error("Unrelated role loaded "+JSON.stringify({role,first,expected,files}));
       return records;
-    },{role,reference,firstPage,readMs,hitterFirst});
+    },{role,reference,firstPage,readMs,hitterFirst,opening});
     assert.deepEqual(errors,[]);
     return result;
   }finally{await browser.close()}
@@ -261,6 +266,7 @@ async function compare(slow,hitterFirst){
   if(opening){
     assert(firstPage);
     for(const constrained of [true,false]){
+      if(focus&&constrained!==slow)continue;
       console.log(settled?"Ready board":"Cold page",constrained?"2 Mbps":"10 Mbps");
       await compare(constrained,"");
     }

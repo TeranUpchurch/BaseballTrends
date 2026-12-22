@@ -1134,10 +1134,10 @@ function buildRows(){
 
 }
 
-let pendingReport;
+let pendingReport,previewRow;
 function cancelReport(){
   pendingReport?.disconnect();
-  pendingReport=null;
+  pendingReport=previewRow=null;
 }
 function render(){
   cancelReport();
@@ -1388,7 +1388,12 @@ function render(){
      window.matchMedia("(max-width:850px)").matches))&&"IntersectionObserver" in window){
     rememberSelection(first);
     list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
-    prepareReport(first.player);
+    // The first mobile selection can show its summary using only board data.
+    // Keep the full report behind the same visibility or selection trigger.
+    if(reportPath(first)&&matchMedia("(max-width:850px)").matches){
+      renderPreview(first);
+      previewRow=first;
+    }else prepareReport(first.player);
     const observer=new IntersectionObserver(entries=>{
       if(observer===pendingReport&&entries.some(e=>e.isIntersecting&&e.intersectionRatio>=0.25))showDetail();
     },{threshold:0.25});
@@ -1612,6 +1617,27 @@ function fitHighlights(highlights,openSlice){
   });
   return overview;
 }
+function reportHeading(p,row){
+  profileScore(row);
+  savedButton(p);
+  $("name").replaceChildren(p&&view!=="player"?personLink(p):p?.name||"No selection");
+  const identity=$("identity");
+  identity.replaceChildren(p?.org&&view!=="roster"?linkedText("span",metadata(p),p.org):p?metadata(p):"");
+  if(p?.provisional)identity.append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
+}
+function renderPreview(selected){
+  $("detailTabs").replaceChildren();
+  $("detail").replaceChildren();
+  reportHeading(selected.player,selected);
+  $("detail").append(reportStats(selected.player));
+  if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
+  const leader=marketLeaders.get(selected.player);
+  if(selected.expand&&defaultMarket()&&leader?.preview&&leader.org===selected.org&&leader.score===selected.score){
+    const highlights=leader.preview.map(([key,score,count])=>({key,score,count}));
+    $("detail").append(fitHighlights(highlights));
+  }
+}
+
 function prepareReport(player){
   $("detailTabs").replaceChildren();
   $("detail").replaceChildren();
@@ -1849,7 +1875,8 @@ function requestReports(path){
       for(const asset of batch){
         const player=snapshot.players[asset.index],leader=marketLeaders.get(player);
         if(leader?.path!==path||reports.has(player))throw Error("Wrong report batch");
-        reports.set(player,decodeReport({player,...leader},asset));
+        if(leader.org!==asset.org||leader.score!==asset.score)throw Error("Wrong report leader");
+        reports.set(player,asset);
       }
       return reports;
     });
@@ -1865,6 +1892,21 @@ function requestReports(path){
     if(reportRequests.get(path)===request)reportRequests.delete(path);
     throw error;
   });
+}
+// Keep the verified batch intact until each player is selected. Replace
+// only that player's wire data, so repeat visits need no extra allocation.
+function selectedReport(reports,row){
+  const entry=reports.get(row.player);
+  if(!entry||entry.player===row.player)return entry;
+  try{
+    const report=decodeReport(row,entry);
+    reports.set(row.player,report);
+    return report;
+  }catch{
+    // Do not discard valid neighbors. Fall back to the full role scorer.
+    reports.delete(row.player);
+    return null;
+  }
 }
 // Two adjacent taps in the same batch indicate sequential reading. Only
 // cross one file boundary on this page, in the same role, while idle.
@@ -1884,19 +1926,33 @@ function warmNextFile(index){
 }
 function openReport(row,path){
   const intent=peerIntent;
-  $("peerStatus").textContent="Loading comparison stats…";
-  $("peerStatus").hidden=false;
-  const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
-  return requestReports(path).then(reports=>{
+  // Skip the loading toast for fast responses. A stale request must not
+  // uncover a status message over a different player's report.
+  const timer=setTimeout(()=>{
     if(intent!==peerIntent)return;
-    const report=reports.get(row.player);
+    $("peerStatus").textContent="Loading comparison stats…";
+    $("peerStatus").hidden=false;
+  },600);
+  const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
+  // A tap may inherit a nearly expired idle download. Give a timed-out
+  // file one foreground retry before transferring the entire role.
+  const request=requestReports(path).catch(error=>{
+    if(intent!==peerIntent||error.name!=="TimeoutError")throw error;
+    return requestReports(path);
+  });
+  return request.then(reports=>{
+    clearTimeout(timer);
+    if(intent!==peerIntent)return;
+    const report=selectedReport(reports,row);
     if(!report)return fallback();
-    showDetail(report);
+    showDetail(report,true);
   },()=>{
+    clearTimeout(timer);
     if(intent===peerIntent)return fallback();
   });
 }
-function showDetail(prepared){
+function showDetail(prepared,keepHeading=false){
+  const previewed=previewRow&&previewRow===lastRows[chosen];
   cancelReport();
   peerIntent++;
   $("peerStatus").hidden=true;
@@ -1909,23 +1965,17 @@ function showDetail(prepared){
   const path=pending&&panel!=="Trends"&&reportPath(selected);
   // A fulfilled batch can paint synchronously, skipping the temporary preview.
   const cached=path&&reportRequests.get(path);
-  if(cached instanceof Map)prepared=cached.get(selected.player);
+  if(cached instanceof Map)prepared=selectedReport(cached,selected);
   if(pending&&!prepared){
-    prepareReport(selected.player);
-    profileScore(selected);
-    savedButton(selected.player);
-    $("detail").append(reportStats(selected.player));
-    if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
-    const leader=marketLeaders.get(selected.player);
-    if(selected.expand&&defaultMarket()&&leader?.preview&&leader.org===selected.org&&leader.score===selected.score){
-      const highlights=leader.preview.map(([key,score,count])=>({key,score,count}));
-      $("detail").append(fitHighlights(highlights));
+    // Overlap the request with preview construction and focus alignment.
+    const loading=path&&openReport(selected,path);
+    if(!previewed){
+      renderPreview(selected);
+      $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+      $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+      rememberSelection(selected);
     }
-    $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
-    $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
-    rememberSelection(selected);
-    if(path)return openReport(selected,path);
-    return withPeers(showDetail,selected.player.role,skipFG);
+    return loading||withPeers(showDetail,selected.player.role,skipFG);
   }
   $("inspect").scrollTop=0;
 
@@ -1933,23 +1983,21 @@ function showDetail(prepared){
   rememberSelection(row);
 
   $("detailTabs").replaceChildren();
-  const box=$("detail");box.replaceChildren();$("name").textContent=p?.name||"No selection";$("identity").textContent=p?metadata(p):"";
+  const box=$("detail");box.replaceChildren();
+  // openReport has already checked this selection is still current. Keep
+  // the live profile link (and keyboard focus) through report completion.
+  if(!keepHeading&&!previewed)reportHeading(p,row);
 
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
 
   document.querySelectorAll("#fitGraph [data-point]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.point===chosen)));
-  profileScore(row);
   const priorChoice=history.state?.playerChoice;
   if(view==="player"&&row?.org&&p&&(priorChoice?.key!==profileKey(p)||priorChoice.club!==row.org)){
     history.replaceState({...history.state,playerChoice:{key:profileKey(p),club:row.org}},"");
   }
-  savedButton(p);
   if(!p){box.append(element("p","Select a player or change the filters."));return;}
 
-  if(view!=="player")$("name").replaceChildren(personLink(p));
-  if(p.org&&view!=="roster")$("identity").replaceChildren(linkedText("span",metadata(p),p.org));
-  if(p.provisional)$("identity").append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
   const content=element("div");
   const quick=reportStats(p);
   if(row?.transaction)renderTransactionDetail(row,box);
