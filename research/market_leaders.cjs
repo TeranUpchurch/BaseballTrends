@@ -60,12 +60,13 @@ function report(index,leader,matches){
     recent:recent&&{score:recent.score,size:recent.size},
     scores:matches.filter(Boolean).map(m=>[m.org,m.score])};
 }
+function system(p){
+  if(!byRole.has(p.role))byRole.set(p.role,wide.index(snapshot.players.filter(q=>q.role===p.role)));
+  return wide.forPlayer(byRole.get(p.role),p,"complete",false);
+}
 for(const [index,p] of snapshot.players.entries()){
   if(!p.free||p.discoverable===false||p.international)continue;
-  if(!byRole.has(p.role)){
-    byRole.set(p.role,wide.index(snapshot.players.filter(q=>q.role===p.role)));
-  }
-  const groups=wide.forPlayer(byRole.get(p.role),p,"complete",false);
+  const groups=system(p);
   const club=wide.best(groups,p,{},null);
   if(!club)continue;
   // Match the detail view's exact arithmetic, including self-exclusion.
@@ -78,4 +79,15 @@ for(const [index,p] of snapshot.players.entries()){
     reports.push(report(index,leader,matches));
   rows.push([index,club,matches.map(row=>row?.score??null),preview]);
 }
-process.stdout.write(JSON.stringify({clubs,rows,reports}));
+// On your radar displays tenths only. Preserve the exact toFixed rounding
+// and self-exclusion of the interactive report, including the current club.
+const radar=snapshot.includeRadar&&players.map(p=>{
+  if(p.discoverable===false||p.free&&!p.international||!["Hitter","Starter","Reliever"].includes(p.role))return null;
+  const groups=system(p);
+  if(!groups.columns.length)return null;
+  return clubs.map(org=>{
+    const score=wide.match(p,org,groups,{},true);
+    return score==null?null:Number(score.toFixed(1).replace(".",""));
+  });
+});
+process.stdout.write(JSON.stringify({clubs,rows,reports,radar}));

@@ -915,3 +915,33 @@ Run `python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2
 The December 22 replay passed 438 selections per browser. The same row must be selected across the list, heading and score. Each browser transferred 39 report files totaling 1,990,298 encoded bytes, with zero peer files until a different comparison club was requested. All 20 skill boards and 20 sorted or filtered boards matched full scoring. Each engine separately passed 14 touch scenarios, 23 keyboard destinations and profile actions across five widths.
 
 Playwright's private WebKit context initially produced duplicate responses on the first pass. A standalone loopback probe requesting a single gzip asset four times yielded four responses even with force-cache. A temporary non-private WebKit profile fetched it once. The browse test uses a fresh disposable WebKit profile for cache checks only, leaving independent skill pages and the other suites in private contexts. No production cache settings changed. Avoid generalizing this behavior to physical iPhones.
+
+### Saved-player card scores
+
+The previous dashboard waited for roster assembly to identify up to six visible players. Three visible roles then required every comparison file. Starting downloads sooner could save part of the delay, but would still transfer over 2 MB. The dashboard now asks for the number it displays.
+
+The existing market export calls WideFit.match with the same current memberships, self-exclusion, minimum three peers and unit weights as an all-metrics dashboard. The score-only branch skips building report details. The optional content-addressed file holds a club order and rows in domestic then international roster order. Each cell stores the displayed score in integer tenths or null. Domestic free agents use the existing club indexes. The file is the same for every fan. Saved player IDs stay in the browser. This file is for card labels only. Ranking, player detail and other precision-sensitive calculations still use the existing paths.
+
+Older exports can load by role as before. A missing or damaged score response falls back to full scoring. The local packing check recomputes scores using the detailed path on the reassembled roster. It checks current teams and rotating alternatives, plus every team for the first player in each role and level combination. December 22 matched 17,291 comparisons. The release verifier checks the content hash, team set, dimensions and allowed score range.
+
+The first trial with `BT_ALL_ROLES=1` and two rounds compared against full scoring. Mean cold start fell from 21.18 to 13.47 s at 2 Mbps and 6.04 to 3.75 s at 10 Mbps. This is a 390 by 844 simulated Chrome viewport. Treat timing as directional. The transfer reduction is directly measurable.
+
+#### Comparison with the previous dashboard
+
+Set `BT_RADAR_REFERENCE=1` and `BT_SWITCH_ROUNDS=2`. Unset `BT_RADAR` and `BT_ALL_ROLES`. Run `python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-12-22 --browser chrome --suite dashboardtime` alone. The previous path deletes just the radar pointer. Both builds keep the same free-agent and WAR indexes. Two alternating pairs per row per speed verified markup and visit history. Times are means in seconds to two frames after a ready score. These are simulated phone conditions.
+
+| Visible saved players | 2 Mbps previous to new | 10 Mbps previous to new | Comparison bytes previous to new |
+| --- | ---: | ---: | ---: |
+| None | 12.40 to 12.72 | 3.77 to 3.90 | 147,924 to 147,924 |
+| Starter | 15.58 to 14.73 | 5.02 to 4.30 | 756,958 to 428,574 |
+| Starter and reliever | 19.20 to 13.84 | 5.90 to 4.23 | 1,567,104 to 428,574 |
+| All three roles | 22.33 to 13.35 | 7.21 to 4.19 | 2,050,889 to 428,574 |
+| Six hitters, two pitchers below | 15.96 to 13.81 | 5.16 to 4.16 | 779,633 to 428,574 |
+
+The empty case is a negative control. Neither variant fetched the radar file. Its timing drift illustrates the uncertainty in these small samples. For three visible roles, the new dashboard removed four role downloads in exchange for one 280,650-byte file. The comparison byte totals exclude shared startup scripts.
+
+Watchlists can open with just the directory and moves. The cross-browser dashboard test follows eight saved players, reloads Watchlists directly, checks for zero comparison requests, opens one player, returns and ranks the shortlist. The role and full-scoring handoffs remain separate.
+
+#### Publisher overhead
+
+Separately replayed market_index on the publisher's December 22 preview without writing any publisher files. Four builds in off/on/on/off order preserved all previous market outputs and report files byte for byte. The market build averaged 19.14 s without the score file and 27.74 s with it. The two enabled Node jobs took 26.99 and 25.52 s against the existing 90 s timeout. These measurements cover only the market build. The publisher preview produced 862,438 raw bytes and 280,685 compressed bytes for radar. The rebuilt dev candidate above produced 280,650 compressed bytes. These figures come from separate inputs. Recheck headroom on a busier market day.

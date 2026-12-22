@@ -43,6 +43,7 @@ const FanDesk=(()=>{
   function fit(p,id){
     if(view==="home"){
       if(dashboardWars&&p.free&&!p.international)return clubFits.get(Number(id)).get(p)??null;
+      if(dashboardRadar)return dashboardRadar(p,Number(id));
       const pool=getGroups(p,"system",latestDate,"complete","all");
       return WideFit.match(p,Number(id),pool,{})?.score??null;
     }
@@ -543,6 +544,7 @@ const FanDesk=(()=>{
   // players shown on the dashboard need comparison metrics at startup.
   const visibleRadar=watching=>watching.slice(0,6);
   function missingDashboardRoles(){
+    if(dashboardRadar)return [];
     const roles=new Set();
     for(const p of visibleRadar(radarPlayers(trackedPlayers()))){
       if((!p.free||p.international)&&snapshot.peerAssets?.[p.role])roles.add(p.role);

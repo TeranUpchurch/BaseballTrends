@@ -216,7 +216,7 @@ def main():
             for asset in [*Path(tmp).rglob("data-peers-*.json"), *Path(tmp).rglob("data-report-*.json")]:
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if {"dashboard", "dashboardtime"}.intersection(args.suite or []):
-            for pattern in ("data-depth-*.json", "data-clubfits-*.json", "data-peers-*.json", "data-*.js"):
+            for pattern in ("data-radar-*.json", "data-depth-*.json", "data-clubfits-*.json", "data-peers-*.json", "data-*.js"):
                 for asset in Path(tmp).glob(pattern):
                     asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
         if "clubtime" in (args.suite or []):

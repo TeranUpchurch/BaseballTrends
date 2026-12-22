@@ -182,7 +182,7 @@ const WideFit=(()=>{
     }
     return groups;
   }
-  function match(p,org,groups,weights){
+  function match(p,org,groups,weights,scoreOnly=false){
     const g=groups.get(org);
     // Ordinary groups qualify per metric below, after self-exclusion.
     if(!g||(g.nearest&&g.peers.length<3))return null;
@@ -211,16 +211,17 @@ const WideFit=(()=>{
       let sum=cell.total;
       if(sum===undefined){
         sum=0;
-        for(const [id,value] of cell){ids.add(id);sum+=value;}
-      }else{
+        for(const [id,value] of cell){if(!scoreOnly)ids.add(id);sum+=value;}
+      }else if(!scoreOnly){
         for(const entry of cell)ids.add(entry[0]);
       }
       const avg=sum/cell.length;
       const gap=peers?cell.reduce((n,[,v])=>n+Math.abs(v-c.rank),0)/3:Math.abs(avg-c.rank);
       cost+=gap*mass(i);total+=mass(i);
-      columns.push(c);average.push(avg);gaps.push(gap);counts.push(cell.length);
+      if(!scoreOnly){columns.push(c);average.push(avg);gaps.push(gap);counts.push(cell.length);}
     });
     if(!total)return null;
+    if(scoreOnly)return 100-cost/total;
     return {player:p,org,average,gaps,size:ids.size,ids,columns,counts,count,neighbors:peers,score:100-cost/total,
       data:{ranks:columns.map(c=>c.rank),values:columns.map(c=>statValue(p,c.key))}};
   }

@@ -404,7 +404,7 @@ function pickPlayer(p) {
 
 let pendingSearch="",developmentOrigin=null;
 function navigate(next,keep=false,explicit=false,part="",setup){
-  if(snapshot.peerAssets&&next!=="market"&&!(next==="home"&&indexedDashboard())){
+  if(snapshot.peerAssets&&next!=="market"&&next!=="watch"&&!(next==="home"&&indexedDashboard())){
     const needed=next==="player"?active?.role:null;
     if(!needed||snapshot.peerAssets[needed])return withPeers(()=>navigate(next,keep,explicit,part,setup),needed);
   }
@@ -2224,7 +2224,7 @@ function entryRole(){
   return mobilePlayerEntry()?resolvePlayer(location.hash.split("/")[1])?.role:null;
 }
 function routeFromHash(){
-  if(snapshot.peerAssets&&!marketEntry()&&!indexedDashboard()){
+  if(snapshot.peerAssets&&!marketEntry()&&!watchEntry()&&!indexedDashboard()){
     const requested=entryRole();
     if(!requested||snapshot.peerAssets[requested])return withPeers(routeFromHash,requested);
   }
@@ -2350,20 +2350,33 @@ $("coverage").textContent=(pitchCoverage?Object.entries(pitchCoverage).map(([lev
 
 // Keep dashboard WAR separate from partial player objects. A WAR-only
 // fg field would make other pages mistake these for complete reports.
-let dashboardWars;
+let dashboardWars,dashboardRadar;
+async function loadRadar(){
+  const [clubs,rows]=await readAsset(snapshot.radarAsset);
+  if(!Array.isArray(clubs)||clubs.length!==entries.length||!entries.every(([id])=>clubs.includes(Number(id)))||
+     !Array.isArray(rows)||rows.length!==players.length||rows.some(row=>row!==null&&
+       (!Array.isArray(row)||row.length!==clubs.length||row.some(v=>v!==null&&(!Number.isInteger(v)||v<0||v>1000)))))
+    throw Error("Invalid dashboard scores");
+  // Only six cards are visible. Avoid a second roster-sized lookup table.
+  return (p,id)=>{
+    const tenths=rows[players.indexOf(p)]?.[clubs.indexOf(id)];
+    return tenths==null?null:tenths/10;
+  };
+}
 function indexedDashboard(){
   return dashboardWars&&dashboardEntry()&&!FanDesk.missingDashboardRoles().length;
 }
 async function prepareDashboard(){
   const roles=FanDesk.missingDashboardRoles();
-  if(roles.length===Object.keys(snapshot.peerAssets).length)return loadPeers();
+  const radar=roles.length&&snapshot.radarAsset;
+  if(!radar&&roles.length===Object.keys(snapshot.peerAssets).length)return loadPeers();
   try{
     // A dashboard needs both indexes concurrently. The board's shorter
     // timeout would abandon a valid minor league index on a slow link.
     const timeout=3000;
-    const [rows]=await Promise.all([readAsset(snapshot.depthAsset,timeout),
-      loadClubMarket(snapshot.clubFitAsset,true,timeout),loadClubMarket(snapshot.minorFitAsset,false,timeout),
-      ...roles.map(role=>loadPeers(role))]);
+    const [rows,scores]=await Promise.all([readAsset(snapshot.depthAsset,timeout),
+      radar?loadRadar():Promise.all(roles.map(role=>loadPeers(role))),
+      loadClubMarket(snapshot.clubFitAsset,true,timeout),loadClubMarket(snapshot.minorFitAsset,false,timeout)]);
     if(!rows.length||entries.some(([id])=>clubFits.get(Number(id))?.size!==marketLeaders.size))
       throw Error("Incomplete dashboard inputs");
     const wars=new Map();
@@ -2374,6 +2387,7 @@ async function prepareDashboard(){
       wars.set(p,war);
     }
     dashboardWars=wars;
+    if(radar)dashboardRadar=scores;
   }catch{
     await loadPeers();
   }
@@ -2384,7 +2398,7 @@ function startBoard(){
   document.body.classList.add("ready");
   $("loading").hidden=true;
 }
-if(snapshot.peerAssets&&(!marketEntry()||!marketLeaders.size)){
+if(snapshot.peerAssets&&!watchEntry()&&(!marketEntry()||!marketLeaders.size)){
   const ready=dashboardEntry()?prepareDashboard():loadPeers(entryRole());
   ready.then(startBoard).catch(()=>startupNotice("Could not load comparison stats.",true));
 }else startBoard();

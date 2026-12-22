@@ -42,6 +42,24 @@ class ExportTest(unittest.TestCase):
         sample["players"].pop()
         self.assertEqual(build_public.market_index(sample)[0], [])
 
+    def test_radar_current_team_excludes_self_and_requires_three_peers(self):
+        sample = export_fixture()
+        base = dict(sample["players"][0], bio={}, values=[0.5], members=[111])
+        sample["players"] = [dict(base, id=i, ranks=[v]) for i, v in enumerate([60, 10, 30, 80], 1)]
+        sample["players"].append(dict(base, id=5, level="AAA", ranks=[60], members=[108]))
+        sample["players"].append(dict(base, id=6, ranks=[60], members=[None], free=True, level="AAA"))
+
+        def scores():
+            meta, files = {}, {}
+            build_public.market_index(sample, files, meta=meta)
+            clubs, rows = json.loads(files[meta["radarAsset"]])
+            return [row[clubs.index(111)] if row else None for row in rows]
+
+        self.assertEqual(scores()[0], 800)
+        self.assertEqual(scores()[-2:], [850, None])
+        del sample["players"][3]
+        self.assertIsNone(scores()[0])
+
     def test_reject_invalid_market_leader_payload(self):
         sample = export_fixture()
         sample["players"][0]["free"] = True

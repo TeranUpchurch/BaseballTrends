@@ -107,8 +107,10 @@ function dashboardEntry(){
   const id=location.hash?location.hash.match(/^#home\/(\d+)$/)?.[1]:preference("bt.startClub");
   return !!id&&Object.hasOwn(data.orgs,id);
 }
+// Watchlists show names and dated moves. Scoring starts on a profile or ranking.
+function watchEntry(){return location.hash==="#watch"}
 function prefetchPeers(assets){
-  if(marketEntry()||dashboardEntry())return;
+  if(marketEntry()||dashboardEntry()||watchEntry())return;
   if(mobilePlayerEntry()){
     const suffix=location.hash.split(/%2f/i)[1];
     if(suffix&&Object.hasOwn(assets,suffix))requestPeerBlocks(assets[suffix]).catch(()=>{});

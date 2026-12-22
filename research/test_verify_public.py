@@ -36,6 +36,19 @@ class PublicDataTests(unittest.TestCase):
             self.check()
         self.assertCountEqual([c.args[0] for c in self.requests.call_args_list], self.files.keys())
 
+    def test_dashboard_radar(self):
+        clubs = list(range(30))
+
+        def check(rows):
+            self.check(orgs={str(i): str(i) for i in clubs},
+                       radarAsset=self.asset("radar", json.dumps([clubs, rows]).encode()))
+
+        with patch("builtins.print"):
+            check([None, [None, 0, 1000] * 10])
+        for bad in ([], [[0]], [[True]*30], [[1001]*30], [[-1]*30], [["name"]*30]):
+            with self.assertRaisesRegex(RuntimeError, "dashboard radar"):
+                check(bad)
+
     def test_dashboard_war(self):
         with patch("builtins.print"):
             self.check(depthAsset=self.asset("depth", b"[[1,0],[2,-0.5]]"))

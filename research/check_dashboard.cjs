@@ -24,6 +24,11 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       }
       if(key)localStorage.setItem("bt.shortlist.v1",JSON.stringify([key].flat()));
     },{mode,key});
+    if(mode==="legacy")await page.addInitScript(()=>{
+      let data;
+      Object.defineProperty(window,"currentFit",{get:()=>data,set:snapshot=>{delete snapshot.radarAsset;data=snapshot}});
+    });
+    if(mode==="badRadar")await page.route("**/data-radar-*.json",r=>r.fulfill({body:"[]",contentType:"application/json"}));
     if(mode==="broken"||mode==="partial"){
       const path=mode==="broken"?"**/data-depth-*.json":"**/data-clubfits-*.json";
       await page.route(path,route=>route.fulfill({body:"[]",contentType:"application/json"}),{times:1});
@@ -31,15 +36,19 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.goto(base);
     await page.waitForSelector("body.ready .dailyGrid");
     const state=await page.evaluate(()=>({
-      indexed:!!dashboardWars,
+      indexed:!!dashboardWars,radar:!!dashboardRadar,
+      radarFiles:performance.getEntriesByType("resource").filter(r=>r.name.includes("/data-radar-")).length,
       peers:performance.getEntriesByType("resource").filter(r=>r.name.includes("/data-peers-")).length,
-      size:performance.getEntriesByType("resource").filter(r=>/data-(peers|clubfits|depth)-/.test(r.name))
+      size:performance.getEntriesByType("resource").filter(r=>/data-(peers|clubfits|depth|radar)-/.test(r.name))
         .reduce((sum,r)=>sum+r.encodedBodySize,0)
     }));
     console.log(mode,state);
-    assert.equal(state.indexed,["indexed","watch"].includes(mode));
-    assert.equal(state.peers===0,mode==="indexed");
-    if(mode==="all")assert(!await page.evaluate(()=>performance.getEntriesByType("resource")
+    const indexed=["indexed","watch","all"].includes(mode);
+    assert.equal(state.indexed,indexed);
+    assert.equal(state.peers===0,indexed);
+    assert.equal(state.radar,mode==="watch"||mode==="all");
+    assert.equal(state.radarFiles,Number(state.radar||mode==="badRadar"));
+    if(mode==="legacy")assert(!await page.evaluate(()=>performance.getEntriesByType("resource")
       .some(r=>/data-(depth|clubfits)-/.test(r.name))));
     return page;
   }
@@ -93,6 +102,17 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await full.close();
     const all=await open("all",watch);
     assert.equal(await all.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").count(),3);
+    const legacy=await open("legacy",watch);
+    const radarHTML=p=>p.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).innerHTML();
+    for(const id of ids){
+      for(const p of [all,legacy])await p.getByLabel("Dashboard team",{exact:true}).selectOption(id);
+      assert.equal(await radarHTML(all),await radarHTML(legacy),"Radar mismatch "+id);
+    }
+    const broken=await open("badRadar",watch);
+    await legacy.getByLabel("Dashboard team",{exact:true}).selectOption("136");
+    assert.equal(await radarHTML(broken),await radarHTML(legacy));
+    await broken.close();
+    await legacy.close();
     await all.close();
     const reduced=await open("watch",longList);
     const complete=await open("full",longList);
@@ -100,10 +120,24 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       localStorage.getItem("bt.daily.v1.136")]);
     assert.deepEqual(await signature(reduced),await signature(complete));
     const missing=await reduced.evaluate(()=>Object.keys(snapshot.peerAssets).sort());
-    assert.deepEqual(missing,longList.slice(6).map(k=>k.split("/")[1]).sort());
+    assert.deepEqual(missing,["Hitter","Reliever","Starter"]);
     await reduced.getByRole("button",{name:"Open watchlists",exact:true}).click();
-    await reduced.waitForFunction(()=>view==="watch"&&!snapshot.peerAssets);
+    await reduced.waitForFunction(()=>view==="watch");
+    assert.equal(await reduced.evaluate(()=>Object.keys(snapshot.peerAssets).length),3);
     assert.equal(await reduced.locator('button[aria-label^="Remove "]').filter({hasText:"Remove"}).count(),8);
+    await reduced.reload();
+    await reduced.waitForSelector("body.ready #fanDesk .fanRow");
+    assert(await reduced.evaluate(()=>view==="watch"&&Object.keys(snapshot.peerAssets).length===3&&
+      !performance.getEntriesByType("resource").some(r=>/data-(radar|depth|clubfits|peers)-/.test(r.name))));
+    const profile=reduced.locator('#fanDesk a[href*="player/"]').first();
+    const name=await profile.innerText();
+    await profile.click();
+    await reduced.waitForFunction(name=>view==="player"&&active.name===name&&
+      !snapshot.peerAssets[active.role]&&Object.keys(snapshot.peerAssets).length===2,name);
+    await reduced.goBack();
+    await reduced.waitForFunction(()=>view==="watch");
+    await reduced.getByRole("button",{name:"Rank shortlist",exact:true}).click();
+    await reduced.waitForFunction(()=>view==="shortlist"&&!snapshot.peerAssets);
     await reduced.close();
     // Save a previously unloaded role via another window of the same origin.
     const other=await quick.context().newPage();
@@ -115,7 +149,6 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await quick.waitForFunction(()=>!snapshot.peerAssets?.Starter);
     await quick.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").waitFor();
     const starter=await open("full",watch[0]);
-    const radarHTML=p=>p.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).innerHTML();
     assert.equal(await radarHTML(quick),await radarHTML(starter));
     await starter.close();
     await complete.close();
@@ -133,8 +166,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       const page=await open(key===free?"indexed":"watch",key);
       if(key!==free){
         const roles=await page.evaluate(()=>Object.keys(snapshot.peerAssets||{}));
-        assert.equal(roles.length,2);
-        assert(!roles.includes(key.split("/")[1]));
+        assert.equal(roles.length,3);
       }
       const name=await page.evaluate(key=>players.find(p=>profileKey(p)===key).name,key);
       const radar=page.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"});

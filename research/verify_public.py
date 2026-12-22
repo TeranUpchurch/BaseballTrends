@@ -92,6 +92,13 @@ def verify_data(chunks, date, *, all_reports=False):
             if not json.loads(checked_asset(name, "data-peers")):
                 raise RuntimeError(f"Empty comparison file for {role}")
     verify_reports(meta.get("marketLeaders", []), all_reports)
+    if "radarAsset" in meta:
+        from build_public import valid_radar
+        clubs, rows = json.loads(checked_asset(meta["radarAsset"], "data-radar"))
+        if (len(clubs) != 30 or sorted(clubs) != sorted(map(int, meta["orgs"]))
+                or not valid_radar(rows, len(clubs))):
+            raise RuntimeError("Invalid dashboard radar scores")
+        print(f"Verified dashboard radar for {len(rows)} roster slots")
     if "depthAsset" in meta:
         depth = json.loads(checked_asset(meta["depthAsset"], "data-depth"))
         seen_players = set()

@@ -276,9 +276,17 @@ def opening_parts(batch, size):
     return batch[:cut], batch[cut:]
 
 
-def market_index(snapshot, output=None):
+def valid_radar(rows, width):
+    return isinstance(rows, list) and bool(rows) and all(
+        row is None or (isinstance(row, list) and len(row) == width and all(
+            v is None or type(v) is int and 0 <= v <= 1000 for v in row))
+        for row in rows)
+
+
+def market_index(snapshot, output=None, *, meta=None):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
+    payload["includeRadar"] = meta is not None
     if output is not None and "dates" in snapshot:
         payload["dates"] = snapshot["dates"]
     fields = ("id", "name", "acquisitions", "members", "free", "international", "discoverable", "role", "level", "performanceYear",
@@ -349,6 +357,16 @@ def market_index(snapshot, output=None):
                         leader.append(None)
                     leader.append(path)
                 output[path] = content
+    radar = result.get("radar")
+    if meta is not None and output is not None:
+        if not valid_radar(radar, len(clubs)):
+            raise ValueError("Invalid radar scores")
+        if len(radar) != len(payload["players"]) + len(payload["internationalPlayers"]):
+            raise ValueError("Incomplete radar roster")
+        raw = encoded([clubs, radar]).encode()
+        path = f"data-radar-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+        output[path] = raw
+        meta["radarAsset"] = path
     return leaders, [clubs, rows]
 
 
@@ -375,7 +393,7 @@ def render(snapshot, *, cloudflare=False):
     model_studies={name:table for name,table in snapshot.get("lab",{}).items()
                    if models and name in ("operations","destinations")}
     if models and any(p.get("free") for p in snapshot["players"]):
-        leaders, matrix = market_index(snapshot, output)
+        leaders, matrix = market_index(snapshot, output, meta=meta)
         meta["marketLeaders"] = leaders
         clubs, scores = matrix
         for major, key in ((True, "clubFitAsset"), (False, "minorFitAsset")):

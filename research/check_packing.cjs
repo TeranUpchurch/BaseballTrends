@@ -59,3 +59,39 @@ function compare(result,expected,path){
 }
 for(const key of Object.keys(original))compare(actual[key],original[key],key);
 console.log("Full export round trip passed",actual.players.length,"players,",actual.internationalPlayers.length,"international,",actual.transactions.length,"transactions.");
+
+// Exercise the complete interactive calculation on the reassembled roster.
+// Cover each player's own club and a rotating alternative, and all clubs for
+// the first player in each league/level and role.
+if(actual.radarAsset){
+  const assert=require("node:assert/strict");
+  const [clubs,rows]=JSON.parse(read(root+actual.radarAsset));
+  const players=[...actual.players,...actual.internationalPlayers];
+  assert.equal(rows.length,players.length);
+  assert.deepEqual(clubs,Object.keys(actual.orgs).map(Number));
+  for(const p of players)p.org=p.members.at(-1);
+  Object.assign(ctx,{snapshot:actual,players,orgs:actual.orgs});
+  for(const name of ["model","metrics","wide"])vm.runInContext(read("preview/"+name+".js"),ctx);
+  const wide=vm.runInContext("WideFit",ctx),indexes=new Map(),seen=new Set();
+  let checked=0;
+  for(const [i,p] of players.entries()){
+    if(p.discoverable===false||p.free&&!p.international){
+      assert.equal(rows[i],null);
+      continue;
+    }
+    if(!indexes.has(p.role))indexes.set(p.role,wide.index(actual.players.filter(q=>q.role===p.role)));
+    const pool=wide.forPlayer(indexes.get(p.role),p,"complete",false);
+    const key=[p.sourceLeague,p.level,p.role].join("/");
+    const own=clubs.indexOf(p.org),other=i%clubs.length;
+    const targets=seen.has(key)?[own,other===own?(other+1)%clubs.length:other]:clubs.keys();
+    seen.add(key);
+    for(const j of targets){
+      if(j<0)continue;
+      const score=wide.match(p,clubs[j],pool,{})?.score;
+      const saved=rows[i]?.[j];
+      assert.equal(saved==null?null:(saved/10).toFixed(1),score?.toFixed(1)??null,"Radar "+i+"/"+clubs[j]);
+      checked++;
+    }
+  }
+  console.log("Matched",checked,"radar scores across",seen.size,"role and level combinations");
+}
