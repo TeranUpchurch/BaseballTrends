@@ -59,14 +59,21 @@ const assert=require("node:assert/strict");
    for(const trigger of ["scroll","focus","choose","resize"]){
      await p.goto(base+"#market");
      await p.waitForSelector("body.ready #list .line");
-     assert(await p.evaluate(()=>!!pendingReport&&!$("detail").childElementCount));
+     assert(await p.evaluate(()=>{
+       const first=lastRows[chosen];
+       const offlinePreview=!reportPath(first)||(
+         $("detail").querySelector(".quickStats")&&$("name").textContent===first.player.name&&
+         $("scoreDial").firstChild.textContent===first.score.toFixed(1));
+       return !!pendingReport&&!!offlinePreview&&!$("detailTabs").childElementCount&&
+         !performance.getEntriesByType("resource").some(e=>/data-(report|peers)-/.test(e.name));
+     }));
      const index=trigger==="choose"?2:0;
      const expected=await p.evaluate(i=>lastRows[i].player.name,index);
      if(trigger==="scroll")await p.locator("#inspect").scrollIntoViewIfNeeded();
      if(trigger==="focus")await p.focus("#inspect");
      if(trigger==="choose")await p.locator("#list .line").nth(index).click();
      if(trigger==="resize")await p.setViewportSize({width:1280,height:850});
-     await p.waitForFunction(()=>!pendingReport&&$("detail").childElementCount>0);
+     await p.waitForFunction(()=>!pendingReport&&$("detailTabs").childElementCount>0);
      assert.equal(await p.textContent("#name"),expected);
      await p.goto("about:blank");
    }

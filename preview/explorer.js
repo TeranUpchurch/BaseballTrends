@@ -1134,10 +1134,10 @@ function buildRows(){
 
 }
 
-let pendingReport;
+let pendingReport,previewRow;
 function cancelReport(){
   pendingReport?.disconnect();
-  pendingReport=null;
+  pendingReport=previewRow=null;
 }
 function render(){
   cancelReport();
@@ -1388,7 +1388,12 @@ function render(){
      window.matchMedia("(max-width:850px)").matches))&&"IntersectionObserver" in window){
     rememberSelection(first);
     list.querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
-    prepareReport(first.player);
+    // The first mobile selection can show its summary using only board data.
+    // Keep the full report behind the same visibility or selection trigger.
+    if(reportPath(first)&&matchMedia("(max-width:850px)").matches){
+      renderPreview(first);
+      previewRow=first;
+    }else prepareReport(first.player);
     const observer=new IntersectionObserver(entries=>{
       if(observer===pendingReport&&entries.some(e=>e.isIntersecting&&e.intersectionRatio>=0.25))showDetail();
     },{threshold:0.25});
@@ -1620,6 +1625,19 @@ function reportHeading(p,row){
   identity.replaceChildren(p?.org&&view!=="roster"?linkedText("span",metadata(p),p.org):p?metadata(p):"");
   if(p?.provisional)identity.append(" · Small sample ("+p.sample+(p.role==="Hitter"?" PA":" BF")+")");
 }
+function renderPreview(selected){
+  $("detailTabs").replaceChildren();
+  $("detail").replaceChildren();
+  reportHeading(selected.player,selected);
+  $("detail").append(reportStats(selected.player));
+  if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
+  const leader=marketLeaders.get(selected.player);
+  if(selected.expand&&defaultMarket()&&leader?.preview&&leader.org===selected.org&&leader.score===selected.score){
+    const highlights=leader.preview.map(([key,score,count])=>({key,score,count}));
+    $("detail").append(fitHighlights(highlights));
+  }
+}
+
 function prepareReport(player){
   $("detailTabs").replaceChildren();
   $("detail").replaceChildren();
@@ -1908,19 +1926,33 @@ function warmNextFile(index){
 }
 function openReport(row,path){
   const intent=peerIntent;
-  $("peerStatus").textContent="Loading comparison stats…";
-  $("peerStatus").hidden=false;
+  // Skip the loading toast for fast responses. A stale request must not
+  // uncover a status message over a different player's report.
+  const timer=setTimeout(()=>{
+    if(intent!==peerIntent)return;
+    $("peerStatus").textContent="Loading comparison stats…";
+    $("peerStatus").hidden=false;
+  },600);
   const fallback=()=>withPeers(showDetail,row.player.role,!hasFanGraphs(row.player));
-  return requestReports(path).then(reports=>{
+  // A tap may inherit a nearly expired idle download. Give a timed-out
+  // file one foreground retry before transferring the entire role.
+  const request=requestReports(path).catch(error=>{
+    if(intent!==peerIntent||error.name!=="TimeoutError")throw error;
+    return requestReports(path);
+  });
+  return request.then(reports=>{
+    clearTimeout(timer);
     if(intent!==peerIntent)return;
     const report=selectedReport(reports,row);
     if(!report)return fallback();
     showDetail(report,true);
   },()=>{
+    clearTimeout(timer);
     if(intent===peerIntent)return fallback();
   });
 }
 function showDetail(prepared,keepHeading=false){
+  const previewed=previewRow&&previewRow===lastRows[chosen];
   cancelReport();
   peerIntent++;
   $("peerStatus").hidden=true;
@@ -1937,21 +1969,13 @@ function showDetail(prepared,keepHeading=false){
   if(pending&&!prepared){
     // Overlap the request with preview construction and focus alignment.
     const loading=path&&openReport(selected,path);
-    $("detailTabs").replaceChildren();
-    $("detail").replaceChildren();
-    reportHeading(selected.player,selected);
-    $("detail").append(reportStats(selected.player));
-    if(selected.score!=null)$("detail").append(element("strong",orgs[selected.org]));
-    const leader=marketLeaders.get(selected.player);
-    if(selected.expand&&defaultMarket()&&leader?.preview&&leader.org===selected.org&&leader.score===selected.score){
-      const highlights=leader.preview.map(([key,score,count])=>({key,score,count}));
-      $("detail").append(fitHighlights(highlights));
+    if(!previewed){
+      renderPreview(selected);
+      $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
+      $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
+      rememberSelection(selected);
     }
-    $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
-    $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");
-    rememberSelection(selected);
-    if(loading)return loading;
-    return withPeers(showDetail,selected.player.role,skipFG);
+    return loading||withPeers(showDetail,selected.player.role,skipFG);
   }
   $("inspect").scrollTop=0;
 
@@ -1962,7 +1986,7 @@ function showDetail(prepared,keepHeading=false){
   const box=$("detail");box.replaceChildren();
   // openReport has already checked this selection is still current. Keep
   // the live profile link (and keyboard focus) through report completion.
-  if(!keepHeading)reportHeading(p,row);
+  if(!keepHeading&&!previewed)reportHeading(p,row);
 
   $("list").querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed","false");
   $("list").querySelector('[data-index="'+chosen+'"]')?.setAttribute("aria-pressed","true");

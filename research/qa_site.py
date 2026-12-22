@@ -1,7 +1,6 @@
 """Replay a local Pages build in disposable browsers. Never touches the publisher."""
 import argparse
 import gzip
-import hashlib
 import json
 import os
 import re
@@ -12,7 +11,7 @@ import subprocess
 import tempfile
 import threading
 
-from build_public import encoded, market_index, pages_export
+from build_public import pages_export
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ("navigation", "keyboard", "ui", "flows", "profile", "highlights", "layouts", "directory", "share", "daily")
@@ -46,38 +45,6 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
 
 
-def opening_parts(batch, size):
-    """Split only a large leading batch. Keep two adjacent taps per part."""
-    if len(batch) < 4 or size < 100_000:
-        return (batch,)
-    cut = len(batch) // 2
-    return batch[:cut], batch[cut:]
-
-
-def split_market_index(snapshot, output):
-    """Loopback experiment only. Preserve the publisher's later batch boundaries."""
-    leaders, scores = market_index(snapshot, output)
-    indexed = {row[0]: row for row in leaders if len(row) == 5}
-    seen = set()
-    for index, _, _, _, path in sorted(indexed.values(), key=lambda row: -row[2]):
-        role = snapshot["players"][index]["role"]
-        if role in seen:
-            continue
-        seen.add(role)
-        raw = output[path]
-        parts = opening_parts(json.loads(raw), len(raw))
-        if len(parts) == 1:
-            continue
-        del output[path]
-        for part in parts:
-            content = encoded(part).encode()
-            name = f"data-report-{hashlib.sha256(content).hexdigest()[:12]}.json"
-            output[name] = content
-            for report in part:
-                indexed[report["index"]][4] = name
-    return leaders, scores
-
-
 def export(folder, checkout, cache, check_packing=False, plain_hitters=False):
     if checkout:
         from qa_release import candidate
@@ -100,9 +67,9 @@ def export(folder, checkout, cache, check_packing=False, plain_hitters=False):
         write_export(folder, snapshot, original)
     else:
         from unittest.mock import patch
-        write_export(folder / "plain", snapshot, original)
-        with patch("build_public.market_index", split_market_index):
-            write_export(folder, snapshot, original)
+        with patch("build_public.opening_parts", lambda batch, size: (batch,)):
+            write_export(folder / "plain", snapshot, original)
+        write_export(folder, snapshot, original)
 
         def reports(root):
             rows = {}
@@ -180,10 +147,11 @@ def main():
     args = parser.parse_args()
     rates = os.environ.get("BT_RATE_REFERENCE") == "1"
     revision = os.environ.get("BT_PANEL_REFERENCE", "")
-    if os.environ.get("BT_OPENING_PAIR") == "1" and (
-            args.suite != ["switchtime"] or args.plain_hitters or rates or revision
-            or os.environ.get("BT_FIRST_PAGE") != "1" or os.environ.get("BT_REPORT_PAIR") == "1"):
-        parser.error("BT_OPENING_PAIR requires switchtime, BT_FIRST_PAGE=1 and no other reference")
+    if os.environ.get("BT_OPENING_PAIR") == "1":
+        sweep = args.suite == ["switchtime"] and not revision and os.environ.get("BT_FIRST_PAGE") == "1"
+        frames = args.suite == ["reportframes"] and re.fullmatch(r"[a-f0-9]{7,40}", revision)
+        if not (sweep or frames) or args.plain_hitters or rates or os.environ.get("BT_REPORT_PAIR") == "1":
+            parser.error("BT_OPENING_PAIR needs switchtime with BT_FIRST_PAGE=1 or reportframes with BT_PANEL_REFERENCE")
     if rates and (args.suite != ["switchtime"] or args.plain_hitters or
                   not re.fullmatch(r"[a-f0-9]{7,40}", revision)):
         parser.error("BT_RATE_REFERENCE requires switchtime and a hexadecimal BT_PANEL_REFERENCE")

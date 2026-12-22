@@ -10,7 +10,6 @@ from unittest.mock import patch
 
 import build_public
 import pages
-import qa_site
 
 
 def export_fixture():
@@ -84,7 +83,7 @@ class ExportTest(unittest.TestCase):
         output = {}
         with patch("build_public.subprocess.check_output",
                    return_value=json.dumps(dict(clubs=clubs, rows=rows, reports=reports))):
-            leaders, _ = qa_site.split_market_index(sample, output)
+            leaders, _ = build_public.market_index(sample, output)
         batches = sorted((json.loads(raw) for raw in output.values()), key=lambda batch: -batch[0]["score"])
         self.assertEqual([len(batch) for batch in batches], [3, 3, 6])
         self.assertEqual([r for batch in batches for r in batch], reports[::-1])
@@ -92,7 +91,7 @@ class ExportTest(unittest.TestCase):
             self.assertIn(reports[index], json.loads(output[path]))
         for n, size, lengths in [(3, 200_000, [3]), (4, 99_999, [4]), (4, 100_000, [2,2]), (5, 180_000, [2,3])]:
             with self.subTest(n=n, size=size):
-                self.assertEqual(list(map(len, qa_site.opening_parts(reports[:n], size))), lengths)
+                self.assertEqual(list(map(len, build_public.opening_parts(reports[:n], size))), lengths)
 
     def test_pitcher_reports_keep_roles_separate_across_a_two_way_id(self):
         sample = export_fixture()

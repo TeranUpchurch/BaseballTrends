@@ -268,6 +268,14 @@ def shard_assets(output, name, records, count):
     return paths
 
 
+def opening_parts(batch, size):
+    """Split only a large leading batch. Keep two adjacent taps per part."""
+    if len(batch) < 4 or size < 100_000:
+        return (batch,)
+    cut = len(batch) // 2
+    return batch[:cut], batch[cut:]
+
+
 def market_index(snapshot, output=None):
     """One snapshot, one scorer. Do not read any private forecast inputs."""
     payload = {k: snapshot[k] for k in ("orgs", "season")}
@@ -326,17 +334,21 @@ def market_index(snapshot, output=None):
             while len(batch) > 1 and len(raw) > budget:
                 batch.pop()
                 raw = encoded(batch).encode()
+            first = start == 0 or role(reports[start-1]) != current
             start += len(batch)
-            path = f"data-report-{hashlib.sha256(raw).hexdigest()[:12]}.json"
-            for report in batch:
-                leader = by_index[report["index"]]
-                if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
-                        or set(report) != {"index","org","score","count","ids","metrics","differences","recent","scores"}):
-                    raise ValueError("Invalid market report")
-                if len(leader) == 3:
-                    leader.append(None)
-                leader.append(path)
-            output[path] = raw
+            parts = opening_parts(batch, len(raw)) if first else (batch,)
+            for part in parts:
+                content = raw if part is batch else encoded(part).encode()
+                path = f"data-report-{hashlib.sha256(content).hexdigest()[:12]}.json"
+                for report in part:
+                    leader = by_index[report["index"]]
+                    if (leader[1:3] != [report["org"], report["score"]] or len(leader) > 4
+                            or set(report) != {"index","org","score","count","ids","metrics","differences","recent","scores"}):
+                        raise ValueError("Invalid market report")
+                    if len(leader) == 3:
+                        leader.append(None)
+                    leader.append(path)
+                output[path] = content
     return leaders, [clubs, rows]
 
 

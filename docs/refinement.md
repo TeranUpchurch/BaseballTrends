@@ -724,3 +724,61 @@ In a 36-open exploratory run with on-demand decoding and earlier request initiat
 Decoding work fell on both profiles. Visible name latency rose on both in this run. A smaller separate 24-open trace had paint medians of 374 to 362 ms at 10 Mbps and 784 to 817 ms at 2 Mbps, reversing the sign of both paint effects. Do not release on a decoding number alone. Next separate earlier request initiation from link creation in the preview, compare layout durations and collect input-to-presentation evidence on a physical device.
 
 Chrome, Firefox and WebKit matched 147 complete reports. Tests check that the name link keeps keyboard focus, a second selection decodes from the same file synchronously, a revisit reuses the object and a malformed adjacent report falls back without losing the valid one. The first Chrome assertion incorrectly required every role asset during fallback. The corrected test checks only required assets, the selected name, score and tabs. It passed on rerun. Mobile touch cases passed across engines. Chrome's 441 shuffled selections still used 37 file transfers and zero peer bytes for the default reports.
+
+### Reusing the market preview
+
+A mobile market already has the initial player's summary and fit highlights in the board data. Render them once when the board selects that row. On a tap, scroll or focus, reuse the same nodes only when the selected row is still the same object. A new board, sort, filter or player invalidates that reference. Detailed reports still load on demand. A different selection builds its own preview immediately. Requests that finish after another selection cannot replace its report or reveal an old loading notice.
+
+The December 21 paired Chrome test used the same local roster, a 390 by 844 touch viewport, alternating order and revision `1fbc7a7` (#68). The benchmark varies the tapped position with `BT_ROW` (zero-based, default 0). Select 1 for a cold tap on a different player. It checks one report request and the correct name and score. Timings include the first visible name and the first main-thread paint event after tab insertion. They exclude startup and do not measure a physical display.
+
+The first trial used three pairs per role and speed at each position, 72 opens in total. The notice appeared after 300 ms for pending reports. All times below are medians in ms, ordered as #68 then trial.
+
+| Position | Mbps | Name | Layout | Paint |
+| --- | ---: | ---: | ---: | ---: |
+| First | 10 | 23 / 7 | 49 / 27 | 301 / 235 |
+| First | 2 | 28 / 9 | 51 / 31 | 521 / 506 |
+| Second | 10 | 22 / 15 | 39 / 31 | 276 / 240 |
+| Second | 2 | 25 / 17 | 47 / 36 | 524 / 561 |
+
+The second-player result on the slower link prompted a separate test with a 600 ms notice. Keep the preview visible from the start and show status for requests still outstanding. Hash validation, data transfer policy, Data Saver behavior and scorer fallback are unchanged.
+
+**600 ms notice.** Same roster, alternating order. First player had six pairs per role and speed, second player had four. One earlier second-player run stopped on a report assertion before recording a usable diagnosis. The repeated run included mismatch details and passed all 48 opens. The comparison still used intercepted scripts and the underlying loopback server for report files.
+
+| Position | Mbps | Name | Layout | Paint | Following frame, p90 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| First | 10 | 18.5 / 9.5 | 41.5 / 26 | 264.5 / 254.5 | 369 / 321 |
+| First | 2 | 24.5 / 9 | 60 / 23.5 | 586 / 501 | 897 / 633 |
+| Second | 10 | 20.5 / 14 | 39.5 / 29.5 | 272.5 / 249 | 299 / 517 |
+| Second | 2 | 37.5 / 16.5 | 53 / 28 | 580 / 589.5 | 738 / 710 |
+
+The fast second-player tail included a 1,084 ms response followed by tab insertion 11 ms later, and a different 517 ms run with 135 ms of layout. Do not attribute the entire tail to rendering. To reduce differences between the two builds, the final harness supplies both explorer scripts from memory at page startup, removes interception before the timed transfer and reports response p90 separately.
+
+### Release 69 mobile comparison
+
+On the December 21 roster, preview reuse alone in the final harness reduced median name latency from 24 to 12.5 ms at 10 Mbps, while median report paint was effectively flat (237.5 to 239.5 ms). The following paired test includes the smaller opening downloads. Both revisions use the same roster. #68 uses its original file boundaries and explorer script. Each cell covers 24 cold opens per build, evenly split between the first two rows and three roles. The p90 uses nearest rank. Paint is the first Chrome paint event after tab insertion, not physical screen presentation.
+
+| Simulated link | Name median, ms | Layout median, ms | Response median, ms | Paint median, ms | Paint p90, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 Mbps, 100 ms, 4x CPU | 26 to 10 | 56.5 to 33.5 | 181 to 143.5 | 244.5 to 204 | 355 to 252 |
+| 2 Mbps, 180 ms, 6x CPU | 23.5 to 12 | 44.5 to 31 | 436 to 282 | 543 to 357 | 742 to 410 |
+
+Median paint improved for hitters, starters and relievers at both speeds. Relievers went from 274.5 to 212 ms on the faster link and 595 to 391 ms on the slower one. The 10 Mbps layout p90 rose from 71 to 76 ms. Recheck on another roster and physical hardware before generalizing.
+
+The exporter halves the first batch for each role only when it contains at least four reports and 100,000 uncompressed bytes. Subsequent batches keep their boundaries. First downloads fell from 52,251 to 6,379 gzip bytes for hitters, 48,410 to 11,372 for starters and 76,974 to 27,035 for relievers. This adds 25 gzip bytes to the startup data and 1,342 across all reports (37 to 40 files). All 147 decoded reports agreed. Crossing the new boundary can cost one additional request per role.
+
+To reproduce the paired trace, set `BT_OPENING_PAIR=1`, `BT_PANEL_REFERENCE=1fbc7a7` and `BT_SWITCH_ROUNDS=4` for the Chrome reportframes suite. Run once each with `BT_ROW=0` and `BT_ROW=1`. For the switchtime suite unset the reference and row, set `BT_FIRST_PAGE=1`, `BT_READY_BOARD=1` and `BT_READ_MS=350`. This compares only the two layouts on the current UI.
+
+#### Repeat selections and timeout recovery
+
+The layout-only test used two ten-player sessions per role and link for each layout. At 2 Mbps the smaller files shortened median ten-player sessions for every role. Repeat p90 increased from 54 to 74 ms for hitters and 90 to 143 ms for starters. At 10 Mbps the smaller files alone did not improve every journey. One reliever run had excess transfer and a multi-second wait. The original trace did not establish its cause.
+
+A foreground tap can share an expiring background request. On timeout the selected player now retries the small file once before falling back to full scoring. A changed selection suppresses retries. Forced timeout recovery passed in Chrome, Firefox and WebKit. Invalid evidence still takes the original fallback path. The opening comparison now fails on unexpected full-role downloads.
+
+For the focused rerun set `BT_OPENING_ROLE=Reliever` in the switchtime test above (10 Mbps by default, `BT_SLOW=1` for 2 Mbps). Four pairs using the same UI gave 277 to 316 ms for first completion with smaller files alone. To compare the full change, the loopback control also used #68 explorer.js from 1fbc7a7. No unexpected peer downloads occurred across either full comparison below.
+
+| Paired ten-player sessions at 10 Mbps | First completion median | Repeat median / p90 | Session median |
+| --- | ---: | ---: | ---: |
+| Four | 386 to 329 ms | 39 / 48 to 24 / 50 ms | 6.87 to 6.10 s |
+| Six | 351 to 270 ms | 17 / 30 to 17 / 53 ms | 6.06 to 5.67 s |
+
+This test checks visibility after two animation frames. Its median in the six-pair run fell from 45 to 16 ms, but p90 rose from 48 to 168 ms. These small samples support the combined change for first completion. They do not establish consistently faster repeat tails or physical-device latency.

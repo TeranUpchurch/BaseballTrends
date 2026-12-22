@@ -177,14 +177,40 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const click=i=>page.evaluate(i=>{$("list").children[i].click()},i);
     try{
       await Promise.all([page.waitForRequest(url,{timeout:5000}),click(slow)]);
+      // Slow requests must still give feedback. A new tap owns the status.
+      await page.waitForSelector("#peerStatus",{timeout:1600});
       await click(next);
       await page.waitForSelector("#detailTabs button");
+      assert(await page.locator("#peerStatus").isHidden());
     }finally{release()}
     await page.evaluate(()=>Promise.all(reportRequests.values()));
     assert(await page.evaluate(i=>chosen===i&&$("name").textContent===lastRows[i].player.name,next));
     await page.route("**/data-report-*.json",route=>route.fulfill({body:"{}"}),{times:1});
     assert.equal(await check(broken),expected[indices.indexOf(broken)]);
     assert(await page.evaluate(()=>!snapshot.peerAssets?.[lastRows[chosen].player.role]));
+    await page.close();
+    await start();
+    await page.selectOption("#rolePick","Reliever");
+    await page.selectOption("#pageSize","all");
+    // A timed-out idle request shared by a foreground tap must retry once.
+    const retry=await page.evaluate(async()=>{
+      const index=lastRows.findIndex(r=>reportPath(r)&&!reportRequests.has(reportPath(r)));
+      if(index<0)throw Error("No cold reliever report");
+      const row=lastRows[index],path=reportPath(row),read=readAsset;
+      let attempts=0;
+      try{
+        readAsset=(file,...args)=>{
+          if(file===path&&++attempts===1)return Promise.reject(new DOMException("Late","TimeoutError"));
+          return read(file,...args);
+        };
+        const idle=requestReports(path).catch(()=>{});
+        chosen=index;
+        await Promise.all([idle,showDetail()]);
+        return [attempts,!!snapshot.peerAssets?.Reliever,reportRequests.get(path)?.has(row.player),
+          $("name").textContent===row.player.name,$("peerStatus").hidden];
+      }finally{readAsset=read}
+    });
+    assert.deepEqual(retry,[2,true,true,true,true]);
     await page.close();
     await start();
     await page.selectOption("#rolePick","Reliever");
