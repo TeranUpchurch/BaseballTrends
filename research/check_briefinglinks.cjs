@@ -51,17 +51,28 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await trade.close();
     console.log("Cold trade idea and return passed");
 
-    const rapid=await start("needs");
-    let release;
-    const gate=new Promise(resolve=>{release=resolve});
-    await rapid.route("**/data-peers-*.json",async r=>{await gate;await r.continue()},{times:1});
-    try{
-      await Promise.all([rapid.waitForRequest("**/data-peers-*.json"),rapid.locator('[data-brief-key^="need/"]').first().click()]);
-      await rapid.click('.briefTabs [data-tab="free"]');
-    }finally{release()}
-    await rapid.waitForSelector("#peerStatus",{state:"hidden"});
-    assert(await rapid.evaluate(()=>view==="home"&&!history.state?.brief&&!snapshot.peerAssets));
-    await rapid.close();
+    for(const fail of [false,true]){
+      const rapid=await start("needs");
+      let release;
+      const gate=new Promise(resolve=>{release=resolve});
+      await rapid.route("**/data-peers-*.json",async r=>{
+        await gate;
+        if(fail)await r.abort();else await r.continue();
+      },{times:1});
+      try{
+        const [request]=await Promise.all([rapid.waitForRequest("**/data-peers-*.json"),
+          rapid.locator('[data-brief-key^="need/"]').first().click()]);
+        await rapid.click('.briefTabs [data-tab="free"]');
+        assert(await rapid.isHidden("#peerStatus"),"Previous tab still shows a loading status");
+        const done=rapid.waitForEvent(fail?"requestfailed":"requestfinished",r=>r===request);
+        release();
+        await done;
+        if(fail)await rapid.waitForFunction(path=>!peerBlocks.has(path),new URL(request.url()).pathname.slice(1));
+        else await rapid.waitForFunction(()=>!snapshot.peerAssets);
+        assert(await rapid.isHidden("#peerStatus"),"Previous tab resurfaced a retry");
+        assert(await rapid.evaluate(()=>view==="home"&&!history.state?.brief));
+      }finally{release();await rapid.close()}
+    }
     assert.deepEqual(errors,[]);
     console.log("Superseded dashboard action ignored");
   }finally{await browser.close()}

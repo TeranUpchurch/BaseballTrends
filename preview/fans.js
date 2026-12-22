@@ -292,6 +292,7 @@ const FanDesk=(()=>{
     list.setAttribute("aria-live","polite");
     panel.append(bar,info,list);
     async function display(){
+      dismissPeerStatus();
       const fits=leagueTab==="fits";
       for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===leagueTab));
       info.replaceChildren();list.replaceChildren();
@@ -367,6 +368,7 @@ const FanDesk=(()=>{
     panel.insertBefore(tabs,controls);
     panel.append(content);
     function show(){
+      dismissPeerStatus();
       const showMoves=briefingTab==="moves";
       for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===briefingTab));
       for(const el of [controls,caption,body])el.hidden=!showMoves;
@@ -534,10 +536,16 @@ const FanDesk=(()=>{
     return {panel,prior,changes:DailyBoard.changes(memo)};
   }
   let team="",need="";
+  function radarPlayers(tracked){
+    return tracked.size?known().filter(p=>tracked.has(profileKey(p))):[];
+  }
+  // Forecast changes and the move feed cover the entire watchlist. Only
+  // players shown on the dashboard need comparison metrics at startup.
+  const visibleRadar=watching=>watching.slice(0,6);
   function missingDashboardRoles(){
-    const tracked=trackedPlayers(),roles=new Set();
-    if(tracked.size)for(const p of players){
-      if((!p.free||p.international)&&snapshot.peerAssets?.[p.role]&&tracked.has(profileKey(p)))roles.add(p.role);
+    const roles=new Set();
+    for(const p of visibleRadar(radarPlayers(trackedPlayers()))){
+      if((!p.free||p.international)&&snapshot.peerAssets?.[p.role])roles.add(p.role);
     }
     return [...roles];
   }
@@ -615,8 +623,7 @@ const FanDesk=(()=>{
         bar.querySelector("select").value=team;
         return withPeers(switchTeam);
       }
-      peerIntent++;
-      $("peerStatus").hidden=true;
+      dismissPeerStatus();
       switchTeam();
     }));
     if(team){
@@ -692,8 +699,8 @@ const FanDesk=(()=>{
     showTargets();
     targets.append(node("small","All metrics · Overall system · Fit out of 100"),
       handoff("See full ranking →","ranking",()=>{openClubView(team,"market",need);return $("list").closest(".board");},"fanPrimary"));
-    const watching=known().filter(p=>tracked.has(profileKey(p)));
-    for(const p of watching.slice(0,6))watch.append(row(identity(p),score(fit(p,team))));
+    const watching=radarPlayers(tracked);
+    for(const p of visibleRadar(watching))watch.append(row(identity(p),score(fit(p,team))));
     if(!watching.length)watch.append(node("p","Save a player to see their fit here."));
     const restoring=brief?.key.startsWith("forecast/");
     const checked=forecastChanges(watch,watching,prior,restoring);
@@ -1399,6 +1406,11 @@ const FanDesk=(()=>{
     box().append(result,auditPanel());
   }
   function draw(){
+    // A shortlist edit in another tab can expose a previously hidden role.
+    if(view==="home"&&dashboardWars&&snapshot.peerAssets){
+      const [role]=missingDashboardRoles();
+      if(role)return withPeers(()=>{if(view==="home")draw()},role);
+    }
     box().replaceChildren();
     if(["trade","control","partners"].includes(view)&&snapshot.dates[latestDate]>="2026-12-02"&&snapshot.dates[latestDate]<="2026-12-31"){
       const link=node("a","MLB’s Dec 2 notice");

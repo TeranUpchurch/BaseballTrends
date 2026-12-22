@@ -9,7 +9,8 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
   const browser=await launch();
   const errors=[];
   async function open(mode,key){
-    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const options={viewport:{width:390,height:844}};
+    const page=mode==="indexed"&&!key?await (await browser.newContext(options)).newPage():await browser.newPage(options);
     page.on("pageerror",e=>errors.push(e.message));
     page.setDefaultTimeout(60000);
     await page.addInitScript(({mode,key})=>{
@@ -88,14 +89,48 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const watch=await full.evaluate(()=>["Starter","Reliever","Hitter"].map(role=>
       profileKey(snapshot.players.find(p=>p.discoverable!==false&&p.org&&!p.free&&p.level==="MLB"&&p.role===role))));
     const free=await full.evaluate(()=>profileKey(marketLeaders.keys().next().value));
+    // Six visible players share a role. Two later players need other data.
+    const longList=await full.evaluate(()=>{
+      const roster=players.filter(p=>p.discoverable!==false&&p.org&&!p.free&&!p.international);
+      const visible=roster.filter(p=>p.role==="Hitter").slice(0,6);
+      const tail=roster.slice(roster.indexOf(visible.at(-1))+1);
+      const later=["Starter","Reliever"].map(role=>tail.find(p=>p.role===role));
+      return [...visible,...later].map(profileKey);
+    });
     await full.close();
     const all=await open("all",watch);
     assert.equal(await all.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").count(),3);
     await all.close();
+    const reduced=await open("watch",longList);
+    const complete=await open("full",longList);
+    const signature=p=>p.evaluate(()=>[document.querySelector(".dailyGrid").innerHTML,
+      localStorage.getItem("bt.daily.v1.136")]);
+    assert.deepEqual(await signature(reduced),await signature(complete));
+    const missing=await reduced.evaluate(()=>Object.keys(snapshot.peerAssets).sort());
+    assert.deepEqual(missing,longList.slice(6).map(k=>k.split("/")[1]).sort());
+    await reduced.getByRole("button",{name:"Open watchlists",exact:true}).click();
+    await reduced.waitForFunction(()=>view==="watch"&&!snapshot.peerAssets);
+    assert.equal(await reduced.locator('button[aria-label^="Remove "]').filter({hasText:"Remove"}).count(),8);
+    await reduced.close();
+    // Save a previously unloaded role via another window of the same origin.
+    const other=await quick.context().newPage();
+    await other.goto(base+"teams.html");
+    await other.evaluate(key=>localStorage.setItem("bt.shortlist.v1",JSON.stringify([key])),watch[0]);
+    await quick.waitForFunction(key=>saved.has(key),watch[0]);
+    await other.close();
+    await quick.getByLabel("Dashboard team",{exact:true}).selectOption("136");
+    await quick.waitForFunction(()=>!snapshot.peerAssets?.Starter);
+    await quick.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").waitFor();
+    const starter=await open("full",watch[0]);
+    const radarHTML=p=>p.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).innerHTML();
+    assert.equal(await radarHTML(quick),await radarHTML(starter));
+    await starter.close();
+    await complete.close();
+    console.log("Eight saved players, six visible scores and full watchlist passed");
     await quick.getByLabel("Dashboard team",{exact:true}).selectOption("");
     await quick.waitForSelector(".leagueStories");
     await quick.waitForFunction(()=>!snapshot.peerAssets);
-    await quick.close();
+    await quick.context().close();
     for(const mode of ["broken","partial"]){
       const page=await open(mode);
       assert(await page.locator(".dailyGrid .fanScore").count()>0);

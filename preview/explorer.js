@@ -31,6 +31,11 @@ async function loadPeers(role,skipFG=false){
   }
   if(!Object.keys(pending).length)delete snapshot.peerAssets;
 }
+// Ignore a superseded selection, but leave shared downloads available for reuse.
+function dismissPeerStatus(){
+  peerIntent++;
+  $("peerStatus").hidden=true;
+}
 function withPeers(resume,role,skipFG=false){
   cancelReport();
   const intent=++peerIntent;
@@ -1141,8 +1146,7 @@ function cancelReport(){
 }
 function render(){
   cancelReport();
-  peerIntent++;
-  $("peerStatus").hidden=true;
+  dismissPeerStatus();
   marketRevision++;
   document.querySelector(".work").removeAttribute("aria-busy");
   $("rankOptions").textContent=view==="market"?"Ranking & position filters":"Ranking details";
@@ -1954,8 +1958,7 @@ function openReport(row,path){
 function showDetail(prepared,keepHeading=false){
   const previewed=previewRow&&previewRow===lastRows[chosen];
   cancelReport();
-  peerIntent++;
-  $("peerStatus").hidden=true;
+  dismissPeerStatus();
   const selected=lastRows[chosen];
   // Complete fits and similarities only read columns measured for the subject.
   const skipFG=selected?.player.role==="Hitter"&&selected.player.free&&selected.expand&&
@@ -2125,8 +2128,7 @@ function showDetail(prepared,keepHeading=false){
   const choose=(index)=>{
     if(prepared){
       // A later tab selection supersedes a pending load or Retry.
-      peerIntent++;
-      $("peerStatus").hidden=true;
+      dismissPeerStatus();
       const label=panes[index][0];
       if(snapshot.peerAssets?.[p.role]&&(label==="Trends"||label==="All metrics"&&!prepared.differences))
         return withPeers(()=>choose(index),p.role);
