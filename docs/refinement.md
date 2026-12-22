@@ -820,3 +820,25 @@ Cold loopback measurements on Chrome at 390 by 844, with Seattle pinned, fresh b
 Total encoded resource bytes fell from about 4.39 MB to 2.50 MB. This is a small simulation, not a production speed guarantee. The slower minor index took up to 800 ms, near the original 850 ms timeout. The dashboard now allows three seconds. The ordinary market keeps 850 ms. Repeat on the next roster, especially when watchlist downloads compete for bandwidth.
 
 Run `python -B research/qa_site.py --candidate D:/BaseballTrends --check-packing --suite dashboard --suite daily --suite journey` from dev. The packing test compares every WAR pair. The dashboard test uses disposable browser storage, forces full scoring by omitting the depth pointer, and compares per-club history and rendered sections. A synthetic prior visit with no free agents exercises the entire available list. Failed integrity checks on the depth file or a club index exercise fallback. No test changes a real visit or forecast archive.
+
+### Cold briefing navigation
+
+Reproduction on the December 21 export: open a fresh browser at `#home/136`, select Needs and explore a position. Previously the shortcut looked for a destination panel while the full player data was still in flight. The browser logged a null element error. The needs page appeared without the observation or Back to briefing. Visiting a full-data page first masked this problem.
+
+Complete the data dependency before saving the return point. On retry, recheck that the action still belongs to the visible dashboard. A saved forecast needs only its player's role. Market actions can use both club indexes already present. Trade watch also needs its model, which retains its existing cancel and retry behavior.
+
+Use `python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --suite briefinglinks --suite briefing --suite highlights`. The first suite starts each action in a new context. The second tests dated visits, market changes, the SP need and prefilled trade. The third opens a specific transaction and checks historical destinations in synthetic browser storage. No archive records are changed.
+
+### Watchlist startup matrix
+
+Run `python -B research/qa_site.py --candidate D:/BaseballTrends --check-packing --browser chrome --suite dashboardtime` without concurrent browser tests. The default is two pairs per scenario in alternating order. Set `BT_SWITCH_ROUNDS` from 1 to 10 to adjust the sample. The browser receives the same build with the depth pointer removed for the full-scoring control. Each fresh browser context starts with Seattle pinned. Zero roles means no saved players, two means a starter and reliever, and three adds a hitter. The test checks the complete dashboard markup and stored visit, with timing ending two animation frames after the first ready dashboard score.
+
+December 21 roster, final three-second index timeout, 390 by 844 Chrome. Seconds are means of two observations per build. Bytes below include only the three types of comparison resources.
+
+| Saved roles | 2 Mbps full / dev | 10 Mbps full / dev | Dev comparison bytes |
+| --- | ---: | ---: | ---: |
+| None | 19.69 / 12.13 | 5.62 / 3.33 | 148,315 |
+| Two | 20.61 / 18.18 | 6.37 / 5.44 | 1,565,171 |
+| Three | 20.06 / 20.24 | 6.40 / 6.82 | 2,048,551 |
+
+An experiment started saved roles as soon as the domestic roster script finished. With all three roles at 10 Mbps it took 6.94 s versus 6.68 s for the full control. The last response still finished later. Moving the preference parser also left saved trade validation without a required team validator. Dropped the experiment. Storage denial, older invalid trades, exact briefing links, interrupted navigation and the forecast replay passed in all three engines after restoration. Do not infer other devices or days from these small samples.

@@ -155,8 +155,13 @@ const assert=require("node:assert/strict");
   await p.reload();await p.waitForSelector(".briefTabs");
   while(await more.count())await more.click();
   await p.locator('[data-brief-key="move/'+replay.move+'"]').click();
+  await p.waitForSelector('body[data-section="transactions"] .briefBack');
   assert.equal(await p.evaluate(()=>lastRows[chosen].transaction.id),replay.move);
   await p.goBack();await p.waitForSelector(".briefStory:focus");
+  // A previous transaction opened the whole comparison pool. Start the
+  // forecast action from a fresh dashboard with only its saved players.
+  await p.reload();
+  await p.waitForSelector("body.ready .briefTabs");
   await p.evaluate(({old,ids})=>{
     const date=snapshot.dates[latestDate],assets={};
     // These synthetic histories predate the real publisher archive. Give both
@@ -176,6 +181,7 @@ const assert=require("node:assert/strict");
   assert.equal(await movers.count(),1);
   assert.match(await p.innerText(".forecastChanges"),/Market or model version differs/);
   await movers.first().click();
+  await p.waitForSelector('body[data-section="player"] .briefBack');
   assert.equal(await p.evaluate(()=>active.id),replay.ids[0]);
   assert((await p.innerText(".forecastHistory")).includes("Compared with "+replay.old));
   await p.locator(".briefBack").click();

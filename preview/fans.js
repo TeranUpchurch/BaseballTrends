@@ -101,15 +101,17 @@ const FanDesk=(()=>{
     }
   }
   // Keep the return point on this history entry, never in the dated observations.
-  function handoff(label,key,open,cls,study=false){
-    const action=button(label,()=>{
-      if(view!=="home"||!action.isConnected||pendingNavigation?.isConnected)return;
-      if(study&&snapshot.models)return withModels(leave,()=>action.focus({preventScroll:true}));
-      leave();
-    },cls);
+  function handoff(label,key,open,cls,playerRole){
+    const kind=key.split("/")[0];
+    const action=button(label,leave,cls);
     action.dataset.briefKey=key;
     function leave(){
-      if(!action.isConnected||view!=="home")return;
+      if(view!=="home"||!action.isConnected||action.closest("[hidden]")||pendingNavigation?.isConnected)return;
+      // The destination must render synchronously before we can annotate it
+      // and attach the return action. Market links already have both indexes.
+      if(snapshot.peerAssets&&(["move","need","trade"].includes(kind)||snapshot.peerAssets[playerRole]))
+        return withPeers(leave,playerRole);
+      if(kind==="trade"&&snapshot.models)return withModels(leave,()=>action.focus({preventScroll:true}));
       const brief={team,need,briefingTab,freshLevel,dailyScope,dailyRange,leagueTab,leagueScope,leagueLevel,key,y:scrollY,
         shown:box().querySelectorAll(".briefStory,.briefLine").length};
       history.replaceState({...history.state,brief},"");
@@ -224,7 +226,7 @@ const FanDesk=(()=>{
         detail=story.previous?"From #"+story.previous:"Hypothetical swap";
         open=()=>showTarget(deal);
       }
-      const action=handoff("",kind+"/"+(move?.id??story.id),open,"briefStory",kind==="trade");
+      const action=handoff("",kind+"/"+(move?.id??story.id),open,"briefStory");
       const text=node("span");
       text.append(node("small",tag+" · "+date),node("strong",title));
       if(detail)text.append(node("span",detail));
@@ -429,7 +431,7 @@ const FanDesk=(()=>{
           info.append(node("small","#"+rank+movement+" · "+a.fit.toFixed(1)+" season fit","dailyChange"));
           info.append(node("small",a.k+" need #"+depths()[team][a.k].rank+" · "+clubCodes[id][0]+" needs "+b.k));
           const send=node("small","Offer ");send.append(personLink(b.p));info.append(send);
-          info.append(handoff("Trade watch","trade/"+a.p.id,()=>showTarget(deal),"",true));
+          info.append(handoff("Trade watch","trade/"+a.p.id,()=>showTarget(deal)));
           line(info,button("Try deal",()=>tryDeal(deal)));
         });
         note("Hypothetical swaps, one per club. Ranked by need gaps (40%), value balance (40%) and season fit (20%). Availability unconfirmed.");
@@ -578,7 +580,7 @@ const FanDesk=(()=>{
           tab.dataset.since=prior.date;
           tab.click();
           return $("detailTabs");
-        },"briefStory");
+        },"briefStory",p.role);
         const text=node("span");
         text.append(node("small",model+" · "+prior.date+" → "+date),
           node("strong",p.name+" · "+clubCodes[from][0]+" → "+clubCodes[to][0]));

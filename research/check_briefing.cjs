@@ -1,10 +1,10 @@
 "use strict";
 const assert=require("node:assert/strict");
-const {chromium}=require("../data/qa/node_modules/playwright-core");
+const launch=require("./qa_browser.cjs");
 (async()=>{
- const browser=await chromium.launch({channel:"chrome"});
+ const browser=await launch();
  try{
-  const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":"http://127.0.0.1:53325/";
+  const base=process.argv.includes("--live")?"https://baseballtrends.pages.dev/":process.env.BT_TEST_BASE||"http://127.0.0.1:53325/";
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -54,6 +54,8 @@ const {chromium}=require("../data/qa/node_modules/playwright-core");
   await home();await tab("needs");
   assert.match(await content.innerText(),/Need up 5/);
   await content.getByText("Explore SP",{exact:true}).click();
+  await page.waitForSelector(".needDetail .briefBack");
+  assert.equal(await page.locator(".needObservation").count(),2);
   assert.match(await page.innerText("#fanDesk"),/SP · Current depth/);
   await home();await tab("trades");
   assert.match(await content.innerText(),/Up from/);
