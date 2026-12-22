@@ -10,6 +10,11 @@ for(const [,name] of read(root+"index.html").matchAll(/src="(data-\d+-[a-f0-9]+\
   vm.runInContext(read(root+name),ctx);
 }
 const actual=ctx.window.currentFit;
+if(actual.depthAsset){
+  const wars=original.players.flatMap((p,i)=>p.level==="MLB"&&!p.free&&p.discoverable!==false&&Number.isFinite(p.fg?.WAR)?[[i,p.fg.WAR]]:[]);
+  require("node:assert/strict").deepEqual(JSON.parse(read(root+actual.depthAsset)),wars);
+  console.log("Verified dashboard WAR for",wars.length,"MLB profiles");
+}
 if(actual.peerAssets){
   const assets=Object.entries(actual.peerAssets).flatMap(([role,paths])=>paths.map(path=>[role,path]));
   ctx.applyPeerMetrics(actual.players,assets.map(([,path])=>JSON.parse(read(root+path))),assets.map(([role])=>role));

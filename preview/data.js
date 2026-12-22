@@ -101,8 +101,14 @@ function marketEntry(){
 function mobilePlayerEntry(){
   return matchMedia("(max-width:850px)").matches&&location.hash.startsWith("#player/");
 }
+function dashboardEntry(){
+  const data=window.currentFit;
+  if(!data?.depthAsset||!data.clubFitAsset||!data.minorFitAsset)return false;
+  const id=location.hash?location.hash.match(/^#home\/(\d+)$/)?.[1]:preference("bt.startClub");
+  return !!id&&Object.hasOwn(data.orgs,id);
+}
 function prefetchPeers(assets){
-  if(marketEntry())return;
+  if(marketEntry()||dashboardEntry())return;
   if(mobilePlayerEntry()){
     const suffix=location.hash.split(/%2f/i)[1];
     if(suffix&&Object.hasOwn(assets,suffix))requestPeerBlocks(assets[suffix]).catch(()=>{});

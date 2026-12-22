@@ -803,3 +803,20 @@ On a 390 px Seattle dashboard with Chrome at 4x CPU slowdown, alternate #69 and 
 **Focus and link checks.** Rapid Firefox replay occasionally left focus on a shortcut or missed opening Dashboard settings. Isolated clicks did not reproduce it reliably. Using instant alignment for these focus transfers passed five full Firefox dashboard replays. The daily test checks the heading of the focused card. The journey suite compares all 30 dashboard handoffs at six widths with the market and checks the return position. All three engines passed.
 
 On Compare, the selected name inherited the surrounding text color and lacked a visible link cue. On narrow screens the center of a wrapped label could hit its parent. The link now fills a continuous underlined rectangle. The access suite checks the two longest names at five widths. Chrome reported no automatic violations in 50 states. Axe could not determine every contrast ratio, including dropdowns with SVG arrows. Separate computed color tests covered 303 control appearances (minimum 6.69:1) plus the brightest end of all 30 team banners (minimum 4.92:1 for headers and shortcuts). These are targeted checks, not accessibility certification.
+
+### Pinned team startup
+
+A visitor who has picked a starting team or opens a team dashboard directly needs three things: available player fits, roster depth and comparisons for saved players. The existing MLB and minor league club indexes contain every scored domestic free agent. The exporter writes an optional content-addressed list of player offsets and WAR values from the same reviewed MLB records. The dashboard uses those values for depth and trade estimates without attaching incomplete FanGraphs objects to players. Saved rostered and international players request comparison data by role. If all roles are required, use the full scorer directly. A missing index or failed validation falls back to the ordinary calculation.
+
+On the December 21 export the depth list contained 845 values and cost 5,348 gzip bytes. The two club files were 38,560 and 104,407 bytes. The extra asset pointer added 18 gzip bytes to general startup. Comparison transfers were 148,315 bytes for a team with no tracked players or with a saved free agent, 754,748 for one saved starter, 958,738 for a reliever and 780,010 for a hitter. The complete path used 2,048,551 bytes. A failed optional request can cost more than the complete path alone.
+
+Cold loopback measurements on Chrome at 390 by 844, with Seattle pinned, fresh browser contexts and the same roster, used full, indexed, indexed, full order. The timing endpoint was two animation frames after the first dashboard fit appeared in a ready page. The control used 4a00826. Each pair below lists individual observations in ms.
+
+| Conditions | Full | Indexed |
+| --- | ---: | ---: |
+| 2 Mbps, 180 ms, 6x CPU | 19,509 / 20,365 | 11,501 / 11,507 |
+| 10 Mbps, 100 ms, 4x CPU | 4,788 / 5,109 | 2,981 / 2,883 |
+
+Total encoded resource bytes fell from about 4.39 MB to 2.50 MB. This is a small simulation, not a production speed guarantee. The slower minor index took up to 800 ms, near the original 850 ms timeout. The dashboard now allows three seconds. The ordinary market keeps 850 ms. Repeat on the next roster, especially when watchlist downloads compete for bandwidth.
+
+Run `python -B research/qa_site.py --candidate D:/BaseballTrends --check-packing --suite dashboard --suite daily --suite journey` from dev. The packing test compares every WAR pair. The dashboard test uses disposable browser storage, forces full scoring by omitting the depth pointer, and compares per-club history and rendered sections. A synthetic prior visit with no free agents exercises the entire available list. Failed integrity checks on the depth file or a club index exercise fallback. No test changes a real visit or forecast archive.

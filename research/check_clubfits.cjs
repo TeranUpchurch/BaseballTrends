@@ -25,23 +25,27 @@ const ready=".work:not([aria-busy]) #list .line";
     assert.deepEqual(check,[true,true,true,indexed,true,true],String(club));
   }
   try{
-    let release,started,requests=0;
-    const gate=new Promise(r=>{release=r}),seen=new Promise(r=>{started=r});
-    const page=await open(async route=>{
-      requests++;started();
-      await gate;
-      await route.continue();
-    });
+    let requests=0;
+    const page=await open();
+    page.on("request",request=>{if(asset.test(request.url()))requests++});
     await page.goto(base+"#market");
     await page.waitForSelector(ready);
     await page.selectOption("#marketRegion","domestic");
     assert.equal(requests,0);
-    await page.selectOption("#target","111");
-    await Promise.race([seen,page.waitForSelector(".work[aria-busy]",{timeout:5000})]);
-    await page.selectOption("#target","158");
-    assert(!await page.isVisible("#download"));
-    assert(!await page.isVisible("#inspect"));
-    release();
+    // Both changes run before any response callback. Do not hold real
+    // requests across Playwright round trips and race the 850 ms timeout.
+    const pending=await page.evaluate(()=>{
+      for(const club of ["111","158"]){
+        $("target").value=club;
+        $("target").dispatchEvent(new Event("change",{bubbles:true}));
+        if(!document.querySelector('.work[aria-busy="true"]'))throw Error("Missing pending board");
+      }
+      return ["download","inspect"].every(id=>{
+        const el=$(id);
+        return !el.getClientRects().length||getComputedStyle(el).visibility==="hidden";
+      });
+    });
+    assert(pending,"Stale controls visible during club change");
     await verify(page,158,true);
     const clubs=await page.evaluate(()=>Object.keys(orgs).map(Number));
     await page.evaluate(async clubs=>{

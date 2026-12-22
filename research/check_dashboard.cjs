@@ -1,0 +1,122 @@
+"use strict";
+// Check the fast and complete paths on the same dated loopback export.
+const assert=require("node:assert/strict");
+const launch=require("./qa_browser.cjs");
+const base=process.env.BT_TEST_BASE;
+assert.equal(new URL(base).hostname,"127.0.0.1");
+
+(async()=>{
+  const browser=await launch();
+  const errors=[];
+  async function open(mode,key){
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.on("pageerror",e=>errors.push(e.message));
+    page.setDefaultTimeout(60000);
+    await page.addInitScript(({mode,key})=>{
+      localStorage.setItem("bt.startClub","136");
+      if(mode==="full"){
+        // Emulate an older export without the optional WAR index.
+        let data;
+        Object.defineProperty(window,"currentFit",{
+          get:()=>data,set:snapshot=>{delete snapshot.depthAsset;data=snapshot}
+        });
+      }
+      if(key)localStorage.setItem("bt.shortlist.v1",JSON.stringify([key].flat()));
+    },{mode,key});
+    if(mode==="broken"||mode==="partial"){
+      const path=mode==="broken"?"**/data-depth-*.json":"**/data-clubfits-*.json";
+      await page.route(path,route=>route.fulfill({body:"[]",contentType:"application/json"}),{times:1});
+    }
+    await page.goto(base);
+    await page.waitForSelector("body.ready .dailyGrid");
+    const state=await page.evaluate(()=>({
+      indexed:!!dashboardWars,
+      peers:performance.getEntriesByType("resource").filter(r=>r.name.includes("/data-peers-")).length,
+      size:performance.getEntriesByType("resource").filter(r=>/data-(peers|clubfits|depth)-/.test(r.name))
+        .reduce((sum,r)=>sum+r.encodedBodySize,0)
+    }));
+    console.log(mode,state);
+    assert.equal(state.indexed,["indexed","watch"].includes(mode));
+    assert.equal(state.peers===0,mode==="indexed");
+    if(mode==="all")assert(!await page.evaluate(()=>performance.getEntriesByType("resource")
+      .some(r=>/data-(depth|clubfits)-/.test(r.name))));
+    return page;
+  }
+  async function inspect(page,id){
+    return page.evaluate(async id=>{
+      const pick=(name,value)=>{
+        const el=document.querySelector('[aria-label="'+name+'"]');
+        el.value=value;el.dispatchEvent(new Event("change"));
+      };
+      pick("Dashboard team",id);
+      const key="bt.daily.v1."+id;
+      const visit=JSON.parse(localStorage.getItem(key));
+      // Synthesize a previous visit with no listings to exercise every
+      // newly available player and every swap and positional signal.
+      visit.current.date=DailyBoard.daysBefore(visit.current.date,1);
+      visit.current.signals.free=[];
+      localStorage.setItem(key,JSON.stringify(visit));
+      pick("Dashboard team",id);
+      const parts={history:localStorage.getItem(key)};
+      if(JSON.parse(parts.history).prior?.signals?.free.length!==0)throw Error("Previous visit missing");
+      for(const button of document.querySelectorAll(".briefTabs button")){
+        button.click();
+        for(let i=0;i<100&&document.querySelector(".briefMore");i++)document.querySelector(".briefMore").click();
+        parts[button.dataset.tab]=document.querySelector(".dailyBrief").innerHTML;
+      }
+      for(const role of ["","Hitter","Starter","Reliever","Pitchers"]){
+        pick("Target role",role);
+        parts["role/"+role]=document.querySelector('[aria-label="Target role"]').closest(".fanCard").innerHTML;
+      }
+      for(const key in parts){
+        const bytes=new TextEncoder().encode(parts[key]);
+        parts[key]=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].join("-");
+      }
+      return parts;
+    },id);
+  }
+  try{
+    const full=await open("full"),quick=await open("indexed");
+    const ids=await full.evaluate(()=>Object.keys(orgs));
+    assert.equal(ids.length,30);
+    for(const id of ids){
+      const reference=await inspect(full,id),actual=await inspect(quick,id);
+      assert(Object.keys(reference).length>=10);
+      for(const key of Object.keys(reference))assert.equal(actual[key],reference[key],id+" "+key);
+    }
+    console.log("30 clubs matched saved visits, briefings and five role filters");
+    const watch=await full.evaluate(()=>["Starter","Reliever","Hitter"].map(role=>
+      profileKey(snapshot.players.find(p=>p.discoverable!==false&&p.org&&!p.free&&p.level==="MLB"&&p.role===role))));
+    const free=await full.evaluate(()=>profileKey(marketLeaders.keys().next().value));
+    await full.close();
+    const all=await open("all",watch);
+    assert.equal(await all.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").count(),3);
+    await all.close();
+    await quick.getByLabel("Dashboard team",{exact:true}).selectOption("");
+    await quick.waitForSelector(".leagueStories");
+    await quick.waitForFunction(()=>!snapshot.peerAssets);
+    await quick.close();
+    for(const mode of ["broken","partial"]){
+      const page=await open(mode);
+      assert(await page.locator(".dailyGrid .fanScore").count()>0);
+      await page.close();
+    }
+    for(const key of [...watch,free]){
+      const page=await open(key===free?"indexed":"watch",key);
+      if(key!==free){
+        const roles=await page.evaluate(()=>Object.keys(snapshot.peerAssets||{}));
+        assert.equal(roles.length,2);
+        assert(!roles.includes(key.split("/")[1]));
+      }
+      const name=await page.evaluate(key=>players.find(p=>profileKey(p)===key).name,key);
+      const radar=page.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"});
+      assert((await radar.innerText()).includes(name));
+      const reference=await open("full",key);
+      const expected=reference.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"});
+      assert.equal(await radar.innerHTML(),await expected.innerHTML());
+      await reference.close();
+      await page.close();
+    }
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -448,6 +448,17 @@ def render(snapshot, *, cloudflare=False):
             if models and kind=="players":
                 for player in rows:player.pop("forecast",None)
                 if meta.get("marketLeaders"):
+                    # The team dashboard needs only WAR for roster depth and
+                    # swap estimates. Reuse the reviewed public values verbatim.
+                    wars = [[i, p["fg"]["WAR"]] for i, p in enumerate(rows)
+                            if p.get("level") == "MLB" and not p.get("free")
+                            and p.get("discoverable") is not False
+                            and type((p.get("fg") or {}).get("WAR")) in (int, float)]
+                    if wars:
+                        raw = encoded(wars).encode()
+                        path = f"data-depth-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+                        output[path] = raw
+                        meta["depthAsset"] = path
                     assets, hitter_fg = split_metrics(output, rows)
                     if hitter_fg:
                         meta["hitterFG"] = hitter_fg

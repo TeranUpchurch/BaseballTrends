@@ -36,6 +36,13 @@ class PublicDataTests(unittest.TestCase):
             self.check()
         self.assertCountEqual([c.args[0] for c in self.requests.call_args_list], self.files.keys())
 
+    def test_dashboard_war(self):
+        with patch("builtins.print"):
+            self.check(depthAsset=self.asset("depth", b"[[1,0],[2,-0.5]]"))
+        for rows in ([], [[1, 0], [1, 1]], [[-1, 0]], [[0, False]], [[1, 2, 3]]):
+            with self.assertRaisesRegex(RuntimeError, "dashboard WAR"):
+                self.check(depthAsset=self.asset("depth", json.dumps(rows).encode()))
+
     def test_batched_report_matches_its_leader(self):
         path = self.asset("report", json.dumps([dict(index=i, org=111, score=90, metrics=[[1]])
                                                  for i in (7, 3)]).encode())

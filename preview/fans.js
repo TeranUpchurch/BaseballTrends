@@ -42,6 +42,7 @@ const FanDesk=(()=>{
   const groups=new Map();
   function fit(p,id){
     if(view==="home"){
+      if(dashboardWars&&p.free&&!p.international)return clubFits.get(Number(id)).get(p)??null;
       const pool=getGroups(p,"system",latestDate,"complete","all");
       return WideFit.match(p,Number(id),pool,{})?.score??null;
     }
@@ -531,6 +532,13 @@ const FanDesk=(()=>{
     return {panel,prior,changes:DailyBoard.changes(memo)};
   }
   let team="",need="";
+  function missingDashboardRoles(){
+    const tracked=trackedPlayers(),roles=new Set();
+    if(tracked.size)for(const p of players){
+      if((!p.free||p.international)&&snapshot.peerAssets?.[p.role]&&tracked.has(profileKey(p)))roles.add(p.role);
+    }
+    return [...roles];
+  }
   function openClub(id){
     briefingTab="highlights";team=String(id);navigate("home",false,true,team);
   }
@@ -598,7 +606,16 @@ const FanDesk=(()=>{
     team=activeTeam;
     const bar=node("div",null,"fanBar");
     bar.append(select("Dashboard team",[["","All teams"],...entries],team,id=>{
-      briefingTab="highlights";team=id;history.replaceState(null,"","#home/"+(id||"league"));draw();
+      const switchTeam=()=>{
+        briefingTab="highlights";team=id;history.replaceState(null,"","#home/"+(id||"league"));draw();
+      };
+      if(!id&&snapshot.peerAssets){
+        bar.querySelector("select").value=team;
+        return withPeers(switchTeam);
+      }
+      peerIntent++;
+      $("peerStatus").hidden=true;
+      switchTeam();
     }));
     if(team){
       const follows=state.teams.includes(team);
@@ -762,7 +779,7 @@ const FanDesk=(()=>{
   const amount=n=>n>0?"+"+money(n):money(n);
   let depthCache,roleNeed="",pool="free",expiry="1",auditCache;
   function depths(){
-    return depthCache??=Office.depth(snapshot.players,Object.keys(orgs),season);
+    return depthCache??=Office.depth(snapshot.players,Object.keys(orgs),season,dashboardWars);
   }
   function clubBrief(id){
     const panel=node("div",null,"clubBrief");
@@ -864,7 +881,7 @@ const FanDesk=(()=>{
       if((pos&&k!==pos)||source.thin||!source.players.length||target.score<=source.score)return [];
       const gap=target.score-source.score;
       return source.players.filter(p=>!terms[p.id]?.restriction).map(p=>({
-        p,gap,k,v:Office.asset(p,terms,{season})?.value,fit:seasonFit(p,to)
+        p,gap,k,v:Office.asset(p,terms,{season,wars:dashboardWars})?.value,fit:seasonFit(p,to)
       })).filter(a=>a.v>0&&a.fit!=null);
     });
     const results=[];
@@ -1403,5 +1420,5 @@ const FanDesk=(()=>{
     if(view==="trade")trade();
     if(writeFailed)box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,start,openClub,missingDashboardRoles,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

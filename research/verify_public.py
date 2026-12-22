@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 
@@ -91,6 +92,18 @@ def verify_data(chunks, date, *, all_reports=False):
             if not json.loads(checked_asset(name, "data-peers")):
                 raise RuntimeError(f"Empty comparison file for {role}")
     verify_reports(meta.get("marketLeaders", []), all_reports)
+    if "depthAsset" in meta:
+        depth = json.loads(checked_asset(meta["depthAsset"], "data-depth"))
+        seen_players = set()
+        if not isinstance(depth, list) or not depth:
+            raise RuntimeError("Empty dashboard WAR data")
+        for row in depth:
+            if (not isinstance(row, list) or len(row) != 2 or type(row[0]) is not int
+                    or row[0] < 0 or row[0] in seen_players
+                    or type(row[1]) not in (float, int) or not math.isfinite(row[1])):
+                raise RuntimeError("Invalid dashboard WAR data")
+            seen_players.add(row[0])
+        print(f"Dashboard WAR verified for {len(depth)} players")
     for key in ("clubFitAsset", "minorFitAsset"):
         clubs, rows = json.loads(checked_asset(meta[key], "data-clubfits"))
         if len(set(clubs)) != 30 or len(clubs) != 30 or not rows or any(len(row) != 31 for row in rows):

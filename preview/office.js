@@ -21,7 +21,7 @@ const Office=(()=>{
       return {value,low:value*.3,high:value*1.8,rank,minor:true,years:null,option,
         label:rank?"Organization #"+rank:"Unranked estimate"};
     }
-    const war=p.fg?.WAR;
+    const war=p.fg?.WAR??settings.wars?.get(p);
     if(!Number.isFinite(war)||p.performanceYear!==settings.season||!Number.isFinite(age))return null;
     const years=t?.stages.length;
     if(!years)return null;
@@ -118,7 +118,7 @@ const Office=(()=>{
     return {side,recipient,target,tested,nearest,options:[...best.values()].sort((a,b)=>a.penalty-b.penalty)};
   }
 
-  function depth(players,teams,season){
+  function depth(players,teams,season,wars){
     const table={};
     for(const id of teams)table[id]=Object.fromEntries(positions.map(pos=>[pos,{pos,players:[],farm:[],war:0,known:0,sample:0}]));
     for(const p of players){
@@ -129,7 +129,8 @@ const Office=(()=>{
       g.players.push(p);
       if(p.performanceYear!==season)continue;
       g.sample+=p.sample||0;
-      if(Number.isFinite(p.fg?.WAR)){g.known++;g.war+=p.fg.WAR;}
+      const war=p.fg?.WAR??wars?.get(p);
+      if(Number.isFinite(war)){g.known++;g.war+=war;}
     }
     for(const pos of positions){
       const cells=teams.map(id=>table[id][pos]);
