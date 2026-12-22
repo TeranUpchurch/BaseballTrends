@@ -842,3 +842,16 @@ December 21 roster, final three-second index timeout, 390 by 844 Chrome. Seconds
 | Three | 20.06 / 20.24 | 6.40 / 6.82 | 2,048,551 |
 
 An experiment started saved roles as soon as the domestic roster script finished. With all three roles at 10 Mbps it took 6.94 s versus 6.68 s for the full control. The last response still finished later. Moving the preference parser also left saved trade validation without a required team validator. Dropped the experiment. Storage denial, older invalid trades, exact briefing links, interrupted navigation and the forecast replay passed in all three engines after restoration. Do not infer other devices or days from these small samples.
+
+## Dated browser rehearsal
+
+Check the latest scheduled publication from the publisher checkout with `python -B research/verify_daily.py --live --coverage --wake`. Before 07:00 Pacific only, `--before-dispatch` permits a clearly labeled check of the previous day. Record the date and completion time. If the expected morning publication is missing, investigate the scheduler and publisher before benchmarking.
+
+Run from dev with the intended day explicit. Change the date for each rehearsal. The optional guard stops before recomputing a stale candidate. The completed source, preview and database must also agree on the run. This does not publish or capture forecasts.
+
+```powershell
+python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-12-22 --check-packing --browser chrome --browser firefox --browser webkit --suite dashboard --suite briefinglinks
+python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-12-22 --browser chrome --suite dashboardtime
+```
+
+Run the timing command separately after functional checks finish. Compare against the full-scoring control from that same day.

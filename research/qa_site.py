@@ -1,5 +1,6 @@
 """Replay a local Pages build in disposable browsers. Never touches the publisher."""
 import argparse
+from datetime import date
 import gzip
 import json
 import os
@@ -45,10 +46,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
 
 
-def export(folder, checkout, cache, check_packing=False, plain_hitters=False):
+def export(folder, checkout, cache, check_packing=False, plain_hitters=False, *, expect_date=None):
     if checkout:
         from qa_release import candidate
-        snapshot = candidate(checkout, cache)
+        snapshot = candidate(checkout, cache, expect_date=expect_date)
     else:
         source = (ROOT/"preview/current.js").read_text(encoding="utf8")
         snapshot = json.loads(source.split("=", 1)[1].strip().rstrip(";"))
@@ -140,11 +141,15 @@ def main():
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
     parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','dashboard','dashboardtime','briefing','briefinglinks','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
+    parser.add_argument("--expect-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="Require this publisher roster date before rebuilding a candidate")
     parser.add_argument("--check-packing", action="store_true", help="Compare the export with its pre-pack snapshot")
     parser.add_argument("--approvals", type=Path, default=ROOT/"data/qa")
     parser.add_argument("--rank-baseline", help="Trusted Git commit or 'uncached' for paired Chrome timing")
     parser.add_argument("--plain-hitters", action="store_true", help="Pair switchtime with ordinary numeric columns")
     args = parser.parse_args()
+    if args.expect_date and not args.candidate:
+        parser.error("--expect-date requires --candidate")
     rates = os.environ.get("BT_RATE_REFERENCE") == "1"
     revision = os.environ.get("BT_PANEL_REFERENCE", "")
     opening = os.environ.get("BT_OPENING_PAIR") == "1"
@@ -167,7 +172,8 @@ def main():
             parser.error("--rank-baseline requires --suite timing with Chrome")
     failed = []
     with tempfile.TemporaryDirectory(dir=ROOT/"data/qa") as tmp:
-        export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing, args.plain_hitters)
+        export(Path(tmp).resolve(), args.candidate, args.approvals, args.check_packing, args.plain_hitters,
+               expect_date=args.expect_date)
         if opening and revision and sweep:
             # Keep Playwright routing off during timed report downloads.
             (Path(tmp) / "plain" / "explorer.js").write_bytes(subprocess.check_output(
