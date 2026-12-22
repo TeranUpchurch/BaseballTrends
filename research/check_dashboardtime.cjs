@@ -59,13 +59,15 @@ async function visit(browser,keys,slow,reference){
     const seed=await browser.newPage({viewport:{width:390,height:844}});
     await seed.goto(base+"#market");
     await seed.waitForSelector("body.ready #list .line");
-    const keys=await seed.evaluate(()=>["Starter","Reliever","Hitter"].map(role=>
+    const longList=process.env.BT_RADAR==="1";
+    const keys=longList?await require("./qa_radar.cjs")(seed):await seed.evaluate(()=>["Starter","Reliever","Hitter"].map(role=>
       profileKey(snapshot.players.find(p=>p.discoverable!==false&&p.org&&!p.free&&p.level==="MLB"&&p.role===role))));
     await seed.close();
-    for(const slow of [true,false])for(const n of [0,2,3]){
+    for(const slow of [true,false])for(const n of longList?[8]:[0,2,3]){
       let signature;
       for(let i=0;i<rounds;i++)for(const ref of i%2?[false,true]:[true,false]){
         const {board,history,...metrics}=await visit(browser,keys.slice(0,n),slow,ref);
+        if(longList)assert.equal(metrics.indexed,!ref,"Unexpected radar scoring path");
         if(!signature)signature=[board,history];
         assert.deepEqual([board,history],signature,"Dashboard or saved observation changed");
         console.log(slow?2:10,n,ref?"full":"candidate",JSON.stringify(metrics));

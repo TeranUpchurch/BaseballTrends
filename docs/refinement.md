@@ -843,6 +843,19 @@ December 21 roster, final three-second index timeout, 390 by 844 Chrome. Seconds
 
 An experiment started saved roles as soon as the domestic roster script finished. With all three roles at 10 Mbps it took 6.94 s versus 6.68 s for the full control. The last response still finished later. Moving the preference parser also left saved trade validation without a required team validator. Dropped the experiment. Storage denial, older invalid trades, exact briefing links, interrupted navigation and the forecast replay passed in all three engines after restoration. Do not infer other devices or days from these small samples.
 
+### Long watchlists
+
+For this separate case set `BT_RADAR=1` and `BT_SWITCH_ROUNDS=3` for the Chrome dashboardtime command below. Clear both variables before running the normal matrix. The functional and timing tests share the eight-player fixture. It deliberately places the six scored hitters before a starter and a reliever in roster order. Opening Watchlists must still restore all eight.
+
+December 21 export, 390 by 844 viewport. Median seconds to two frames after the ready dashboard score, three pairs per speed. The control uses full scoring without the depth pointer.
+
+| Network and CPU slowdown | Full | Visible roles | Difference |
+| --- | ---: | ---: | ---: |
+| 2 Mbps, 6x | 19.320 | 14.237 | 5.083 s |
+| 10 Mbps, 4x | 6.174 | 5.094 | 1.080 s |
+
+Comparison transfers fell from 2,048,551 to 780,010 encoded bytes. All 12 opens matched dashboard markup and saved observations. The faster-link candidate ranged from 4.430 to 6.099 s. This small simulation isolates a best case for longer lists. It does not resolve the three-visible-role slowdown above.
+
 ## Dated browser rehearsal
 
 Check the latest scheduled publication from the publisher checkout with `python -B research/verify_daily.py --live --coverage --wake`. Before 07:00 Pacific only, `--before-dispatch` permits a clearly labeled check of the previous day. Record the date and completion time. If the expected morning publication is missing, investigate the scheduler and publisher before benchmarking.

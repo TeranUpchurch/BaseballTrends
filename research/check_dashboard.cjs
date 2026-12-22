@@ -89,14 +89,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     const watch=await full.evaluate(()=>["Starter","Reliever","Hitter"].map(role=>
       profileKey(snapshot.players.find(p=>p.discoverable!==false&&p.org&&!p.free&&p.level==="MLB"&&p.role===role))));
     const free=await full.evaluate(()=>profileKey(marketLeaders.keys().next().value));
-    // Six visible players share a role. Two later players need other data.
-    const longList=await full.evaluate(()=>{
-      const roster=players.filter(p=>p.discoverable!==false&&p.org&&!p.free&&!p.international);
-      const visible=roster.filter(p=>p.role==="Hitter").slice(0,6);
-      const tail=roster.slice(roster.indexOf(visible.at(-1))+1);
-      const later=["Starter","Reliever"].map(role=>tail.find(p=>p.role===role));
-      return [...visible,...later].map(profileKey);
-    });
+    const longList=await require("./qa_radar.cjs")(full);
     await full.close();
     const all=await open("all",watch);
     assert.equal(await all.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").count(),3);
