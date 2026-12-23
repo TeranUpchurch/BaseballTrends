@@ -44,6 +44,10 @@ async function sample(browser,role,slow,reference){
     }
     await page.waitForSelector("body.ready #list .line");
     if(pausePair){
+      const startup=await page.evaluate(()=>performance.getEntriesByType("resource")
+        .filter(e=>/\/data-[^/]+\.js$/.test(e.name))
+        .reduce((a,e)=>[a[0]+e.encodedBodySize,a[1]+e.decodedBodySize],[0,0]));
+      assert(startup[0]>0&&startup[0]<startup[1],"Expected compressed startup data");
       if(!reference)await page.waitForTimeout(1000);
     }else{
       await page.selectOption("#rolePick",role);

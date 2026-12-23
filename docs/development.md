@@ -178,3 +178,27 @@ node research/check_rankmemory.cjs D:/BaseballTrends/preview/current.js 97fbc04
 ```
 
 The script rebuilds the supplement locally and passes it to two isolated processes. It measures heap growth after ranking the first eligible free agent and after visiting every rated player. The two processes must agree on the rank digest, distribution count and retained buffer sizes. Use a reference commit that supports the compact file.
+
+### Rehearse a dated dashboard and mobile report
+
+In a fresh PowerShell session from dev, use the most recent verified publisher date. The date check rejects stale exports. These commands only read the publisher and use temporary browser profiles.
+
+```powershell
+$publisher = 'D:/BaseballTrends'
+$day = '2026-12-23'
+python -B research/qa_site.py --candidate $publisher --expect-date $day --check-packing --browser chrome --browser firefox --browser webkit --suite watchreturn --suite dashboard --suite reports
+```
+
+An interrupted response body is counted by asset type. A browser may close a pending download on navigation. Check unexpected counts alongside the browser assertions and request logs. The counter cannot identify the reason for a cancellation. Unexpected server errors still produce a traceback.
+
+Run timing suites sequentially with other browser tests stopped. To inspect the first reliever on the default board, compare immediate selection with a one-second pause. Both runs throttle startup and require compressed data scripts.
+
+```powershell
+$env:BT_PAUSE_PAIR = '1'
+$env:BT_SLOW = '1'
+$env:BT_SWITCH_ROUNDS = '4'
+python -B research/qa_site.py --candidate $publisher --expect-date $day --browser chrome --suite reportframes
+Remove-Item Env:BT_PAUSE_PAIR, Env:BT_SLOW, Env:BT_SWITCH_ROUNDS
+```
+
+For the stylesheet comparison, use `BT_STYLE_PAIR=1` and `BT_PANEL_REFERENCE=bf74a61` instead of the pause flags. This compares only ballpark.css. For repeat switching use `--suite switchtime`, `BT_FIRST_PAGE=1` and `BT_READ_MS=350` in a fresh shell. Set `BT_SLOW=1` for the 2 Mbps run. The default is 10 Mbps.

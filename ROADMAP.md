@@ -16,6 +16,18 @@
 
 ## Verification and next work
 
+### December 23 after publication (dev)
+
+- [x] Isolated 48 cold report opens against bf74a61 with the December 23 roster and four paired rounds across all three roles in mobile Chrome. Median main-thread layout moved from 82 to 39 ms at 10 Mbps and 145.5 to 67.5 ms at 2 Mbps. The first frame following completion moved from 282.5 to 239.5 ms and 522 to 448.5 ms respectively. The first visible name barely changed. Discarded the earlier timing pass that overlapped WebKit. The startup compression assertion passed on the default board with an immediate or paused tap.
+- [x] Default first page, three rounds with 350 ms reading time. All 42 repeat selections matched with zero extra files. Hitter and reliever median name visibility was 43 ms each at 10 Mbps and 79 and 71 ms at 2 Mbps. Repeat completion medians were 50 and 115 ms at 10 Mbps, 85 and 266 ms at 2 Mbps. The slow-link reliever p90 was 445 ms across just six switches.
+- [ ] Isolate uncached repeat switches, especially relievers, from already decoded reports and requests still in flight. Confirm whether file boundaries account for the long waits before increasing any transfer budget.
+
+- [x] [Dated rehearsal](docs/development.md#rehearse-a-dated-dashboard-and-mobile-report) passed all nine Chrome, Firefox and WebKit runs. Dashboard scores and visit records matched for 30 clubs and five role filters. Three visible roles needed 428,394 comparison bytes versus 2,050,935 for full scoring. Failed downloads, partial role recovery and Back passed. No interrupted server writes observed during the run. All 146 indexed reports matched full scoring including expanded lists, stats and bios. Checked 577 metrics at four widths and labels at six widths. Repository checks ran 224 Python tests (two skipped) and passed 34 JavaScript tests.
+
+- [x] Read-only verification on main matched the public December 23 marker at 07:04:49 Pacific. Wake hold ran 06:50:02 to 07:24:59 with dispatch window recorded at 06:59:59. This confirms the hold, not a resume from sleep. All 201 affiliates were present with no coverage flags, 90 free agents, 662 trade forecasts, 7,840 trade profiles, 115 packages and 11 verified arrivals with none unresolved.
+- [x] December 23 candidate packing matched 17,291 saved scores across 30 combinations, 845 MLB WAR records, 10,144 domestic profiles, 765 international profiles and 4,135 transactions. The 17 startup data scripts totaled 1,681,898 gzip bytes.
+- [x] Standardized local compression for standalone reportframes and paired exports. Added coverage for transfer interrupts, unexpected I/O failures, successful transfers and paired compression. Browser assertions still determine success.
+
 ### December 22 after publication (dev)
 
 - [x] [Dated browser rehearsal](docs/refinement.md#dated-browser-rehearsal) with Chrome, --expect-date 2026-12-22, --check-packing, reports and browse. The local archive contained 90 free agents, 662 trade forecasts and 7,840 trade profiles. Round trip preserved 10,144 domestic profiles, 765 international profiles and 4,186 transactions. Verified WAR for 845 MLB players. The 17 startup scripts totaled 1,683,092 bytes with local gzip.
@@ -41,7 +53,7 @@
 - [x] Enlarged text on dev. At 200% simulated root size, the 320 px report clipped quick stats and the unit switch. The 768 px page scrolled 86 px sideways. Let controls, stat labels and footer links wrap. Chrome, Firefox and WebKit now pass reporttouch across 320, 390, 768, 850, 851 and 1280 px at 100%, 125%, 150% and 200% with Leadership dates open and closed, plus all 42 touch cases.
 - [x] After large-text fixes, 36 more cold opens with ballpark.css paired against bf74a61 and the updated footer styles on both sides. Median layout fell from 75 to 36 ms at 10 Mbps and 129 to 60 ms at 2 Mbps. Median next frame after completion improved from 278 to 228 ms and 475 to 420 ms. Repository checks passed with 220 Python tests (two skipped) and 34 JavaScript passes.
 - [x] [Enlarged dashboard text](docs/refinement.md#enlarged-dashboard-text). The 320 px dashboard previously scrolled 65 px horizontally at 200%. Chrome, Firefox and WebKit passed the three-role view at 320, 390 and 768 px through 200%, including expanded Team tools and Dashboard settings. All 30 clubs retained score parity. Final repository checks passed with 220 Python tests (two skipped) and 34 JavaScript passes.
-- [ ] Next dated rehearsal on dev. Repeat packing, all-role dashboard, interruption recovery, cold report frames and repeat switches on the next roster. Check loopback disconnect logs alongside deliberately aborted requests. Keep the publisher on main pending release review.
+- [x] The December 23 dashboard, packing and recovery checks are recorded above. Keep the publisher on main pending release review.
 - [ ] Evaluate final mobile type styles on physical Android and iOS screens. Check system text scaling and repeat switches on the next snapshot.
 - [ ] Repeat first save with interrupted connectivity on a physical phone.
 - [ ] Verify on physical mobile hardware, especially fresh dashboard loads with no saved players, and repeat the matrix on a later roster. After a release verify the new asset on the public host.

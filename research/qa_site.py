@@ -1,5 +1,6 @@
 """Replay a local Pages build in disposable browsers. Never touches the publisher."""
 import argparse
+from collections import Counter
 from datetime import date
 import gzip
 import json
@@ -23,10 +24,37 @@ CANDIDATE = ("affiliates","international","offers","history")
 class Preview(ThreadingHTTPServer):
     request_queue_size = 64
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.interruptions = Counter()
+        self.lock = threading.Lock()
+
+    def interrupted(self, path):
+        # Keep diagnostics bounded and omit client addresses, paths and queries.
+        name = path.partition("?")[0].rsplit("/", 1)[-1]
+        match = re.match(r"data-(peers|report|radar|clubfits|depth)-", name)
+        with self.lock:
+            self.interruptions[match[1] if match else "other"] += 1
+
+    def report_interruptions(self):
+        with self.lock:
+            if self.interruptions:
+                print("Loopback response writes interrupted", dict(self.interruptions), flush=True)
+                self.interruptions.clear()
+
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def copyfile(self, source, outputfile):
+        # Closing a disposable tab can interrupt a response mid-transfer.
+        # Keep filesystem, timeout and other server errors visible.
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            self.close_connection = True
+            self.server.interrupted(self.path)
 
     def send_head(self):
         path = Path(self.translate_path(self.path))
@@ -141,6 +169,26 @@ function decodeBlock(block){""")
            'performance.mark("ready");document.body.classList.add("ready");')
 
 
+def compress_assets(root, suites):
+    """Use the same transfer sizes for standalone and combined timing runs."""
+    patterns = set()
+    if suites & {"switchtime", "reportframes"}:
+        patterns.add("data-*.js")
+    if suites & {"reporttime", "switchtime", "browse", "reportframes"}:
+        patterns.update(("data-peers-*.json", "data-report-*.json"))
+    if suites & {"dashboard", "dashboardtime", "watchreturn"}:
+        patterns.update(("data-radar-*.json", "data-depth-*.json", "data-clubfits-*.json",
+                         "data-peers-*.json", "data-*.js"))
+    if "clubtime" in suites:
+        patterns.add("data-clubfits-*.json")
+    for pattern in sorted(patterns):
+        for asset in root.rglob(pattern):
+            packed = gzip.compress(asset.read_bytes(), 6)
+            asset.with_suffix(".gz").write_bytes(packed)
+            if "clubtime" in suites and asset.name.startswith("data-clubfits-"):
+                print("Club fits bytes", asset.stat().st_size, "gzip", len(packed), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
@@ -209,21 +257,7 @@ def main():
                     source = subprocess.check_output(
                         ["git", "show", f"{args.rank_baseline}:preview/{name}"], cwd=ROOT)
                     (reference / name).write_bytes(source)
-        if "switchtime" in (args.suite or []):
-            for asset in Path(tmp).rglob("data-*.js"):
-                asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
-        if {"reporttime", "switchtime", "browse", "reportframes"}.intersection(args.suite or []):
-            for asset in [*Path(tmp).rglob("data-peers-*.json"), *Path(tmp).rglob("data-report-*.json")]:
-                asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
-        if {"dashboard", "dashboardtime", "watchreturn"}.intersection(args.suite or []):
-            for pattern in ("data-radar-*.json", "data-depth-*.json", "data-clubfits-*.json", "data-peers-*.json", "data-*.js"):
-                for asset in Path(tmp).glob(pattern):
-                    asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
-        if "clubtime" in (args.suite or []):
-            for asset in Path(tmp).glob("data-clubfits-*.json"):
-                packed = gzip.compress(asset.read_bytes(), 6)
-                asset.with_suffix(".gz").write_bytes(packed)
-                print("Club fits bytes", asset.stat().st_size, "gzip", len(packed), flush=True)
+        compress_assets(Path(tmp), set(args.suite or []))
         if os.environ.get("BT_LOCAL_PROFILE") == "1":
             if args.suite != ["timing"]:
                 parser.error("Local profiling requires --suite timing")
@@ -248,6 +282,7 @@ def main():
                     for suite in args.suite or (CANDIDATE if args.candidate else SUITES):
                         print(browser, suite, flush=True)
                         result = subprocess.run(["node", f"research/check_{suite}.cjs"], cwd=ROOT, env=env)
+                        server.report_interruptions()
                         if result.returncode:
                             failed.append(f"{browser}/{suite}")
             finally:
