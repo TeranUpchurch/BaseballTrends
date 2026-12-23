@@ -80,9 +80,43 @@ async function trial(browser,width,height,motion,combined=false){
     throw e;
   }finally{await page.close()}
 }
+// Text-only enlargement stresses the report independently of viewport zoom.
+async function enlargedText(browser){
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  try{
+    await page.goto(base+"#market");
+    await page.locator("body.ready #list .line").first().tap();
+    await page.locator(".fitOverview").waitFor();
+    for(const width of [320,390,768,850,851,1280]){
+      await page.setViewportSize({width,height:844});
+      for(const percent of [100,125,150,200]){
+        await page.evaluate(percent=>{
+          document.documentElement.style.fontSize=16*percent/100+"px";
+          const check=selector=>{
+            const bad=[...document.querySelectorAll(selector)].filter(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+2);
+            if(bad.length)throw Error("Overflow at "+innerWidth+"px "+percent+"%: "+bad.map(el=>
+              el.id||el.className||el.textContent.slice(0,20)).join(", "));
+          };
+          check("#inspect,#detail,.quickStats,.quickStats>div,.fitOverview,.basisScores>div,.fitBrief button,.measureSwitch,.measureSwitch button,.fitSlices summary,#detailTabs button");
+          for(const open of [true,false]){
+            $("clubDates").open=open;
+            if(open)check("#allDates button");
+            if(document.documentElement.scrollWidth>innerWidth+1)
+              throw Error("Page overflow at "+innerWidth+"px "+percent+"%, dates open="+open);
+          }
+        },percent);
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log("Report and leadership dates fit six widths at four text scales");
+  }finally{await page.close()}
+}
 (async()=>{
   const browser=await launch();
   try{
+    await enlargedText(browser);
     await trial(browser,390,844,"reduce","targets");
     for(const [w,h] of [[320,568],[390,844],[844,390]])await trial(browser,w,h,"no-preference",true);
     for(const motion of ["reduce","no-preference"])
