@@ -969,3 +969,25 @@ After also overlapping cold card requests, `--suite dashboardtime` with `BT_PANE
 | --- | --- | --- | --- |
 | 2 | 13239 | 12442 | 12522 |
 | 10 | 4176 | 4055 | 4102 |
+
+### Comparison player lists
+
+A closed Comparison players section previously scanned the roster, sorted the matches and built ten buttons on every switch. The report now shares one lookup between the expanded list and any raw comparison that needs the individuals. Indexed reports include raw bounds already. Show all appends to the existing list and moves focus to the first extra player.
+
+The first timing pass against `431b59f` used the December 22 data and mobile Chrome at 10 Mbps, with `BT_PANEL_REFERENCE=431b59f`, `BT_FIRST_PAGE=1`, `BT_READ_MS=350`, `BT_SWITCH_ROUNDS=4` and the switchtime suite. This isolates deferral before changing Show all. Times below are median / p90 in ms. There were four first opens for each role and version, 20 repeat hitter switches and eight repeat reliever switches per version.
+
+| Role | First complete before | First complete after | Repeat visible before | Repeat visible after | Repeat synchronous before | Repeat synchronous after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hitter | 375 / 378 | 380 / 386 | 50 / 52 | 44 / 57 | 36 / 41 | 32 / 40 |
+| Reliever | 372 / 378 | 376 / 387 | 50 / 57 | 40 / 56 | 37 / 45 | 27 / 38 |
+
+No misses or unexpected transfers. This sample supports reduced synchronous work. First completion and hitter repeat tails were mixed. The reports suite opens the comparison list, checks every expanded list against full scoring and checks focus and button identity after Show all.
+
+Repeat with `BT_SLOW=1` after the Show all change, 2 Mbps and 6x CPU slowdown, same sample sizes.
+
+| Role | First complete before | First complete after | Repeat visible before | Repeat visible after | Repeat complete before | Repeat complete after |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hitter | 350 / 374 | 298 / 369 | 79 / 99 | 80 / 106 | 86 / 469 | 85 / 460 |
+| Reliever | 440 / 449 | 435 / 456 | 69 / 95 | 70 / 95 | 299 / 504 | 287 / 484 |
+
+No misses or extra transfers. First reliever name visibility ranged from 96 to 362 ms in the candidate. With four observations, startup timing could dominate that comparison. Keep the list change for reduced work on the default path and keyboard continuity. A consistent improvement to first-open speed has not been established.

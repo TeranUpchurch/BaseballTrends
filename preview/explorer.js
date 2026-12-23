@@ -1537,7 +1537,7 @@ function comparisonSwitch(header,paint){
   header.append(switcher,note);
   update();
 }
-function comparisonDisplay(header,row,contributors){
+function comparisonDisplay(header,row,getContributors){
   const tables=[],memo=new Map();
   comparisonSwitch(header,()=>tables.forEach(paint=>paint()));
   function raw(i){
@@ -1549,7 +1549,7 @@ function comparisonDisplay(header,row,contributors){
       const scale=v=>lo===hi?50:100*(v-lo)/(hi-lo);
       return {player,club,gap:Math.abs(player-club),a:scale(player),b:scale(club)};
     }
-    for(const q of contributors){
+    for(const q of getContributors()){
       if(col&&!Number.isFinite(metricRank(q,col.key)))continue;
       const v=col?statValue(q,col.key):FitModel.profile(q,preset)?.values[i];
       if(Number.isFinite(v))values.push(v);
@@ -2017,10 +2017,18 @@ function showDetail(prepared,keepHeading=false){
     const [,names,units]=row.columns?["","",""]:info(preset,p.role);
     const groupNames=preset==="blend"?selectedGroups.flatMap(g=>info(g.key,p.role)[1].split("|").map(()=>info(g.key,p.role)[0])):[];
     const contributorIds=row.ids?row.ids:row.neighbors?new Set(row.neighbors.map(q=>q.id)):(row.transaction?transactionModel.groups(p,row.transaction.date,preset,$("basis").value,$("window").value,$("scope").value):getGroups(p)).get(row.org)?.ids||new Set();
-    const contributors=players.filter(x=>x.role===p.role && x.id!==p.id && contributorIds.has(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
-    if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
+    // Exported reports already have raw bounds. Resolve the roster only if
+    // the visitor opens the list or a metric needs individual observations.
+    let contributors;
+    function getContributors(){
+      if(contributors)return contributors;
+      contributors=players.filter(x=>x.role===p.role&&x.id!==p.id&&contributorIds.has(x.id))
+        .sort((a,b)=>a.name.localeCompare(b.name));
+      if(row.neighbors)contributors.sort((a,b)=>row.neighbors.findIndex(n=>n.id===a.id)-row.neighbors.findIndex(n=>n.id===b.id));
+      return contributors;
+    }
     const header=comparisonHeader(row);
-    const display=comparisonDisplay(header,row,contributors);
+    const display=comparisonDisplay(header,row,getContributors);
     const metrics=names.split("|");
     if(metrics.length>1&&!row.columns){
       const close=row.gaps.indexOf(Math.min(...row.gaps));
@@ -2062,9 +2070,9 @@ function showDetail(prepared,keepHeading=false){
     const expl=explanations[preset]||(pitches[preset]?explanations.pitch:preset.startsWith("release_")?explanations.release:null);
     if(expl) fit.append(expandable("What these stats mean",element("p",expl)));
     const contributorBox=element("div",null,"contributors");
-    const renderContributors=limit=>{
-      contributorBox.replaceChildren();
-      for(const contributor of contributors.slice(0,limit)){
+    const renderContributors=(start,limit)=>{
+      const contributors=getContributors();
+      for(const contributor of contributors.slice(start,limit)){
         const link=button(contributor.name,()=>pickPlayer(contributor));
         let caption=contributor.level;
         if(row.neighbors)caption+=" · "+row.neighbors.find(q=>q.id===contributor.id).score.toFixed(1)+" similarity";
@@ -2074,9 +2082,17 @@ function showDetail(prepared,keepHeading=false){
         }
         link.append(element("small",caption));contributorBox.append(link);
       }
-      if(contributors.length>limit)contributorBox.append(button("Show all "+contributors.length,()=>renderContributors(contributors.length)));
+      if(contributors.length>limit)contributorBox.append(button("Show all "+contributors.length,event=>{
+        event.currentTarget.remove();
+        renderContributors(limit,contributors.length);
+        contributorBox.children[limit].focus({preventScroll:true});
+      }));
     };
-    renderContributors(10);fit.append(expandable("Comparison players ("+row.size+")",contributorBox));
+    const comparison=expandable("Comparison players ("+row.size+")",contributorBox);
+    comparison.ontoggle=()=>{
+      if(comparison.open&&!contributorBox.childElementCount)renderContributors(0,10);
+    };
+    fit.append(comparison);
 
   }else if(!p.ranks&&!row?.transaction){
     fit.append(element("p",coverageReason(p),"coverageNote"));

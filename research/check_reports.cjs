@@ -30,7 +30,9 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
         const root=$("detail");
         if(!$("detailTabs").childElementCount)throw Error("Missing report");
         [...$("detailTabs").children].find(t=>t.textContent==="Fit").click();
-        const groups=[...root.querySelectorAll(".fitSlices details,.otherFits")];
+        const list=root.querySelector(".contributors");
+        if(!list||list.childElementCount)throw Error("Expected a deferred comparison list");
+        const groups=[...root.querySelectorAll(".fitSlices details,.otherFits"),list.closest("details")];
         if(!groups.length)throw Error("Missing comparisons");
         for(const g of groups){
           if(!g.open){
@@ -38,6 +40,16 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
             g.open=true;
             await ready;
           }
+        }
+        if(!list.querySelector("button"))throw Error("Empty comparison list");
+        const more=[...list.children].find(el=>el.textContent.startsWith("Show all "));
+        if(more){
+          const total=Number(more.textContent.split(" ").pop());
+          const first=list.firstElementChild;
+          more.click();
+          if(list.firstElementChild!==first||document.activeElement!==list.children[10])
+            throw Error("Lost list or focus after Show all");
+          if(list.querySelectorAll("button").length!==total)throw Error("Truncated comparison list");
         }
         const output=[];
         for(const b of root.querySelectorAll(".measureSwitch button")){
