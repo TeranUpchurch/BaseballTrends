@@ -144,7 +144,7 @@ function decodeBlock(block){""")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','dashboard','dashboardtime','briefing','briefinglinks','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','dashboard','dashboardtime','watchreturn','briefing','briefinglinks','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--expect-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="Require this publisher roster date before rebuilding a candidate")
@@ -215,7 +215,7 @@ def main():
         if {"reporttime", "switchtime", "browse", "reportframes"}.intersection(args.suite or []):
             for asset in [*Path(tmp).rglob("data-peers-*.json"), *Path(tmp).rglob("data-report-*.json")]:
                 asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))
-        if {"dashboard", "dashboardtime"}.intersection(args.suite or []):
+        if {"dashboard", "dashboardtime", "watchreturn"}.intersection(args.suite or []):
             for pattern in ("data-radar-*.json", "data-depth-*.json", "data-clubfits-*.json", "data-peers-*.json", "data-*.js"):
                 for asset in Path(tmp).glob(pattern):
                     asset.with_suffix(".gz").write_bytes(gzip.compress(asset.read_bytes(), 6))

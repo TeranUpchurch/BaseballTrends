@@ -30,7 +30,10 @@
 - [x] Opening Watchlists from a dashboard and directly reloading it now skip comparison downloads. Opening a profile loads its role and Rank shortlist requests full data. Chrome, Firefox and WebKit passed dashboard, briefing links, daily and storage with that change.
 - [x] Replayed the market builder in off/on/on/off order. Existing rankings and report files stayed byte-identical. Added 8.6 s on average to that step and both enabled Node jobs finished under 27 s against a 90 s timeout. Repository checks passed, 220 Python tests run (two skipped) and 34 JavaScript passes.
 - [x] An empty pinned dashboard now fetches only the card file when the first player is saved. Returning after a Watchlists reload restores the team indexes. Chrome, Firefox and WebKit passed first save, Back, second-tab edits, reload, all 30 teams and all 146 indexed reports. The nine dashboard, briefing link and report runs passed. The Firefox loopback server logged disconnected requests during recovery tests. The browser checks passed including intentional aborts and delayed selection.
-- [ ] Recheck the first-save path with browser caching disabled and interrupted connectivity on a phone. Measure time to card display after a save separately from cold startup.
+- [x] December 23 on dev with December 22 data. [Nonblocking saved fits](docs/refinement.md#nonblocking-saved-fits) let the briefing and saved links open while scores load. Cache-disabled first-save Back averaged 59 ms to a visible card versus 1,528 ms at 2 Mbps and 29 versus 483 ms at 10 Mbps in simulated Chrome. The score itself still takes about 1.43 s and 0.41 s respectively. Chrome, Firefox and WebKit passed interrupted requests, fallback, Retry, cold reload and leaving mid-request.
+- [x] Three pairs per connection with all three roles saved matched complete markup and visit history. Median cold dashboard completion moved from 13.24 to 12.52 s at 2 Mbps and 4.18 to 4.10 s at 10 Mbps. Small sample, especially for the faster link.
+- [x] With the card file offline and reliever response held, Chrome previously timed out before showing an available starter score. Chrome, Firefox and WebKit now display it independently at 320 px. Keyboard Retry fetched only the missing role after another card failure, kept the starter score and focused the reliever. All 15 dashboard, watchreturn, briefinglinks, daily and storage runs passed before the partial-role refinement. The expanded watchreturn passed again on all three.
+- [ ] Repeat first save with interrupted connectivity on a physical phone.
 - [ ] Verify on physical mobile hardware, especially fresh dashboard loads with no saved players, and repeat the matrix on a later roster. After a release verify the new asset on the public host.
 
 ### December 22 before the morning refresh (dev)
@@ -57,7 +60,7 @@
 
 - [x] December 20 sequential test at 2 Mbps with 350 ms reading time. Median worst repeat fell from 554 to 201 ms for starters and 481 to 122 ms for relievers. A reader who stops at a boundary may leave one file unused.
 - [x] December 21 [repeat browsing](docs/refinement.md#december-21-repeat-browsing) verified against the new snapshot. Released regression checks in #66 for repeated transfers, full public report coverage, local hold evidence and strict Pacific morning cutoff.
-- [ ] A one-time local follow-up is scheduled for December 22 at 08:00 Pacific. Check the next morning for an actual sleep boundary and compare the public marker with the independent local capture. Grade only eligible forecast outcomes.
+- [x] December 22 public marker and local capture matched as recorded above. Evidence of actual wake from sleep remains outstanding.
 
 ### Mobile report switching
 
@@ -110,7 +113,7 @@
 - [ ] Check real devices before broadening early downloads. Measure how often visitors finish the next file only with privacy-preserving aggregate evidence.
 - [x] [All metrics experiment](docs/refinement.md#mobile-all-metrics-layout) on dev compared nine large reports against #66. Exact panel output matched. Raw switch median fell from 262 to 211 ms, clear from 215 to 194 ms, sort from 236 to 222 ms. Opening was 15 ms slower and typing 2 ms slower at the median. Dropped an offscreen layout that omitted accessible rows.
 - [x] Repeated without concurrent browser suites. Median open changed 315 to 300 ms, type 42 to 39 ms, clear 243 to 215 ms, sort 264 to 243 ms and switch 271 to 236 ms. Search p90 fell 285 to 72 ms. Clear p90 rose 264 to 284 ms. First-open improvement remains uncertain. Chrome, Firefox and WebKit matched all 147 reports and passed touch checks.
-- [ ] Release 67 shipped at the owner's request after repeating December 21 tests. Check the December 22 snapshot when available. Prioritize first open, clear-search tails and physical screen-reader coverage.
+- [x] Release 67 shipped and December 22 data was checked. Physical screen-reader coverage and repeat selection latency remain follow-ups.
 - [x] Skills on the default domestic free-agent market use raw fields already in the export. Before release, all 20 filtered boards (ten skills, best club and one selected target) matched full scores with no comparison-file requests. The UI smoke test now waits through loading before comparing the Power bats board with the finder.
 - [x] [Smaller opening files](docs/refinement.md#cold-market-report-downloads) tested on 60 ten-player journeys. All 147 reports agreed. On a ready board at 2 Mbps median first completion improved by 133 to 145 ms. At 10 Mbps relievers regressed on both cold and ready boards. Kept the split in QA only. Default export retains 37 files.
 - [x] Added and ran a separate trace pass. One 2 Mbps reliever trial spent 295 ms after the synchronous detail function returned. At 10 Mbps both first completions were within 3 ms in that trace. The delay varies substantially.

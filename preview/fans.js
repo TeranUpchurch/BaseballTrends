@@ -543,13 +543,51 @@ const FanDesk=(()=>{
   // Forecast changes and the move feed cover the entire watchlist. Only
   // players shown on the dashboard need comparison metrics at startup.
   const visibleRadar=watching=>watching.slice(0,6);
+  const needsRadar=p=>!dashboardRadar&&(!p.free||p.international)&&snapshot.peerAssets?.[p.role];
   function missingDashboardRoles(){
-    if(dashboardRadar)return [];
-    const roles=new Set();
-    for(const p of visibleRadar(radarPlayers(trackedPlayers()))){
-      if((!p.free||p.international)&&snapshot.peerAssets?.[p.role])roles.add(p.role);
+    return [...new Set(visibleRadar(radarPlayers(trackedPlayers())).filter(needsRadar).map(p=>p.role))];
+  }
+  function renderRadar(watch,watching,club){
+    let pending=[];
+    for(const p of visibleRadar(watching)){
+      if(!needsRadar(p)){
+        watch.append(row(identity(p),score(fit(p,club))));
+        continue;
+      }
+      const slot=node("small","\u2026");
+      watch.append(row(identity(p),slot));
+      pending.push({p,slot});
     }
-    return [...roles];
+    if(!pending.length)return;
+    const status=node("div",null,"radarStatus");
+    status.setAttribute("role","status");
+    watch.append(status);
+    const current=()=>view==="home"&&watch.isConnected;
+    function showReady(){
+      if(!current())return;
+      pending=pending.filter(({p,slot})=>{
+        if(needsRadar(p))return true;
+        slot.replaceWith(score(fit(p,club)));
+        return false;
+      });
+    }
+    async function load(){
+      status.replaceChildren(node("small","Loading saved fits\u2026"));
+      if(snapshot.radarAsset)await refreshRadar();
+      if(!current())return;
+      showReady();
+      const roles=[...new Set(pending.map(({p})=>p.role))];
+      await Promise.all(roles.map(role=>loadPeers(role).then(showReady,()=>{})));
+      if(!current())return;
+      if(!pending.length){status.remove();return}
+      status.replaceChildren(node("small","Some saved fits are unavailable. "),button("Retry",()=>{
+        pending[0].slot.parentElement.querySelector("a")?.focus({preventScroll:true});
+        load();
+      }));
+    }
+    // The parent is attached at the end of home(). Never redraw the briefing
+    // or overwrite the saved observation when only these scores arrive.
+    queueMicrotask(()=>{if(current())load()});
   }
   function openClub(id){
     briefingTab="highlights";team=String(id);navigate("home",false,true,team);
@@ -702,7 +740,7 @@ const FanDesk=(()=>{
     targets.append(node("small","All metrics · Overall system · Fit out of 100"),
       handoff("See full ranking →","ranking",()=>{openClubView(team,"market",need);return $("list").closest(".board");},"fanPrimary"));
     const watching=radarPlayers(tracked);
-    for(const p of visibleRadar(watching))watch.append(row(identity(p),score(fit(p,team))));
+    renderRadar(watch,watching,team);
     if(!watching.length)watch.append(node("p","Save a player to see their fit here."));
     const restoring=brief?.key.startsWith("forecast/");
     const checked=forecastChanges(watch,watching,prior,restoring);
@@ -1408,15 +1446,6 @@ const FanDesk=(()=>{
     box().append(result,auditPanel());
   }
   function draw(){
-    // A shortlist edit in another tab can expose a previously hidden role.
-    if(view==="home"&&dashboardWars&&snapshot.peerAssets){
-      const roles=missingDashboardRoles();
-      if(roles.length){
-        const resume=()=>{if(view==="home")draw()};
-        if(snapshot.radarAsset)return withComparison(resume,()=>refreshRadar(roles));
-        return withPeers(resume,roles[0]);
-      }
-    }
     box().replaceChildren();
     if(["trade","control","partners"].includes(view)&&snapshot.dates[latestDate]>="2026-12-02"&&snapshot.dates[latestDate]<="2026-12-31"){
       const link=node("a","MLB’s Dec 2 notice");

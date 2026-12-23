@@ -35,6 +35,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     }
     await page.goto(base);
     await page.waitForSelector("body.ready .dailyGrid");
+    await page.locator(".radarStatus").waitFor({state:"detached"});
     const state=await page.evaluate(()=>({
       indexed:!!dashboardWars,radar:!!dashboardRadar,
       radarFiles:performance.getEntriesByType("resource").filter(r=>r.name.includes("/data-radar-")).length,
@@ -44,7 +45,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     }));
     console.log(mode,state);
     const indexed=["indexed","watch","all"].includes(mode);
-    assert.equal(state.indexed,indexed);
+    assert.equal(state.indexed,indexed||mode==="badRadar");
     assert.equal(state.peers===0,indexed);
     assert.equal(state.radar,mode==="watch"||mode==="all");
     assert.equal(state.radarFiles,Number(state.radar||mode==="badRadar"));

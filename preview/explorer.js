@@ -2373,14 +2373,16 @@ function indexedDashboard(){
   // FanDesk.draw resolves changes to the visible shortlist before rendering.
   return dashboardWars&&dashboardEntry();
 }
-// A new save can make the card file necessary after an empty dashboard start.
+// Start alongside the team indexes, but never make the briefing wait for
+// saved scores. Only the card consumes this request and handles fallback.
 let pendingRadar;
-function refreshRadar(roles){
-  if(!pendingRadar){
-    pendingRadar=loadRadar().then(scores=>{dashboardRadar=scores})
-      .finally(()=>{pendingRadar=null});
-  }
-  return pendingRadar.catch(()=>Promise.all(roles.map(role=>loadPeers(role))));
+function requestRadar(){
+  return pendingRadar??=loadRadar().catch(()=>null);
+}
+async function refreshRadar(){
+  const job=requestRadar();
+  dashboardRadar=await job;
+  if(pendingRadar===job)pendingRadar=null;
 }
 async function prepareDashboard(){
   const roles=FanDesk.missingDashboardRoles();
@@ -2390,8 +2392,8 @@ async function prepareDashboard(){
     // A dashboard needs both indexes concurrently. The board's shorter
     // timeout would abandon a valid minor league index on a slow link.
     const timeout=3000;
-    const [rows,scores]=await Promise.all([readAsset(snapshot.depthAsset,timeout),
-      radar?loadRadar():Promise.all(roles.map(role=>loadPeers(role))),
+    if(radar)requestRadar();
+    const [rows]=await Promise.all([readAsset(snapshot.depthAsset,timeout),
       loadClubMarket(snapshot.clubFitAsset,true,timeout),loadClubMarket(snapshot.minorFitAsset,false,timeout)]);
     if(!rows.length||entries.some(([id])=>clubFits.get(Number(id))?.size!==marketLeaders.size))
       throw Error("Incomplete dashboard inputs");
@@ -2403,7 +2405,6 @@ async function prepareDashboard(){
       wars.set(p,war);
     }
     dashboardWars=wars;
-    if(radar)dashboardRadar=scores;
   }catch{
     await loadPeers();
   }

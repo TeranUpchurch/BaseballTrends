@@ -7,6 +7,12 @@ const base=process.env.BT_TEST_BASE;
 assert.equal(new URL(base).hostname,"127.0.0.1");
 assert.equal(process.env.BT_TEST_BROWSER,"chrome");
 const priorDashboard=process.env.BT_RADAR_REFERENCE==="1";
+const revision=process.env.BT_PANEL_REFERENCE;
+if(revision)assert(!priorDashboard&&/^[a-f0-9]{7,40}$/.test(revision));
+const scripts=revision&&["fans.js","explorer.js"].map(name=>({
+  name,previous:require("node:child_process").execFileSync("git",["show",revision+":preview/"+name]),
+  current:require("node:fs").readFileSync("preview/"+name)
+}));
 const rounds=Number(process.env.BT_SWITCH_ROUNDS||2);
 assert(Number.isInteger(rounds)&&rounds>=1&&rounds<=10);
 
@@ -16,6 +22,11 @@ async function visit(browser,keys,slow,reference){
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     page.setDefaultTimeout(90000);
+    if(scripts)for(const {name,previous,current} of scripts){
+      await page.route("**/"+name+"*",route=>route.fulfill({
+        body:reference?previous:current,contentType:"application/javascript"
+      }));
+    }
     await page.addInitScript(({keys,reference,priorDashboard})=>{
       localStorage.setItem("bt.startClub","136");
       localStorage.setItem("bt.shortlist.v1",JSON.stringify(keys));
@@ -32,23 +43,28 @@ async function visit(browser,keys,slow,reference){
       }
       const observer=new MutationObserver(()=>{
         if(!document.querySelector("body.ready .dailyGrid .fanScore"))return;
+        if(!window.started){
+          window.started=true;
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{window.dashboardReady=performance.now()}));
+        }
+        if(document.querySelector(".radarStatus"))return;
         observer.disconnect();
-        requestAnimationFrame(()=>requestAnimationFrame(()=>{window.dashboardReady=performance.now()}));
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{window.scoresReady=performance.now()}));
       });
       observer.observe(document,{subtree:true,childList:true});
-    },{keys,reference,priorDashboard});
+    },{keys,reference:reference&&!scripts,priorDashboard});
     const cdp=await page.context().newCDPSession(page);
     await cdp.send("Network.enable");
     await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:slow?180:100,
       downloadThroughput:(slow?2:10)*125000,uploadThroughput:250000});
     await cdp.send("Emulation.setCPUThrottlingRate",{rate:slow?6:4});
     await page.goto(base,{waitUntil:"commit"});
-    await page.waitForFunction(()=>window.dashboardReady,null,{timeout:90000});
+    await page.waitForFunction(()=>window.scoresReady&&window.dashboardReady,null,{timeout:90000});
     const result=await page.evaluate(()=>{
-      const resources=performance.getEntriesByType("resource").filter(r=>r.responseEnd<=window.dashboardReady);
+      const resources=performance.getEntriesByType("resource").filter(r=>r.responseEnd<=window.scoresReady);
       const files=resources.filter(r=>/data-(peers|clubfits|depth|radar)-/.test(r.name));
       const bytes=list=>list.reduce((sum,r)=>sum+r.encodedBodySize,0);
-      return {ms:Math.round(window.dashboardReady),total:bytes(resources),comparisons:bytes(files),
+      return {ms:Math.round(window.dashboardReady),complete:Math.round(window.scoresReady),total:bytes(resources),comparisons:bytes(files),
         indexed:!!dashboardWars,radar:!!dashboardRadar,peers:files.filter(r=>r.name.includes("data-peers-")).length,
         latest:Math.round(Math.max(...files.map(f=>f.responseEnd))),
         board:document.querySelector(".dailyGrid").innerHTML,history:localStorage.getItem("bt.daily.v1.136")};
@@ -74,12 +90,13 @@ async function visit(browser,keys,slow,reference){
       let signature;
       for(let i=0;i<rounds;i++)for(const ref of i%2?[false,true]:[true,false]){
         const {board,history,...metrics}=await visit(browser,n===8?extended:keys.slice(0,n),slow,ref);
-        assert.equal(metrics.indexed,!ref||priorDashboard&&n!==3,"Unexpected dashboard scoring path");
-        assert.equal(metrics.radar,!ref&&n>0);
-        if(!ref)assert.equal(metrics.peers,0);
+        const current=!ref||!!scripts;
+        assert.equal(metrics.indexed,current||priorDashboard&&n!==3,"Unexpected dashboard scoring path");
+        assert.equal(metrics.radar,current&&n>0);
+        if(current)assert.equal(metrics.peers,0);
         if(!signature)signature=[board,history];
         assert.deepEqual([board,history],signature,"Dashboard or saved observation changed");
-        console.log(slow?2:10,n,ref?(priorDashboard?"previous":"full"):"candidate",JSON.stringify(metrics));
+        console.log(slow?2:10,n,ref?(scripts||priorDashboard?"previous":"full"):"candidate",JSON.stringify(metrics));
       }
     }
   }finally{await browser.close()}

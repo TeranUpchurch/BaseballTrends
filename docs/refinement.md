@@ -951,3 +951,21 @@ Separately replayed market_index on the publisher's December 22 preview without 
 With no players saved, team startup skips the score file. On the next dashboard draw after a save, the browser checks the visible players again. The card request is shared while in flight. On failure it requests the required roles. The same request status and navigation safeguards used by player reports prevent late completion from reopening a page. Returning through browser history after a full Watchlists reload rebuilds the missing dashboard indexes.
 
 The dashboard suite exercises a real first save via player search, a separate browser tab updating the shortlist, Back, a direct Watchlists reload and another Back. It compares the restored card with a fully scored reference and checks that all three role files remain deferred. The reports suite separately verifies the comparison loading and retry behavior shared with this path.
+
+### Nonblocking saved fits
+
+The old Back path changed the route but left Watchlists on screen while it fetched scores. A delayed request reproduced this at 320 px. A delayed cold launch also kept the player link hidden. The dashboard now renders each link immediately with a pending score. A shared request starts alongside team inputs on cold startup. Missing scores fall back to the required roles only. Each role fills in independently so one stalled response cannot delay the rest. Retry updates those slots in place, returns focus to the player and leaves the daily observation intact. A detached card cannot start a fallback or update the next view.
+
+Run the loopback candidate with `--suite watchreturn` for a stalled card, interrupted downloads, successful role fallback, keyboard retry and navigation away. Browser routing disables HTTP caching. For timings use Chrome with `BT_RETURN_TIMING=1`. The December 22 snapshot compared with `8284594` at 390 by 844, two pairs per speed, timed Back from popstate through two frames with the player link and briefing present. These are simulated browser timings, not physical screen measurements.
+
+| Mbps / CPU slowdown / latency | Previous card ms | New card ms | Score ready ms |
+| --- | --- | --- | --- |
+| 2 / 6x / 180 ms | 1595, 1461 | 53, 64 | 1427, 1426 |
+| 10 / 4x / 100 ms | 474, 492 | 28, 30 | 418, 410 |
+
+After also overlapping cold card requests, `--suite dashboardtime` with `BT_PANEL_REFERENCE=8284594`, `BT_ALL_ROLES=1` and `BT_SWITCH_ROUNDS=3` measured the following medians. All twelve starts used 428,574 comparison bytes, no role downloads and identical final markup and visit history. Script routing changes transfer accounting, so compare comparison assets separately. A small difference at 10 Mbps needs more runs before drawing conclusions.
+
+| Mbps | Previous complete ms | Briefing ready ms | Complete ms |
+| --- | --- | --- | --- |
+| 2 | 13239 | 12442 | 12522 |
+| 10 | 4176 | 4055 | 4102 |
