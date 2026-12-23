@@ -739,6 +739,15 @@ footer:has(#clubDates[open]){flex-wrap:wrap}
   #detail .fitBrief button{padding:10px}
 }
 
+/* Reuse the board's type sizes and weights on narrow reports. Creating a
+   different font style for each label delays the first mobile layout. */
+@media(max-width:850px){
+  #detailTabs button,#detail .otherFits summary,#detail .basisScores span,#detail .fitBrief small{font-size:.8rem;font-weight:600}
+  #detail .basisScores small,#detail .fitOverview>small{font-size:.8rem;font-weight:400}
+  #detail .fitOverview h3 a,#detail .fitBrief strong,#detail .fitSlices summary strong{font-size:.89rem;font-weight:700}
+  #detail .fitOverview .seeMetrics,#detail .fitSlices summary{font-size:.875rem;font-weight:550}
+}
+
 .dailyBrief{align-self:start}
 #fanDesk .dailyBrief .fanBar{gap:8px}
 #fanDesk .dailyBrief select{font-size:.89rem;min-width:0;flex:1 1 132px;padding-inline-start:9px;text-overflow:ellipsis}

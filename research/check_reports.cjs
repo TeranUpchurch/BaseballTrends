@@ -181,6 +181,36 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await page.evaluate(()=>loadPeers());
     for(const [j,i] of indices.entries())assert.equal(await check(i),expected[j],"Mismatch at "+i);
     console.log(indices.length,"reports matched full raw and percentile panels, top ten, stats and bio");
+    // Stress the longest winning club label for each role, including the
+    // final mobile width and the first two-column width.
+    const longest=await page.evaluate(indices=>["Hitter","Starter","Reliever"].map(role=>
+      indices.filter(i=>lastRows[i].player.role===role)
+        .sort((a,b)=>orgs[lastRows[b].org].length-orgs[lastRows[a].org].length)[0]),indices);
+    for(const width of [320,390,768,850,851,1280]){
+      await page.setViewportSize({width,height:844});
+      await page.emulateMedia({colorScheme:width===390?"dark":"light"});
+      for(const i of longest)await page.evaluate(async i=>{
+        chosen=i;
+        await showDetail();
+        [...$("detailTabs").children].find(t=>t.textContent==="Fit").click();
+        const root=$("detail"),title=root.querySelector(".fitOverview h3"),more=root.querySelector(".otherFits summary");
+        const label=el=>el.textContent.slice(0,30)+" at "+innerWidth;
+        if(!title||!more||title.getBoundingClientRect().right>more.getBoundingClientRect().left+1)
+          throw Error("Fit heading collision at "+innerWidth);
+        const blocks=root.querySelectorAll(".fitOverview,.basisScores>div,.fitBrief button,.fitSlices summary,.seeMetrics");
+        if(!blocks.length)throw Error("No report controls");
+        const bounds=$("inspect").getBoundingClientRect();
+        for(const el of [...blocks,more,title]){
+          const rect=el.getBoundingClientRect();
+          if(rect.width<=0||rect.left<bounds.left-1||rect.right>bounds.right+1||el.scrollWidth>el.clientWidth+1)
+            throw Error("Clipped report "+label(el));
+        }
+        const scores=root.querySelector(".basisScores strong"),caption=root.querySelector(".basisScores small");
+        if(parseFloat(getComputedStyle(scores).fontSize)<=parseFloat(getComputedStyle(caption).fontSize))
+          throw Error("Fit score lost emphasis");
+      },i);
+    }
+    console.log("Fit controls and club labels passed at six widths");
     // WebKit can restore the old scroll position on reload and load the first
     // report before interception. Use a fresh context and only cold paths.
     await page.close();

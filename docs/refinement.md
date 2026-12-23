@@ -991,3 +991,18 @@ Repeat with `BT_SLOW=1` after the Show all change, 2 Mbps and 6x CPU slowdown, s
 | Reliever | 440 / 449 | 435 / 456 | 69 / 95 | 70 / 95 | 299 / 504 | 287 / 484 |
 
 No misses or extra transfers. First reliever name visibility ranged from 96 to 362 ms in the candidate. With four observations, startup timing could dominate that comparison. Keep the list change for reduced work on the default path and keyboard continuity. A consistent improvement to first-open speed has not been established.
+
+### Mobile Fit typography and layout
+
+The first reliever tap sometimes waited several frames. The default-board timing diagnostic in the reportframes suite (`BT_PAUSE_PAIR=1`, `BT_OPENING_ROLE=Reliever`, `BT_SLOW=1`, four rounds) keeps throttling through startup and compares immediate selection with a one-second pause. Median layout time was 164 and 179.5 ms respectively. The pause did not resolve the work after the comparison arrived. Timing of the first animation frame varied even when Chrome had recorded an earlier Paint event. Neither signal measures physical screen presentation.
+
+The main-thread timeline showed substantial layout work after the tabs appeared. An isolated stacked block layout gave mixed results, so the grid stays. In a local diagnostic only, one uniform size and weight reduced layout time but erased visual hierarchy. The narrow Fit panel now reuses sizes and weights already present on the ranked board for controls, captions, headings and highlighted comparison values. The main scores keep their larger type, and the desktop rules are unchanged.
+
+To compare the actual stylesheets on the same candidate use the Chrome reportframes suite with `BT_STYLE_PAIR=1`, `BT_PANEL_REFERENCE=bf74a61` and `BT_SWITCH_ROUNDS=4`. The browser routes only ballpark.css and releases interception before the timed request. Each role starts on its filtered board at 390 by 844. The first report is cold. Each speed includes 12 pairs across hitters, starters and relievers in alternating order on December 22 data. Timings in ms, old to new.
+
+| Connection | Layout median | Tabs to next frame median | Tap to next frame median | Tap to next frame p90 | Tap to first visible name median |
+| --- | --- | --- | --- | --- | --- |
+| 10 Mbps, 4x CPU slowdown | 76.5 to 34 | 95.5 to 52.5 | 273.5 to 222 | 324 to 250 | 30.5 to 30 |
+| 2 Mbps, 6x CPU slowdown | 124 to 62.5 | 185.5 to 107 | 482.5 to 408 | 563 to 521 | 44 to 47.5 |
+
+Layout totals include Chrome main-thread Layout events from the tap to the frame following completion. The first visible name is tested by hit testing on a frame, independently of the complete content. These results support faster completion on this host. First-name visibility at the slower speed was slightly worse. System font availability, operating system, hardware and actual input latency may change these results.
