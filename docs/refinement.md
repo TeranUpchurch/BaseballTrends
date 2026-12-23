@@ -1006,3 +1006,9 @@ To compare the actual stylesheets on the same candidate use the Chrome reportfra
 | 2 Mbps, 6x CPU slowdown | 124 to 62.5 | 185.5 to 107 | 482.5 to 408 | 563 to 521 | 44 to 47.5 |
 
 Layout totals include Chrome main-thread Layout events from the tap to the frame following completion. The first visible name is tested by hit testing on a frame, independently of the complete content. These results support faster completion on this host. First-name visibility at the slower speed was slightly worse. System font availability, operating system, hardware and actual input latency may change these results.
+
+### Enlarged dashboard text
+
+A pinned Seattle dashboard with a long MLB name saved in each role produced 65 px of sideways scroll in a 320 px Chrome viewport when the root text size doubled. The implicit grid column could expand to the intrinsic width of its contents. The home view now uses one explicit column that can shrink below that width and allows long labels to break. No change to other Fan Desk views or scoring.
+
+The dashboard suite covers a starter, reliever and hitter together at 320, 390 and 768 px. It checks document and card widths at 100%, 150% and 200% root text size with both disclosures open and closed. The reporttouch suite also exercises the first market report and footer at 125%, with additional 850, 851 and 1280 px widths. These checks simulate text enlargement independently of viewport zoom. Manual OS font scaling and screen-reader verification remain open.

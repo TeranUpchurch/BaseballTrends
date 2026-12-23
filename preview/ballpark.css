@@ -776,6 +776,7 @@ main{padding-top:20px;padding-bottom:48px}
 #fanDesk .dailyBrief .fanBar select{width:100%;max-width:none}
 @media(max-width:470px){#fanDesk .dailyBrief .fanBar:has(select){grid-template-columns:minmax(0,1fr)}}
 
+[data-section=home] #fanDesk{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 [data-section=home]:has(.fanHero) .intro{padding-block:0 12px}
 [data-section=home]:has(.fanHero) .intro :is(#subtitle,.shortcuts){display:none}
 [data-section=home]:has(.fanHero) .introcopy{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;width:100%;max-width:none}

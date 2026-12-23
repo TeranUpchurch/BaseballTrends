@@ -103,6 +103,27 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
     await full.close();
     const all=await open("all",watch);
     assert.equal(await all.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).locator(".fanRow").count(),3);
+    const initial=all.viewportSize();
+    for(const width of [320,390,768]){
+      await all.setViewportSize({width,height:844});
+      await all.evaluate(()=>{
+        const desk=document.querySelector("#fanDesk");
+        for(const percent of [100,150,200]){
+          document.documentElement.style.fontSize=16*percent/100+"px";
+          for(const open of [true,false]){
+            desk.querySelector(".teamTools").open=open;
+            desk.querySelector(".dailyPrefs").open=open;
+            const clipped=[desk,...desk.querySelectorAll(".fanCard,.fanRow,button,.fanScore")]
+              .find(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+2);
+            if(clipped||document.documentElement.scrollWidth>innerWidth+1)
+              throw Error("Dashboard overflow "+innerWidth+"px "+percent+"% "+(clipped?.textContent.slice(0,40)||"page"));
+          }
+        }
+        document.documentElement.style.removeProperty("font-size");
+      });
+    }
+    await all.setViewportSize(initial);
+    console.log("Three-role dashboard and expanded tools fit through 200% text");
     const legacy=await open("legacy",watch);
     const radarHTML=p=>p.locator(".dailyGrid .fanCard").filter({hasText:"On your radar"}).innerHTML();
     for(const id of ids){
