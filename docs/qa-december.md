@@ -83,3 +83,17 @@ Run `python -B research/qa_site.py --suite startup --suite directory --suite lab
 | Disable JavaScript and Tab through a team page. | This WebKit configuration skipped implicit links even with scripts enabled. Explicit zero tab indices preserve link order. | Each engine verified the first three links on all 37 pages. The main page hides the loading notice and offers a direct team directory. |
 
 Counts represent executed data files, not byte progress. The app still waits for the complete snapshot before ranking. The automated checks do not replace physical devices or screen reader review.
+
+## December 23 ranking focus and mobile navigation
+
+The integrated rehearsal used a local dev export from the verified December 23 archive. Chrome, Firefox and WebKit checked history, duplicate names, search, all affiliates, international comparisons, trade packages, 37 script-free pages, share links, daily recovery, 30 club handoffs and repeated player selection. Chrome scanned 23 routes plus populated and empty metric search at 1366 px light and 390 px dark. Axe found zero automatic violations and returned 3,393 incomplete contrast node checks, including repeated controls. Images, gradients and obscured elements need separate evaluation. The lowest measured enabled-control contrast among the separately tested controls was 6.69. Team header checks bottomed out at 4.92. These are automated checks, not a conformance determination.
+
+### Club buttons obscured while tabbing back up
+
+1. Open `#transform/694973` at 1366 by 768. Focus the first club in the scrollable ranking, tab down the entire list, then Shift+Tab back.
+2. In the original test sequence Chrome and WebKit each missed nine button centers. A hit test at the focused club returned a header button. The inner list had scroll padding, but focus scrolling on the document could still align it behind the sticky header.
+3. Reserve header space on the document while ranking rows have focus. Run `--suite rankfocus` to check 30 rows down and 29 back across Transform, Growth and Parks at 320, 844 landscape, 1366 and 390 px. The center of the focused element must receive pointer events within two frames, and button content must fit. All 2,124 checks passed across three engines.
+
+### First market row during WebKit scrolling
+
+A WebKit run at 430 by 932 with normal motion timed out tapping the first hitter after scrolling. The header brand intercepted a retry. The row had initially passed the hit test. Eight isolated replays already passed before modifying market CSS, so the precise timing trigger remains unconfirmed. Mobile rows now have scroll margin for the header. All 42 touch scenarios and the three lab runs passed afterward. Keep the original tap and timeout checks, and repeat on physical mobile Safari when available.
