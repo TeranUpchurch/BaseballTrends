@@ -1978,7 +1978,13 @@ function showDetail(prepared,keepHeading=false){
   const path=pending&&panel!=="Trends"&&reportPath(selected);
   // A fulfilled batch can paint synchronously, skipping the temporary preview.
   const cached=path&&reportRequests.get(path);
-  if(cached instanceof Map)prepared=selectedReport(cached,selected);
+  if(cached){
+    // Refresh only explicit report use, including a tap on an idle download.
+    // Keep the favorite when alternating it with other players.
+    reportRequests.delete(path);
+    reportRequests.set(path,cached);
+    if(cached instanceof Map)prepared=selectedReport(cached,selected);
+  }
   if(pending&&!prepared){
     // Overlap the request with preview construction and focus alignment.
     const loading=path&&openReport(selected,path);

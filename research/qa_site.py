@@ -174,7 +174,7 @@ def compress_assets(root, suites):
     patterns = set()
     if suites & {"switchtime", "reportframes"}:
         patterns.add("data-*.js")
-    if suites & {"reporttime", "switchtime", "browse", "reportframes"}:
+    if suites & {"reporttime", "switchtime", "browse", "reportframes", "revisit"}:
         patterns.update(("data-peers-*.json", "data-report-*.json"))
     if suites & {"dashboard", "dashboardtime", "watchreturn"}:
         patterns.update(("data-radar-*.json", "data-depth-*.json", "data-clubfits-*.json",
@@ -192,7 +192,7 @@ def compress_assets(root, suites):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=("chrome","firefox","webkit"), action="append")
-    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','dashboard','dashboardtime','watchreturn','briefing','briefinglinks','profileload','panels','reporttouch','switchtime','reports','browse','metricstime','reportframes'), action="append")
+    parser.add_argument("--suite", choices=SUITES+CANDIDATE+('access','lab','storage','timing','startup','leaders','clubfits','clubtime','peers','hitterload','roles','reporttime','journey','dashboard','dashboardtime','watchreturn','briefing','briefinglinks','profileload','panels','reporttouch','switchtime','reports','revisit','browse','metricstime','reportframes'), action="append")
     parser.add_argument("--candidate", type=Path, help="Rebuild from a completed publisher checkout")
     parser.add_argument("--expect-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="Require this publisher roster date before rebuilding a candidate")

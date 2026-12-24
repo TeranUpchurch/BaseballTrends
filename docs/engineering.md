@@ -56,6 +56,19 @@ The blend corrected ten opening-based picks and spoiled five. Four net gains cam
 
 **Decision.** Keep the public ordering unchanged. Retain the simpler rule as a benchmark. These winters informed model selection, and multiple players can share one deal. Use [fresh matched forecasts](prospective.md) to judge repeatability. See the [complete replay](ranking.md) for weighting by deal and the separate deadline results.
 
+## How a static site serves a player report
+
+The browser needs a quick answer on a phone and enough detail to explain a ranking. The [publisher](../research/build_public.py) prepares common comparisons ahead of time. Selecting custom weights still runs the scorer in the browser.
+
+| Action | Data used | Recovery |
+| --- | --- | --- |
+| Open the default market | Dated leaders and preview highlights | Use the full scorer when the shortcut does not apply. |
+| Open a winning fit | One verified file with several same-role reports | Decode the selected report. Fall back to role data if verification or decoding fails. |
+| Compare several players | Three recently used report files in memory | Reuse a pending request. A late response cannot replace the current selection. |
+| Return to My team | Team indexes and scores for saved players, displayed to a tenth | Show the briefing while scores load. Retry missing roles in place. |
+
+The [December 23 rehearsal](../ROADMAP.md#december-23-after-publication-dev) checked all 146 indexed winners against full scoring. Three visible roles required 428,394 comparison bytes versus 2,050,935 with full scoring, a 79% reduction for those assets. This excludes the base roster and application scripts. The [browser tests](development.md#rehearse-a-dated-dashboard-and-mobile-report) separate file reads, actual transfers and time to visible results. The [repeat experiment](refinement.md#december-23-repeat-report-requests) documents a faster option we held back because it could download data readers never use.
+
 ## Evidence and limits
 
 - **December 16 development build.** Compare now sits beside the player bio. The selected all-metrics control stays legible. [Desktop](images/player-overview.png) and [phone](images/player-phone.png) show a local example. The data and results change over time.
