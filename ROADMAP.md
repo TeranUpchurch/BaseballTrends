@@ -14,9 +14,21 @@
 2. **Prospective evaluation.** Reused the verified capture for release. 90 free agents, 662 trade candidates, 30 teams, six private models, 7,839 offer profiles and 116 packages. All 11 tracked international events reconciled. Four KBO players moved from pending to signed, reducing international availability from 11 to seven. All 201 affiliates accounted for.
 3. **Live verification.** All 147 reports across 37 files matched their manifest. Both club indexes, 17 startup scripts, four comparison files, security headers and private path checks passed. At 390 px, live starter, reliever and hitter tables showed 484, 395 and 49 stats respectively. All three matched their original markup after changing order, entering and clearing an empty search and switching units. No peers downloaded. Public navigation passed 23 pages, 75 sorts and five widths, including startup recovery and daily accuracy checks.
 
+## Ready for review on dev
+
+The December 23 candidate keeps saved player cards usable during interrupted downloads, reduces mobile layout work and retains recently viewed comparisons within the existing three-file limit. The daily briefing recognizes a new release or declaration for a player who was available on both visit dates. Player searches and team rankings have additional keyboard controls. Public rankings, prediction models and deployment settings are unchanged.
+
+**Next steps**
+
+1. Review the [candidate checks](docs/qa-december.md#december-23-ranking-focus-and-mobile-navigation) and repeat the affected screens with a physical phone and screen reader if available. The earlier WebKit first-row timeout remains a watch item. Repeat the dated rehearsal if the roster changes before release.
+2. For a release, use a dev-to-main PR. Check the live date, startup assets, club indexes, saved-player scores and report files against the same published snapshot. Keep the primary publishing checkout on main.
+3. Continue measuring real return visits before expanding early downloads. Keep prediction experiments private pending fresh eligible moves.
+
 ## Verification and next work
 
 ### December 23 after publication (dev)
+
+- [x] Daily briefing handles a previously available player returning to market. A currently available profile with a dated release or declaration strictly after the last visit and no later than the snapshot can reappear. Equal-day events stay excluded for previously listed IDs because date-only records cannot establish ordering. Unit checks reproduced the old omission and now pass, including duplicates and future events. The disposable browser replay inserted a synthetic release. Chrome, Firefox and WebKit passed briefing, daily and briefinglinks, including level filters, retry and handoffs. Repository checks ran 224 Python tests (two skipped) and passed all 35 JavaScript tests.
 
 - [x] Read-only December 23 public audit using main. All 146 reports in 39 referenced files matched. Both indexes covered 30 clubs (149 and 409 profiles). Verified 17 startup files, four comparison files, headers and private-path responses. This verifies the existing release, not unpublished dev assets. Local repository checks for keyboard search passed, 224 Python tests with two skips and 34 JavaScript passes.
 

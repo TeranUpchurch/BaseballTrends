@@ -82,13 +82,17 @@ const DailyBoard=(()=>{
     }
     return [...groups.values()];
   }
+  const marketEntry=type=>type==="Declared Free Agency"||type==="Released";
   function signals(prior,current,available,cutoff){
     const saved=prior?.signals;
     const old=Array.isArray(saved?.free)&&Array.isArray(saved.trades)&&saved.needs?saved:null;
     const previous=new Set(old?.free||[]);
     const fresh=[...new Map(available.map(p=>[p.id,p])).values()].filter(p=>{
-      const date=p.marketEvent?.[0];
-      if(previous.has(p.id)||date>current.date)return false;
+      const [date,type]=p.marketEvent||[];
+      if(date>current.date)return false;
+      // A player can sign and become available again between visits. An
+      // unchanged ID alone cannot distinguish that from a continuing listing.
+      if(previous.has(p.id))return marketEntry(type)&&date>prior.date&&date<=current.date;
       return !!old||date&&date>=cutoff&&date<=current.date;
     });
     const trades=current.signals.trades.map((key,i)=>{
@@ -128,7 +132,7 @@ const DailyBoard=(()=>{
       if(!Number.isFinite(score))continue;
       const [stamp,type]=player.marketEvent||[];
       if(stamp>date)continue;
-      const verified=stamp&&(!prior||stamp>=prior.date)&&["Declared Free Agency","Released"].includes(type);
+      const verified=stamp&&(!prior||stamp>=prior.date)&&marketEntry(type);
       candidates.push({kind:"fit",priority:3,id:player.id,date:verified?stamp:date,
         player,score,verb:verified?actions.get(type):"appeared on the available list",verified:!!verified});
     }

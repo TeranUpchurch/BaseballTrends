@@ -402,7 +402,7 @@ const FanDesk=(()=>{
         }else storyList(content,stories,3,since);
         if(!since&&memo.current.definition)note("Visit after the next update to see changes.");
       }else if(briefingTab==="free"){
-        note(since?"New to the available list since "+since+" · MLB + MiLB":"Available now · Dated market entries in the last 30 days");
+        note(since?"New or available again since "+since+" · MLB + MiLB":"Available now · Dated market entries in the last 30 days");
         const level=select("New free agent level",[["all","All domestic levels"],["mlb","MLB only"],["milb","MiLB only"]],freshLevel,value=>{
           freshLevel=value;show();content.querySelector("select").focus({preventScroll:true});
         });

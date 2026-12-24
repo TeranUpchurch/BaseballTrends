@@ -47,6 +47,25 @@ test("Distinguish new availability from rank changes and handle first visits",()
   assert(!unchanged.needs.some(n=>n.delta));
 });
 
+test("a later verified market entry can return a previously available player",()=>{
+  const prior={date:"2026-12-09",ids:[],signals:{free:[1,2,3,4,5,6,7],trades:[],needs:{}}};
+  const today={date:"2026-12-13",signals:{...prior.signals}};
+  const players=[
+    {id:1,marketEvent:["2026-12-12","Released"]},
+    {id:2,marketEvent:["2026-12-13","Declared Free Agency"]},
+    {id:3,marketEvent:["2026-12-09","Released"]},
+    {id:4,marketEvent:["2026-12-08","Declared Free Agency"]},
+    {id:5,marketEvent:["2026-12-11","Outrighted"]},
+    {id:6,marketEvent:["2026-12-15","Released"]},
+    {id:7}
+  ];
+  const result=daily.signals(prior,today,[...players,players[0]],"2026-11-14");
+  assert.deepEqual(result.fresh.map(p=>p.id),[1,2]);
+  const stories=daily.highlights({date:today.date,prior,events:[],fits:result.fresh.map(player=>({player,score:80}))});
+  assert.deepEqual(stories.map(s=>s.verb),["declared free agency","was released"]);
+  assert.equal(daily.signals(today,today,players,"2026-11-14").fresh.length,0);
+});
+
 test("invalid saved days cannot block a briefing or hide a good earlier visit",()=>{
   const prior={date:"2024-02-29",ids:[],top:[]};
   for(const date of ["2026-00-01","2026-02-29","2026-12-32",["2026-02-28"]]){

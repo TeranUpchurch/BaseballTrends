@@ -35,6 +35,25 @@ const launch=require("./qa_browser.cjs");
   }
   await tab("free");
   assert((await content.innerText()).includes(expected.mlb));
+  if(!process.argv.includes("--live")){
+    // Recreate a release between visits using only the disposable browser.
+    const entry=await page.evaluate(()=>{
+      const prior=JSON.parse(localStorage.getItem("bt.daily.v1.136")).prior;
+      const p=players.find(p=>p.free&&!p.international&&p.discoverable!==false&&p.level==="MLB"&&
+        p.ranks&&prior.signals.free.includes(p.id));
+      const stamp=snapshot.dates[latestDate];
+      p.marketEvent=[stamp,"Released"];
+      FanDesk.draw();
+      return {name:p.name,stamp};
+    });
+    await tab("free");
+    const returned=content.locator(".briefLine").filter({hasText:entry.name});
+    assert.equal(await returned.count(),1);
+    assert((await returned.innerText()).includes("Released · "+entry.stamp));
+    await page.reload();
+    await page.waitForSelector(".briefTabs");
+    await tab("free");
+  }
   await page.setViewportSize({width:390,height:844});
   for(const level of ["milb","mlb"]){
     const selector=page.getByLabel("New free agent level");
