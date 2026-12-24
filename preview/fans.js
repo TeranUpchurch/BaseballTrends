@@ -772,19 +772,22 @@ const FanDesk=(()=>{
 
   }
   let listIndex=-1;
-  function lookup(parent,pool,action,placeholder){
+  function lookup(parent,pool,action,placeholder,id){
     const input=node("input"),hits=node("div",null,"fanHits");
-    input.type="search";input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);
+    input.id=id;input.type="search";input.placeholder=placeholder;input.setAttribute("aria-label",placeholder);
     input.oninput=()=>{
       const q=clean(input.value.trim());hits.replaceChildren();
       if(!q)return;
       for(const p of pool.filter(p=>clean(p.name+" "+displayRole(p)+" "+p.level).includes(q)).slice(0,8)){
-        hits.append(button(p.name+" · "+displayRole(p)+" · "+p.level,()=>action(p)));
+        hits.append(button(p.name+" · "+displayRole(p)+" · "+p.level,event=>{
+          action(p);
+          if(event.detail===0)$(id)?.focus();
+        }));
       }
       if(!hits.childElementCount)hits.append(node("small","No matching players."));
     };
-    input.onkeydown=e=>{if(e.key==="Enter")hits.querySelector("button")?.click();};
     parent.append(input,hits);
+    playerSearchKeys(input,hits);
   }
   function watchlists(){
     const panel=card(),bar=node("div",null,"fanBar");
@@ -810,7 +813,7 @@ const FanDesk=(()=>{
       const k=profileKey(p);
       list.keys=tracked(p)?list.keys.filter(id=>id!==k):[...list.keys,k];persist();draw();
     }
-    lookup(panel,all.filter(p=>!tracked(p)),toggle,"Search players to add…");
+    lookup(panel,all.filter(p=>!tracked(p)),toggle,"Search players to add…","watchSearch");
     const grid=node("div",null,"fanGrid"),profiles=card((list?.name||"Shortlist")+" · "+watching.length),feed=card("Player updates");
     for(const p of watching){
       const remove=button("Remove",()=>toggle(p));remove.setAttribute("aria-label","Remove "+p.name);
@@ -1384,7 +1387,7 @@ const FanDesk=(()=>{
         const eligible=pool.filter(p=>!levels[i]||FitModel.inLevel(p,levels[i]));
         const add=p=>{packages[i].push(p);draw();};
         if(packages[i].length)panel.append(node("small","Search above to add another player."));
-        lookup(panel,eligible,add,"Search "+clubCodes[team][0]+" players…");
+        lookup(panel,eligible,add,"Search "+clubCodes[team][0]+" players…","tradeSearch"+i);
         if(!eligible.length)panel.append(node("small","No more players in this pool. Try All levels."));
         if(!packages[i].length){
           const suggestions=eligible.sort((a,b)=>Number(saved.has(profileKey(b)))-Number(saved.has(profileKey(a)))||(b.fg?.WAR??-100)-(a.fg?.WAR??-100)||b.sample-a.sample);

@@ -161,7 +161,6 @@ const PlayerLab=(()=>{
       }
       if(!results.childElementCount)results.append(note(view==="transform"?"Requires a single-team 2026 MLB line, 100 batters faced and measured pitch data.":view==="parks"?"No match here. Try Both. Each source needs 30 mapped balls in 2026.":"No match with 100 PA or BF on a single team in 2026."));
     };
-    search.onkeydown=e=>{if(e.key==="Enter")results.querySelector("button")?.click();if(e.key==="Escape")results.replaceChildren();};
     if(view==="parks"&&snapshot.lab.minorParks){
       bar.append(control("Contact source",select("Contact source",[["MLB","MLB"],["MiLB","MiLB"],["Both","Both"]],sprayLevel,v=>{
         sprayLevel=v;
@@ -185,6 +184,7 @@ const PlayerLab=(()=>{
       }));
     }
     box.append(header,bar,results);
+    playerSearchKeys(search,results);
     if(view==="transform")transform(ui,p,bar);else if(view==="growth")growth(ui,p,bar);else parks(ui,p,bar);
   }
   function ranking(list,c,i,current,text,caption,action){

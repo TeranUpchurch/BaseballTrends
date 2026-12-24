@@ -18,6 +18,11 @@
 
 ### December 23 after publication (dev)
 
+- [x] Read-only December 23 public audit using main. All 146 reports in 39 referenced files matched. Both indexes covered 30 clubs (149 and 409 profiles). Verified 17 startup files, four comparison files, headers and private-path responses. This verifies the existing release, not unpublished dev assets. Local repository checks for keyboard search passed, 224 Python tests with two skips and 34 JavaScript passes.
+
+- [x] Local player search on dev. Watchlists, both trade sides, pitcher projections, development and park search share arrow navigation, Home, End, Enter and Escape. Keyboard adds return focus to the source input. A status region announces the displayed count or empty explanation. The localkeys suite passed 15 page and browser combinations and the 50-state Chrome audit passed again. Manual speech remains unverified.
+- [x] Additional release checks passed in Chrome, Firefox and WebKit. The five suites per engine covered 75 sort combinations, 30 destinations, all 23 pages at five widths, two-way and fallback profiles, needs handoffs, saved priority and duplicate handling. The layout suite produced 60 local captures. No production change.
+
 - [x] Randomized browsing across Chrome, Firefox and WebKit passed 1,314 selections. Each engine used 39 report files, 1,990,409 transferred report bytes and zero full-role bytes across three passes. All 20 filtered and sorted boards matched full scoring per engine. Documented the [report path](docs/engineering.md#how-a-static-site-serves-a-player-report). Repository checks passed, 224 Python tests run (two skipped) and 34 JavaScript passes.
 - [x] [Integrated rehearsal and keyboard fix](docs/qa-december.md#december-23-ranking-focus-and-mobile-navigation). Chrome and WebKit each missed nine ranking button centers behind the sticky header. All 2,124 keyboard checks, 42 touch cases and three lab runs passed after adjusting scroll clearance. One earlier WebKit tap timeout was intermittent. Chrome found zero automatic violations in 50 accessibility scans, with 3,393 incomplete contrast node checks. Repository checks passed (224 Python tests with two skips, 34 JavaScript passes).
 - [ ] Recheck the first market row on a physical phone, manual contrast and screen-reader navigation. Verify public assets after release.

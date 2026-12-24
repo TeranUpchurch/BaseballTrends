@@ -124,6 +124,45 @@ function button(text,fn,cls) {
 
 }
 
+// Local player results are ordinary buttons. Keep Tab and native activation
+// available while providing the same shortcuts in each search.
+function playerSearchKeys(input,results){
+  const status=element("span",null,"searchFeedback");
+  status.setAttribute("role","status");
+  results.after(status);
+  input.addEventListener("input",()=>{
+    const count=results.querySelectorAll("button").length;
+    status.textContent=!input.value.trim()?"":!count?results.textContent:
+      count+(count===1?" match shown. ":" matches shown. ")+"Use the arrow keys to choose a player.";
+  });
+  const handle=event=>{
+    if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    const typing=event.currentTarget===input;
+    const buttons=results.querySelectorAll("button");
+    const index=[...buttons].indexOf(event.target);
+    const key=event.key;
+    if(key==="Escape"){
+      event.preventDefault();
+      input.value="";
+      status.textContent="";
+      results.replaceChildren();
+      input.focus();
+    }else if(typing&&key==="Enter"&&buttons.length){
+      event.preventDefault();
+      buttons[0].click();
+    }else if(buttons.length&&(key==="ArrowDown"||key==="ArrowUp")){
+      event.preventDefault();
+      const next=typing?(key==="ArrowDown"?0:buttons.length-1):index+(key==="ArrowDown"?1:-1);
+      (buttons[next]||input).focus();
+    }else if(!typing&&(key==="Home"||key==="End")){
+      event.preventDefault();
+      buttons[key==="Home"?0:buttons.length-1].focus();
+    }
+  };
+  input.addEventListener("keydown",handle);
+  results.addEventListener("keydown",handle);
+}
+
 function options(select, pairs, value) {
 
   select.replaceChildren(...pairs.map(([v,n])=>new Option(n,v)));

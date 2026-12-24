@@ -44,6 +44,8 @@ The current tab remembers selected parks and club rankings, sorting preferences 
 
 [Pitcher projections](https://baseballtrends.pages.dev/#transform) compares 2027 pitch shape, usage and effectiveness across 30 clubs with historical prediction ranges. See [backtests and assumptions](transform.md). The All metrics shortcut sits above the player fit chart.
 
+In the development build, Watchlists, the trade simulator, Pitcher projections, Development fits and Ballpark fit have keyboard shortcuts for player search. Use the up or down arrow to move through matches. Once a result has focus, Home and End go to the first and last matches. Enter chooses a player. Escape clears the search. Adding a player by keyboard returns focus to that same watchlist or trade search.
+
 Press / to search for a player, team, stat or tool. Try **BOS needs**, **Boston scouting grades**, **trades** or **spray chart**. On Stat search, sort with numeric headers or the mobile results menu. Select an applied filter by the results count to remove it.
 
 ## Follow a team and build a trade

@@ -440,6 +440,7 @@ main{padding-top:20px;padding-bottom:48px}
 #fanDesk .fanHero :is(small,p){color:#eef6ff}
 .fanHero .fanBar{margin-top:20px}
 #fanDesk .fanHero :is(a,button){background:#fff;color:#132936;font-weight:600;padding:12px;border-radius:10px;font-size:.9rem}
+.searchFeedback{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .fanHits button{display:block;text-align:left;width:100%}
 .fanStats>div{border-radius:12px;background:var(--paper);padding:12px}
 .fanStats strong{font-size:1.4rem;letter-spacing:-.04em}
