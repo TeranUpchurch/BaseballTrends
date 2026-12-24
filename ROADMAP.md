@@ -16,6 +16,8 @@
 
 ## Ready for review on dev
 
+**December 23 rehearsal passed at `e941bc4`.** A clean candidate built from the December 23 archive passed [all 24 browser runs](docs/qa-december.md#december-23-packaged-rehearsal). The main publishing checkout remained clean. The next checkpoint is a fresh roster and a physical mobile pass before release.
+
 The December 23 candidate keeps saved player cards usable during interrupted downloads, reduces mobile layout work and retains recently viewed comparisons within the existing three-file limit. The daily briefing recognizes a new release or declaration for a player who was available on both visit dates. Keyboard navigation covers search, rankings and dashboard edits. Saved lists, followed clubs and trade proposals synchronize across tabs. In-page roster updates warn before discarding an unsaved package. Public rankings, prediction models and deployment settings are unchanged.
 
 **Next steps**

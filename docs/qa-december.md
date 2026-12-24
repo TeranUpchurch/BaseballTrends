@@ -136,3 +136,24 @@ On the December 23 candidate, set a 320-pixel viewport and double the root text 
 Open the first MLB reliever in the free agent market and choose All metrics. The December 23 report has 395 rows. At the end of tables longer than the 24-row initial batch, **Back to stat filters** focuses the search field. Search for a nonexistent stat with a group selected, then choose **Clear stat filters**. This resets the group and query while retaining the comparison club, order and selected units. The table has an accessible name with player, comparison club when selected, and units. Run `metricnav` at 320 and 1366 pixels.
 
 The desktop All metrics view had 2,243 incomplete contrast checks on the whole-page Chrome audit. The targeted `rankcontrast` pass scrolls each batch of rows below the sticky column headings, checks that every row is reachable at its center and runs axe on that batch. Chrome, Firefox and WebKit each passed 2,240 text checks in light and another 2,240 in dark mode on the first reliever's 395 rows. This covers the table body and does not classify every item in the original whole-page report.
+
+### December 23 packaged rehearsal
+
+At `e941bc4`, the dev export rebuilt from the December 23 publisher snapshot passed packing and all 24 suite and browser combinations. Chrome, Firefox and WebKit used fresh profiles against a temporary local server. The production site was unchanged. See [local browser setup](development.md) for the optional axe dependency. To repeat the same dated run, use the following command in PowerShell. Update the expected date only after checking the next publisher archive.
+
+```powershell
+python -B research/qa_site.py --candidate D:/BaseballTrends --expect-date 2026-12-23 --check-packing --browser chrome --browser firefox --browser webkit --suite firsttap --suite fantabs --suite fanfocus --suite rosterupdate --suite rankcontrast --suite metricnav --suite textscale --suite layouts
+```
+
+| Journey | Checks on each engine |
+| --- | --- |
+| Open the first market result | Five touch widths, expected player and return focus |
+| Edit across tabs | Followed teams, saved players, custom lists, trade drafts and delayed notifications |
+| Use a keyboard | Dashboard actions, list editing, forward and reverse Tab |
+| Accept a newer roster | Failed and unchanged markers, concurrent requests, cancel and saved trade reload |
+| Read rankings and reports | 118 club rows across four tools and 395 report rows in light and dark layouts |
+| Recover a report search | Return to filters, clear a combined group and text search, retain settings |
+| Enlarge text | 23 routes at two widths and four text sizes |
+| Check touch layouts | 20 captures per engine across four viewport sizes |
+
+This rehearsal uses simulated touch and local storage. It cannot establish physical device latency, actual screen reader announcements or the timing of the next live refresh.
