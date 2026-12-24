@@ -189,6 +189,12 @@ $day = '2026-12-23'
 python -B research/qa_site.py --candidate $publisher --expect-date $day --check-packing --browser chrome --browser firefox --browser webkit --suite watchreturn --suite dashboard --suite reports
 ```
 
+For a shorter check of mobile taps, multi-tab edits, keyboard navigation and in-page roster updates, use the same date and publisher. This runs locally without scheduling a publication or creating any accounts.
+
+```powershell
+python -B research/qa_site.py --candidate $publisher --expect-date $day --check-packing --browser chrome --browser firefox --browser webkit --suite firsttap --suite fantabs --suite fanfocus --suite rosterupdate
+```
+
 An interrupted response body is counted by asset type. A browser may close a pending download on navigation. Check unexpected counts alongside the browser assertions and request logs. The counter cannot identify the reason for a cancellation. Unexpected server errors still produce a traceback.
 
 Run timing suites sequentially with other browser tests stopped. To inspect the first reliever on the default board, compare immediate selection with a one-second pause. Both runs throttle startup and require compressed data scripts.

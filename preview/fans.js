@@ -75,10 +75,7 @@ const FanDesk=(()=>{
       }
     }
     if(view==="home"&&box().querySelector(".fanBar")&&(lists||teams||shortlist||eventKey==="bt.startClub"||eventKey===null)){
-      const open=box().querySelector(".teamTools")?.open;
-      draw();
-      const tools=box().querySelector(".teamTools");
-      if(open&&tools)tools.open=true;
+      redrawHome();
     }
     if(view==="trade"&&deal)refreshSavedTrade();
     if(view==="watch"&&(lists||shortlist)){
@@ -140,13 +137,27 @@ const FanDesk=(()=>{
     }
   }
   let shortlistFailed=false;
+  function redrawHome(){
+    const root=box(),active=document.activeElement;
+    const expanded=[...root.querySelectorAll(".teamTools[open],.dailyPrefs[open]")].map(el=>el.className);
+    const attr=["data-save","data-brief-key","aria-label","id"].find(a=>active?.hasAttribute(a));
+    const selector=attr&&root.contains(active)?active.localName+"["+attr+'="'+CSS.escape(active.getAttribute(attr))+'"]':null;
+    const index=selector?[...root.querySelectorAll(selector)].indexOf(active):-1;
+    draw();
+    for(const cls of expanded){
+      const details=root.getElementsByClassName(cls)[0];
+      if(details)details.open=true;
+    }
+    if(index>=0)root.querySelectorAll(selector)[index]?.focus({preventScroll:true});
+  }
   function toggleSaved(p){
     shortlistFailed=!toggleShortlist(p);
-    draw();
+    if(view==="home")redrawHome();else draw();
   }
   function save(p){
     const id=profileKey(p);
     const b=button(saved.has(id)?"Saved":"+ Save",()=>toggleSaved(p));
+    b.dataset.save=id;
     b.setAttribute("aria-label",(saved.has(id)?"Unsave ":"Save ")+p.name);return b;
   }
   let dailyScope="team",dailyRange="";
@@ -746,10 +757,13 @@ const FanDesk=(()=>{
       },"startClub");
       pin.setAttribute("aria-label","Start here · "+orgs[team]);
       updatePin();
-      bar.append(button(follows?"Following ✓":"+ Follow team",()=>{
+      const follow=button(follows?"Following ✓":"+ Follow team",()=>{
         state.teams=follows?state.teams.filter(t=>t!==team):[team,...state.teams];
-        persist("teams");draw();
-      },follows?"":"fanPrimary"),pin,notice);
+        persist("teams");redrawHome();
+      },follows?"":"fanPrimary");
+      follow.id="followTeam";
+      follow.setAttribute("aria-pressed",String(follows));
+      bar.append(follow,pin,notice);
     }
     for(const id of state.teams.filter(clubs)){
       const b=button(clubCodes[id][0],()=>openClub(id));b.title=orgs[id];b.setAttribute("aria-pressed",String(team===id));bar.append(b);
@@ -854,9 +868,9 @@ const FanDesk=(()=>{
     const panel=card(),bar=node("div",null,"fanBar");
     const list=state.lists[listIndex];
     const tracked=p=>list?list.keys.includes(profileKey(p)):saved.has(profileKey(p));
-    bar.append(select("Watchlist",[[-1,"Shortlist · "+saved.size],...state.lists.map((l,i)=>[i,l.name])],listIndex,v=>{listIndex=+v;draw();}));
+    bar.append(select("Watchlist",[[-1,"Shortlist · "+saved.size],...state.lists.map((l,i)=>[i,l.name])],listIndex,v=>{listIndex=+v;draw();box().querySelector("[aria-label=Watchlist]").focus({preventScroll:true});}));
     const name=node("input");name.id="watchName";name.placeholder="New list name";name.maxLength=42;name.setAttribute("aria-label","New list name");
-    const create=button("Create list",()=>{
+    const create=button("Create list",event=>{
       if(!name.value.trim()){name.focus();return;}
       state.lists.push({name:name.value.trim(),keys:[]});
       listIndex=state.lists.length-1;
@@ -864,12 +878,14 @@ const FanDesk=(()=>{
       const retry=conflict;
       draw();
       if(retry){$("watchName").value=name.value;$("watchName").focus();}
+      else if(event.detail===0)$("watchSearch").focus();
     },"fanPrimary");
     name.onkeydown=e=>{if(e.key==="Enter")create.click();};
     bar.append(name,create);
-    if(list)bar.append(button("Delete list",()=>{
+    if(list)bar.append(button("Delete list",event=>{
       if(!confirm("Delete "+list.name+" from this browser?"))return;
       state.lists.splice(listIndex,1);listIndex=-1;persist("lists");draw();
+      if(event.detail===0)box().querySelector("[aria-label=Watchlist]").focus();
     }));
     else bar.append(button("Rank shortlist",()=>navigate("shortlist")));
     panel.append(bar);
@@ -881,8 +897,15 @@ const FanDesk=(()=>{
     }
     lookup(panel,all.filter(p=>!tracked(p)),toggle,"Search players to add…","watchSearch");
     const grid=node("div",null,"fanGrid"),profiles=card((list?.name||"Shortlist")+" · "+watching.length),feed=card("Player updates");
-    for(const p of watching){
-      const remove=button("Remove",()=>toggle(p));remove.setAttribute("aria-label","Remove "+p.name);
+    for(const [index,p] of watching.entries()){
+      const remove=button("Remove",event=>{
+        toggle(p);
+        if(event.detail===0){
+          const remaining=box().querySelectorAll(".watchRemove");
+          (remaining[index]||remaining[index-1]||$("watchSearch")).focus();
+        }
+      },"watchRemove");
+      remove.setAttribute("aria-label","Remove "+p.name);
       profiles.append(row(identity(p),remove));
     }
     if(!watching.length)profiles.append(node("p","Search above to add your first player."));

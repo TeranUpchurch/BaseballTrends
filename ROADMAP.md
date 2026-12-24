@@ -16,7 +16,7 @@
 
 ## Ready for review on dev
 
-The December 23 candidate keeps saved player cards usable during interrupted downloads, reduces mobile layout work and retains recently viewed comparisons within the existing three-file limit. The daily briefing recognizes a new release or declaration for a player who was available on both visit dates. Player searches and team rankings have additional keyboard controls. Public rankings, prediction models and deployment settings are unchanged.
+The December 23 candidate keeps saved player cards usable during interrupted downloads, reduces mobile layout work and retains recently viewed comparisons within the existing three-file limit. The daily briefing recognizes a new release or declaration for a player who was available on both visit dates. Keyboard navigation covers search, rankings and dashboard edits. Saved lists, followed clubs and trade proposals synchronize across tabs. In-page roster updates warn before discarding an unsaved package. Public rankings, prediction models and deployment settings are unchanged.
 
 **Next steps**
 
@@ -27,6 +27,8 @@ The December 23 candidate keeps saved player cards usable during interrupted dow
 ## Verification and next work
 
 ### December 23 after publication (dev)
+
+- [x] [Keyboard continuity](docs/qa-december.md#keyboard-continuity-on-the-dashboard). Keep focus on the same club or player action and direct keyboard users to the next step when editing lists. Correct reverse Tab stops occluded by the header. All three browsers passed 36 ranking combinations, 23-page navigation, local searches and the four new suites on the December 23 packaged candidate (firsttap, fantabs, fanfocus, rosterupdate). The export matched 17,291 radar scores. Repository checks ran 224 Python tests (two skipped) and passed 35 JavaScript tests. Keep physical keyboard and assistive technology testing on the device checklist.
 
 - [x] [Load new roster](docs/qa-december.md#loading-a-newer-roster). Keep the market prompt compact, combine overlapping checks and protect unsaved trade packages during an in-page refresh. Three overlapping checks now request one marker. Chrome, Firefox and WebKit passed rosterupdate at four widths, including a blocked save, plus fantabs and firsttap. Repository checks ran 224 Python tests (two skipped) and passed 35 JavaScript tests. Repeat with an actual publication after release.
 

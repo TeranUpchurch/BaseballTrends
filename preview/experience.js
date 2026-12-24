@@ -71,8 +71,23 @@ document.addEventListener("DOMContentLoaded",()=>{
     jumpToResults();
   });
 });
+// Some engines leave reverse-Tab targets under the sticky header even
+// with root scroll padding. Only correct a keyboard jump that needs it.
+function revealTabStop(){
+  const active=document.activeElement;
+  if(!active||active===document.body||active.closest("header,dialog,.labList")||!document.hasFocus())return;
+  const rect=active.getBoundingClientRect();
+  if(!rect.height)return;
+  const header=document.querySelector("header");
+  const top=Math.max(0,header.getBoundingClientRect().bottom)+6;
+  const bottom=innerHeight-6;
+  if(rect.height>bottom-top&&rect.top<bottom-44&&rect.bottom>top+44)return;
+  const delta=rect.top<top||rect.height>bottom-top?rect.top-top:Math.max(0,rect.bottom-bottom);
+  if(Math.abs(delta)>1)scrollBy({top:delta,behavior:"instant"});
+}
 document.addEventListener("keydown",event=>{
  if(event.defaultPrevented||document.querySelector("dialog[open]"))return;
+ if(event.key==="Tab"&&!event.ctrlKey&&!event.metaKey&&!event.altKey)requestAnimationFrame(revealTabStop);
  if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
   event.preventDefault();document.getElementById("search").focus();
  }
