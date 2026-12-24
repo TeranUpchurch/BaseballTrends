@@ -306,14 +306,27 @@ let lastRows=[];
 const savedKey="bt.shortlist.v1";
 const profileKey=p=>String(p.id)+"/"+p.role;
 const saved=new Set();
+let savedRaw;
 function readSaved(){
+  savedRaw=preference(savedKey);
   let keys=[];
-  try{keys=JSON.parse(preference(savedKey)||"[]");}catch{}
+  try{keys=JSON.parse(savedRaw||"[]");}catch{}
   const known=new Set(Array.isArray(keys)?keys:[]);
   saved.clear();
   for(const p of players){
     if(p.discoverable!==false&&known.has(profileKey(p)))saved.add(profileKey(p));
   }
+}
+function toggleShortlist(p){
+  // Apply the visible button's intent even if another tab just saved the same player.
+  const key=profileKey(p),remove=saved.has(key);
+  if(preference(savedKey)!==savedRaw)readSaved();
+  if(remove)saved.delete(key);else saved.add(key);
+  const serialized=saved.size?JSON.stringify([...saved]):null;
+  remember(savedKey,serialized);
+  savedRaw=preference(savedKey);
+  savedCount();
+  return savedRaw===serialized;
 }
 function savedCount(){
   $("savedCount").textContent=saved.size;
@@ -333,12 +346,7 @@ function savedButton(p){
 $("savePlayer").addEventListener("click",()=>{
   const p=lastRows[chosen]?.player||(view==="player"?active:null);
   if(!p||p.discoverable===false||p.id==null)return;
-  const key=profileKey(p);
-  if(saved.has(key))saved.delete(key);else saved.add(key);
-  const serialized=saved.size?JSON.stringify([...saved]):null;
-  remember(savedKey,serialized);
-  $("saveNotice").hidden=preference(savedKey)===serialized;
-  savedCount();
+  $("saveNotice").hidden=toggleShortlist(p);
   if(view==="shortlist"){
     chosen=Math.min(chosen,lastRows.length-2);
     render();
@@ -347,8 +355,11 @@ $("savePlayer").addEventListener("click",()=>{
   }else savedButton(p);
 });
 window.addEventListener("storage",event=>{
-  if(event.key!==savedKey&&event.key!==null)return;
-  readSaved();savedCount();
+  if(event.storageArea!==localStorage)return;
+  const shortlist=event.key===savedKey||event.key===null;
+  if(shortlist){readSaved();savedCount();}
+  FanDesk.syncTabs(event.key,shortlist);
+  if(!shortlist)return;
   if(view==="shortlist")render();
   else savedButton(lastRows[chosen]?.player||(view==="player"?active:null));
 });

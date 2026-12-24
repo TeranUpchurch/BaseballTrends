@@ -4,14 +4,18 @@
 const FanDesk=(()=>{
   const key="bt.fans.v1";
   // Recover independent preferences from older saves. Do not persist repairs on page load.
-  let state,writeFailed=false;
-  try{state=JSON.parse(preference(key));}catch{}
-  if(!state||typeof state!=="object"||Array.isArray(state))state={};
   const validTeam=id=>["string","number"].includes(typeof id)&&Object.hasOwn(window.currentFit?.orgs||{},id);
-  state.teams=Array.isArray(state.teams)?[...new Set(state.teams.filter(validTeam).map(String))]:[];
-  state.lists=(Array.isArray(state.lists)?state.lists:[])
-    .filter(list=>typeof list?.name==="string"&&Array.isArray(list.keys))
-    .map(list=>({...list,keys:[...new Set(list.keys.filter(id=>typeof id==="string"))]}));
+  function readState(raw){
+    let state;
+    try{state=JSON.parse(raw);}catch{}
+    if(!state||typeof state!=="object"||Array.isArray(state))state={};
+    state.teams=Array.isArray(state.teams)?[...new Set(state.teams.filter(validTeam).map(String))]:[];
+    state.lists=(Array.isArray(state.lists)?state.lists:[])
+      .filter(list=>typeof list?.name==="string"&&Array.isArray(list.keys))
+      .map(list=>({...list,keys:[...new Set(list.keys.filter(id=>typeof id==="string"))]}));
+    return state;
+  }
+  let stored=preference(key),state=readState(stored),writeFailed=false,conflict=false;
   const clubs=id=>Object.hasOwn(orgs,id);
   const box=()=>$("fanDesk");
   const node=(tag,text,css)=>element(tag,text,css);
@@ -30,10 +34,67 @@ const FanDesk=(()=>{
     const menu=node("select");menu.setAttribute("aria-label",name);
     options(menu,pairs,value);menu.onchange=()=>change(menu.value);return menu;
   }
-  function persist(){
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  function persist(field){
+    // Storage events may still be queued when a background tab resumes.
+    const raw=preference(key);
+    conflict=false;
+    if(raw!==stored){
+      const latest=readState(raw);
+      conflict=!same(latest[field],readState(stored)[field]);
+      if(!conflict)latest[field]=state[field];
+      if(!same(state.lists,latest.lists))listIndex=-1;
+      state=latest;
+      stored=raw;
+      if(conflict){listIndex=-1;return;}
+    }
     const value=JSON.stringify(state);
     remember(key,value);
-    writeFailed=preference(key)!==value;
+    stored=preference(key);
+    writeFailed=stored!==value;
+  }
+  function syncTabs(eventKey,shortlist){
+    if(shortlist)shortlistFailed=false;
+    let lists=false,teams=false,deal=false;
+    if(eventKey===key||eventKey===null){
+      const raw=preference(key);
+      if(raw!==stored){
+        const next=readState(raw),selected=state.lists[listIndex];
+        lists=!same(state.lists,next.lists);
+        teams=!same(state.teams,next.teams);
+        deal=!same(state.deal,next.deal);
+        // Live search callbacks hold the current list object.
+        if(!lists)next.lists=state.lists;
+        else if(selected){
+          const matches=next.lists.filter(l=>l.name===selected.name);
+          const unique=state.lists.filter(l=>l.name===selected.name).length===1;
+          listIndex=unique&&matches.length===1?next.lists.indexOf(matches[0]):-1;
+        }
+        state=next;
+        stored=raw;
+      }
+    }
+    if(view==="home"&&box().querySelector(".fanBar")&&(lists||teams||shortlist||eventKey==="bt.startClub"||eventKey===null)){
+      const open=box().querySelector(".teamTools")?.open;
+      draw();
+      const tools=box().querySelector(".teamTools");
+      if(open&&tools)tools.open=true;
+    }
+    if(view==="trade"&&deal)refreshSavedTrade();
+    if(view==="watch"&&(lists||shortlist)){
+      const name=$("watchName"),search=$("watchSearch");
+      if(!name||!search)return;
+      const active=document.activeElement;
+      draw();
+      for(const [old,input] of [[name,$("watchName")],[search,$("watchSearch")]]){
+        input.value=old.value;
+        if(input.value)input.dispatchEvent(new Event("input"));
+        if(active===old){
+          input.focus({preventScroll:true});
+          input.setSelectionRange(old.selectionStart,old.selectionEnd);
+        }
+      }
+    }
   }
   const known=()=>players.filter(p=>p.discoverable!==false);
   const roster=team=>snapshot.players.filter(p=>p.org===Number(team)&&!p.free&&p.discoverable!==false);
@@ -78,10 +139,10 @@ const FanDesk=(()=>{
       line.append(node("small",t.date+" · "+t.type),node("div",t.description||t.name));parent.append(line);
     }
   }
+  let shortlistFailed=false;
   function toggleSaved(p){
-    const id=profileKey(p);
-    if(saved.has(id))saved.delete(id);else saved.add(id);
-    remember(savedKey,JSON.stringify([...saved]));savedCount();draw();
+    shortlistFailed=!toggleShortlist(p);
+    draw();
   }
   function save(p){
     const id=profileKey(p);
@@ -687,7 +748,7 @@ const FanDesk=(()=>{
       updatePin();
       bar.append(button(follows?"Following ✓":"+ Follow team",()=>{
         state.teams=follows?state.teams.filter(t=>t!==team):[team,...state.teams];
-        persist();draw();
+        persist("teams");draw();
       },follows?"":"fanPrimary"),pin,notice);
     }
     for(const id of state.teams.filter(clubs)){
@@ -794,16 +855,21 @@ const FanDesk=(()=>{
     const list=state.lists[listIndex];
     const tracked=p=>list?list.keys.includes(profileKey(p)):saved.has(profileKey(p));
     bar.append(select("Watchlist",[[-1,"Shortlist · "+saved.size],...state.lists.map((l,i)=>[i,l.name])],listIndex,v=>{listIndex=+v;draw();}));
-    const name=node("input");name.placeholder="New list name";name.maxLength=42;name.setAttribute("aria-label","New list name");
+    const name=node("input");name.id="watchName";name.placeholder="New list name";name.maxLength=42;name.setAttribute("aria-label","New list name");
     const create=button("Create list",()=>{
       if(!name.value.trim()){name.focus();return;}
-      state.lists.push({name:name.value.trim(),keys:[]});listIndex=state.lists.length-1;persist();draw();
+      state.lists.push({name:name.value.trim(),keys:[]});
+      listIndex=state.lists.length-1;
+      persist("lists");
+      const retry=conflict;
+      draw();
+      if(retry){$("watchName").value=name.value;$("watchName").focus();}
     },"fanPrimary");
     name.onkeydown=e=>{if(e.key==="Enter")create.click();};
     bar.append(name,create);
     if(list)bar.append(button("Delete list",()=>{
       if(!confirm("Delete "+list.name+" from this browser?"))return;
-      state.lists.splice(listIndex,1);listIndex=-1;persist();draw();
+      state.lists.splice(listIndex,1);listIndex=-1;persist("lists");draw();
     }));
     else bar.append(button("Rank shortlist",()=>navigate("shortlist")));
     panel.append(bar);
@@ -811,7 +877,7 @@ const FanDesk=(()=>{
     function toggle(p){
       if(!list){toggleSaved(p);return;}
       const k=profileKey(p);
-      list.keys=tracked(p)?list.keys.filter(id=>id!==k):[...list.keys,k];persist();draw();
+      list.keys=tracked(p)?list.keys.filter(id=>id!==k):[...list.keys,k];persist("lists");draw();
     }
     lookup(panel,all.filter(p=>!tracked(p)),toggle,"Search players to add…","watchSearch");
     const grid=node("div",null,"fanGrid"),profiles=card((list?.name||"Shortlist")+" · "+watching.length),feed=card("Player updates");
@@ -1238,7 +1304,7 @@ const FanDesk=(()=>{
   }
   function storeDeal(){
     state.deal={scenarios:structuredClone(scenarios),estimates:structuredClone(edits),settings:structuredClone(assumptions),teams:[...sides],players:packages.map(side=>side.map(profileKey))};
-    persist();draw();
+    persist("deal");draw();
   }
   let offerUndo=null;
   const packageKey=()=>JSON.stringify([sides,packages.map(side=>side.map(profileKey)),assumptions,edits,scenarios]);
@@ -1349,11 +1415,14 @@ const FanDesk=(()=>{
     const notice=node("p","Shared proposal · "+day+". Values use the current "+snapshot.dates[latestDate]+" snapshot. Your saved trade is unchanged.","officeNote");
     box().prepend(notice);
   }
-  function trade(){
+  function refreshSavedTrade(){
+    box().querySelector(".savedTrade")?.remove();
+    const action=box().querySelector(".storeTrade");
     const deal=state.deal;
+    if(action)action.textContent=deal?"Replace saved trade":"Save trade";
     if(deal){
       const restore=card();
-      const forget=button("Forget trade",()=>{delete state.deal;persist();draw();});
+      const forget=button("Forget trade",()=>{delete state.deal;persist("deal");draw();});
       if(!readableDeal(deal)){
         restore.append(node("p","Saved trade unavailable. Check the teams and players in a new proposal."),forget);
       }else{
@@ -1371,8 +1440,13 @@ const FanDesk=(()=>{
         restore.append(row(load,forget));
         if(unavailable)restore.append(node("p","A player has changed rosters or is no longer listed. Build a new trade."));
       }
-      box().append(restore);
+      restore.classList.add("savedTrade");
+      const notice=box().querySelector(".officeNote");
+      if(notice)notice.after(restore);else box().prepend(restore);
     }
+  }
+  function trade(){
+    refreshSavedTrade();
     box().append(assumptionsPanel());
     if(!sides[0]&&!sides[1]&&state.teams.length)sides[0]=state.teams[0];
     const grid=node("div",null,"fanGrid");
@@ -1424,7 +1498,7 @@ const FanDesk=(()=>{
         legend.append(node("span",clubCodes[sides[0]][0]+" benefits"),node("strong",money(Math.abs(a-b))+" gap"),node("span",clubCodes[sides[1]][0]+" benefits"));
         result.append(legend,meter);
       }
-      result.append(button(state.deal?"Replace saved trade":"Save trade",storeDeal,"fanPrimary"));
+      result.append(button(state.deal?"Replace saved trade":"Save trade",storeDeal,"fanPrimary storeTrade"));
       if(packages.flat().some(p=>edits[profileKey(p)]!=null||scenarios[profileKey(p)]))
         result.append(node("small","Custom contracts and values stay private. Reset estimates to share a link."));
       else if(packages.some(side=>side.length>12))result.append(node("small","Links support up to 12 players per team."));
@@ -1470,7 +1544,11 @@ const FanDesk=(()=>{
     });
     if(view==="control")control();
     if(view==="trade")trade();
-    if(writeFailed)box().append(node("p","Storage unavailable. Changes may only last this session."));
+    if(conflict){
+      const notice=node("p","Another tab changed this item. Review the latest version and retry your edit.");
+      notice.setAttribute("role","alert");box().prepend(notice);conflict=false;
+    }
+    if(writeFailed||shortlistFailed)box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,start,openClub,missingDashboardRoles,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,syncTabs,start,openClub,missingDashboardRoles,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

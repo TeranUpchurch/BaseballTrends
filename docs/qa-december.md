@@ -105,3 +105,9 @@ On the December 23 candidate, launch the free-agent market in a fresh 430 by 932
 Firefox opened the correct player but overshot the heading in seven of twelve attempts. The Back button ended roughly 385 px above the viewport. The board used smooth scrolling while a second, immediate report scroll began during the first movement. Making the board jump immediate on stacked screens kept the button at 129 px on all twelve replays. Desktop two-column jumps and unrelated tools keep their existing behavior.
 
 Run the local candidate with `--suite firsttap`. Chrome, Firefox and WebKit passed at 320 by 568, 390 by 844, 430 by 932, 768 by 1024 and 844 by 390. This reproduces a Firefox scrolling conflict. The earlier intermittent WebKit timeout occurred during a different scroll sequence and still warrants physical Safari testing.
+
+### Watchlists across tabs
+
+Open Seattle's dashboard and Watchlists in two tabs in the same browser profile. Create Targets in Watchlists and add a player. Follow Seattle in the first tab. On the old build, reloading Watchlists erased Targets. Each tab wrote an entire stale copy of the record shared by teams, custom lists and a saved trade.
+
+Run `--suite fantabs` against a disposable candidate. The 390 by 844 test exercises both edit orders, a partially typed search, radar additions and removals, open team tools, saving and forgetting a trade alongside a draft, and retrying a conflict. Same-document writes simulate an edit visible in storage before its event reaches a suspended tab. Shortlist buttons now apply the displayed action to the latest saved IDs. For conflicting edits to the same section, review the newer data and retry. Storage remains local to one browser profile. The pre-write check cannot make simultaneous writes atomic.
