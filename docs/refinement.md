@@ -1012,3 +1012,18 @@ Layout totals include Chrome main-thread Layout events from the tap to the frame
 A pinned Seattle dashboard with a long MLB name saved in each role produced 65 px of sideways scroll in a 320 px Chrome viewport when the root text size doubled. The implicit grid column could expand to the intrinsic width of its contents. The home view now uses one explicit column that can shrink below that width and allows long labels to break. No change to other Fan Desk views or scoring.
 
 The dashboard suite covers a starter, reliever and hitter together at 320, 390 and 768 px. It checks document and card widths at 100%, 150% and 200% root text size with both disclosures open and closed. The reporttouch suite also exercises the first market report and footer at 125%, with additional 850, 851 and 1280 px widths. These checks simulate text enlargement independently of viewport zoom. Manual OS font scaling and screen-reader verification remain open.
+
+### December 23 repeat report requests
+
+The switchtime suite now reports application cache state immediately before selection. A downloaded file can still require decoding an individual report. Pending means an existing request was in progress, requested means the app had no retained request for that path, and role means the full comparison path was used. Browser HTTP caching is a separate layer. The local sequences read only new players on the first page, so they do not measure returning to a previously decoded player.
+
+Two rounds of the role-by-role first page at 390 by 844 with a 350 ms reading pause produced the following medians in ms. These small samples locate delays and cannot establish general visitor behavior.
+
+| Mbps | Role | Downloaded, n | Complete | Requested, n | Complete | Waiting for data |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 10 | Hitter | 8 | 47 | 2 | 175 | 155 |
+| 10 | Reliever | 2 | 61 | 2 | 176 | 155 |
+| 2 | Hitter | 8 | 71 | 2 | 429 | 387 |
+| 2 | Reliever | 2 | 84 | 2 | 546 | 420 |
+
+A separate temporary browser experiment after two consecutive same-role picks from one loaded file queued the next same-role file on the page while idle, even if other roles intervened in the board order. Each comparison used two pairs per role and speed. At 2 Mbps the median longest switch per sequence moved from 426 to 122 ms for hitters and 434 to 97 ms for relievers. At 10 Mbps those numbers were 192 to 64 and 182 to 54. Completed sequences used the same bytes. Stopping after the second pick could waste 46,118 bytes for hitters or 50,549 for relievers. A visitor who switches roles or stops early is outside the experiment. The mixed-board experiment was removed after testing. Keep the current adjacent-row rule until physical device tests and evidence of actual continuation justify a change.

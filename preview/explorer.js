@@ -1798,7 +1798,7 @@ function warmNearbyReports(row){
     // time budget and abandon speculative work if the selection changes.
     if(navigator.connection?.saveData)return;
     requestIdleCallback(async()=>{
-      if(intent!==peerIntent||document.hidden)return;
+      if(intent!==peerIntent||document.hidden||navigator.connection?.saveData||!defaultMarket())return;
       try{await loadPeers(role)}catch{return} // Foreground selection can retry.
       if(intent===peerIntent)warmNearbyReports(row);
     });
@@ -1927,7 +1927,8 @@ function warmNextFile(index){
      !path||reportRequests.has(path))return;
   const intent=peerIntent;
   requestIdleCallback(()=>{
-    if(intent!==peerIntent||document.hidden||navigator.connection?.saveData||reportRequests.has(path))return;
+    if(intent!==peerIntent||document.hidden||!navigator.connection||navigator.connection.saveData||
+       !defaultMarket()||$("sort").value!=="fit"||reportRequests.has(path))return;
     requestReports(path).catch(()=>{}); // Foreground selection retries.
   });
 }

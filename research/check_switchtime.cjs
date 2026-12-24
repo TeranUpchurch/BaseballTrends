@@ -138,6 +138,9 @@ async function trial(role,reference,slow,hitterFirst){
         line.scrollIntoView({block:"center",behavior:"instant"});
         await frame();await frame();
         const start=performance.now();
+        const batch=path&&typeof reportRequests!=="undefined"&&reportRequests.get(path);
+        const state=!path?"role":batch instanceof Map?
+          (batch.get(row.player)?.player===row.player?"decoded":"downloaded"):batch?"pending":"requested";
         firstTap??=start;
         line.click();
         const sync=performance.now()-start;
@@ -185,7 +188,7 @@ async function trial(role,reference,slow,hitterFirst){
           const duration=Math.min(end,span.end)-Math.max(responseEnd,span.start);
           spans[span.name]=(spans[span.name]||0)+duration;
         }
-        records.push({id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,spans,
+        records.push({state,id:profileKey(row.player),rich:rich(row.player),bytes,sync,frames,missed,visible,spans,
           remainingDownload:responseEnd-start,afterDownload:end-responseEnd,
           journey:end-intent,ready:end-start,elapsed:end-firstTap});
       }
@@ -245,7 +248,16 @@ async function compare(slow,hitterFirst){
       console.log("Post-response spans",role,ref?"base":"new",JSON.stringify({total:row.afterDownload,...row.spans},(_,v)=>
         typeof v==="number"?Math.round(v):v));
     }
-    const summary={samples:subset.flatMap(r=>r.rest).length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
+    const repeats=subset.flatMap(r=>r.rest);
+    const byState={};
+    for(const state of new Set(repeats.map(r=>r.state))){
+      const samples=repeats.filter(r=>r.state===state);
+      const median=key=>quantile(samples.map(r=>r[key]),.5);
+      byState[state]={n:samples.length,visible:median("visible"),ready:median("ready"),
+        download:median("remainingDownload"),afterDownload:median("afterDownload")};
+    }
+    console.log("Repeat medians",role,ref?"base":"new",JSON.stringify(byState));
+    const summary={samples:repeats.length,extra:subset.reduce((n,r)=>n+r.first.extra,0),misses:subset.flatMap(r=>[r.first,...r.rest]).filter(r=>r.missed).length};
     for(const [key,values] of Object.entries({
       throughRich:detailed.map(x=>x.elapsed),
       remainingDownload:(role==="Hitter"?detailed:subset.map(r=>r.first)).map(x=>x.remainingDownload),

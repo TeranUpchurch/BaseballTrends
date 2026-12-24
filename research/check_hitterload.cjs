@@ -57,6 +57,11 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
       delete document.hidden;
       warmNearbyReports(row);
       const normal=callbacks.length;
+      // A preference can change after queuing and before idle time arrives.
+      connection.saveData=true;
+      await callbacks.shift()();
+      connection.saveData=false;
+      warmNearbyReports(row);
       window.requestIdleCallback=undefined;
       delete navigator.connection;
       // Supersede the selection before running the queued callback.
