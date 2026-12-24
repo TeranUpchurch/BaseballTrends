@@ -1302,8 +1302,14 @@ const FanDesk=(()=>{
   function start(id){
     assumptions={season};edits={};scenarios={};sides=[String(id),""];packages=[[],[]];navigate("trade");
   }
+  function proposal(){
+    return {scenarios,estimates:edits,settings:assumptions,teams:sides,players:packages.map(side=>side.map(profileKey))};
+  }
+  function unsavedTrade(){
+    return packages.some(side=>side.length)&&!same(proposal(),readState(preference(key)).deal);
+  }
   function storeDeal(){
-    state.deal={scenarios:structuredClone(scenarios),estimates:structuredClone(edits),settings:structuredClone(assumptions),teams:[...sides],players:packages.map(side=>side.map(profileKey))};
+    state.deal=structuredClone(proposal());
     persist("deal");draw();
   }
   let offerUndo=null;
@@ -1550,5 +1556,5 @@ const FanDesk=(()=>{
     }
     if(writeFailed||shortlistFailed)box().append(node("p","Storage unavailable. Changes may only last this session."));
   }
-  return {draw,syncTabs,start,openClub,missingDashboardRoles,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
+  return {draw,syncTabs,unsavedTrade,start,openClub,missingDashboardRoles,goClub,clubBrief,openTradeLink,returnsFor,target(p,id){team=String(id);startTarget(p);}};
 })();

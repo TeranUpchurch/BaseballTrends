@@ -2494,18 +2494,29 @@ if(snapshot.peerAssets&&!watchEntry()&&(!marketEntry()||!marketLeaders.size)){
 }else startBoard();
 
 
+let checkingRefresh=false;
 async function checkForRefresh() {
-  if(location.protocol==="file:"||document.hidden)return;
+  if(location.protocol==="file:"||document.hidden||checkingRefresh||$("loadLatest"))return;
+  checkingRefresh=true;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
   try {
-    const response=await fetch("refresh.json",{cache:"no-store"});
+    const response=await fetch("refresh.json",{cache:"no-store",signal:controller.signal});
     if(!response.ok)return;
     const latest=await response.json();
-    if(Date.parse(latest.completedAt)>Date.parse(snapshot.refresh?.completedAt) && !$("loadLatest")) {
-      const reload=button("Load latest roster & market",()=>location.reload());reload.id="loadLatest";
-      $("freshness").append(" · Updated data is ready. ",reload);
+    if(Date.parse(latest.completedAt)>Date.parse(snapshot.refresh?.completedAt)){
+      const reload=button("Load new roster",()=>{
+        if(FanDesk.unsavedTrade()&&!confirm("Reloading will discard your unsaved trade. Load the new roster anyway?"))return;
+        location.reload();
+      });
+      reload.id="loadLatest";
+      $("freshness").append(reload);
     }
   } catch {
     // The already-loaded snapshot remains usable while the local server is offline.
+  } finally {
+    clearTimeout(timer);
+    checkingRefresh=false;
   }
 }
 setInterval(checkForRefresh,60000);

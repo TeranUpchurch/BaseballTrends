@@ -111,3 +111,9 @@ Run the local candidate with `--suite firsttap`. Chrome, Firefox and WebKit pass
 Open Seattle's dashboard and Watchlists in two tabs in the same browser profile. Create Targets in Watchlists and add a player. Follow Seattle in the first tab. On the old build, reloading Watchlists erased Targets. Each tab wrote an entire stale copy of the record shared by teams, custom lists and a saved trade.
 
 Run `--suite fantabs` against a disposable candidate. The 390 by 844 test exercises both edit orders, a partially typed search, radar additions and removals, open team tools, saving and forgetting a trade alongside a draft, and retrying a conflict. Same-document writes simulate an edit visible in storage before its event reaches a suspended tab. Shortlist buttons now apply the displayed action to the latest saved IDs. For conflicting edits to the same section, review the newer data and retry. Storage remains local to one browser profile. The pre-write check cannot make simultaneous writes atomic.
+
+### Loading a newer roster
+
+On the market at 320 CSS pixels, simulate a later refresh marker and call the refresh check three times together. Originally the button grew to 73 pixels, the page sent three requests and using the prompt on the trade simulator discarded an unsaved proposal. A shared in-flight guard now limits polling to one outstanding request with a 15-second timeout. After a newer marker arrives, polling stops until reload. The prompt checks the actual saved proposal before discarding any package containing players.
+
+Run `--suite rosterupdate` on a candidate. The test uses a mocked marker one minute newer than the loaded snapshot. It covers offline, invalid and unchanged markers, concurrent requests, button size at 320, 390, 768 and 1280 pixels, cancellation, a blocked save and reopening a saved proposal. This exercises the in-page update action. Browser reload and closing a tab still discard unsaved changes.
