@@ -194,7 +194,12 @@ function allMetrics(p,row){
   summary.setAttribute("role","status");
   const context=element("small");
   const format=element("div");
-  panel.append(controls,context,format,summary,results);
+  function findStat(){
+    search.focus({preventScroll:true});
+    search.scrollIntoView({block:"center",behavior:"instant"});
+  }
+  const back=button("Back to stat filters",findStat);
+  panel.append(controls,context,format,summary,results,back);
   let metrics=[];
   // Local to this panel and its current club. Never retain a second set of
   // rows for the other unit, or attach DOM nodes to shared report evidence.
@@ -242,8 +247,16 @@ function allMetrics(p,row){
     const count=selected.filter(m=>(showRaw?m.stats.gap:m.gap)!=null).length;
     summary.textContent=selected.length+" of "+metrics.length+" stats · "+count+" comparable. "+(org.value?
       "Each club mean uses at least 3 other players with that stat. A dash means insufficient data.":"Choose a club to see gaps.");
+    back.hidden=selected.length<=firstRows;
     if(!selected.length){
-      results.replaceChildren(element("p","No matching stats. Clear the search or choose All metrics."));
+      results.replaceChildren(element("p",metrics.length?"No matching stats.":"No metrics available for this player."));
+      if(metrics.length)results.append(button("Clear stat filters",()=>{
+        selectedGroup="";
+        group.showChoice(choices[0][1]);
+        search.value="";
+        display();
+        findStat();
+      }));
       return;
     }
     let body=results.querySelector("tbody");
@@ -254,6 +267,8 @@ function allMetrics(p,row){
       body=table.createTBody();
       results.replaceChildren(table);
     }
+    const opponent=org.value?" vs "+org.selectedOptions[0].textContent:"";
+    body.closest("table").setAttribute("aria-label",p.name+opponent+" in "+(showRaw?"raw stats":"percentiles"));
     // Give controls and the first screen a paint before laying out hundreds
     // of rows. Never collapse an already populated table on sort or unit change.
     if(selected.length>120&&body.rows.length<=firstRows&&matchMedia("(max-width:850px)").matches){
@@ -291,6 +306,7 @@ function allMetrics(p,row){
     const sources=[...new Set(metrics.map(m=>m.source))];
     choices=[["","All metrics","Sources"],...sources.map(s=>[s,s,"Sources"]),
       ...[...groups].map(([name,cat])=>["group:"+name,name,cat])];
+    if(!choices.some(([k])=>k===selectedGroup))selectedGroup="";
     group.showChoice(choices.find(([k])=>k===selectedGroup)[1]);
     if(format.childElementCount)display();
   }

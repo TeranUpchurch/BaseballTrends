@@ -106,7 +106,7 @@ For a local accessibility scan install the optional scanner separately. The runn
 ```powershell
 npm install --prefix data/qa/access --no-save --no-package-lock --ignore-scripts --no-audit --no-fund axe-core@4.10.3
 python -B research/qa_site.py --suite keyboard --suite access
-python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --browser firefox --browser webkit --suite rankcontrast --suite textscale
+python -B research/qa_site.py --candidate D:/BaseballTrends --browser chrome --browser firefox --browser webkit --suite rankcontrast --suite textscale --suite metricnav
 ```
 
 Review `data/qa/access/report.json` even on success. The review list identifies rules requiring human verification. The scanner checks WCAG 2.0 and 2.1 A and AA tags after proving that a deliberately unnamed test control is detected. It covers sample states, not every dialog or data combination. Repeat on physical devices with a screen reader before claiming accessibility conformance.
