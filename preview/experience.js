@@ -39,7 +39,11 @@ function jumpToResults(){
   if(!target)return;
   if(target.tabIndex<0)target.tabIndex=-1;
   const anchor=target.id==="boardTitle"?document.querySelector(".work"):target;
-  anchor.scrollIntoView({block:["found","scoreSummary","forecastListTitle"].includes(target.id)?"center":"start"});
+  // In the stacked layout a tap starts a second scroll to the report.
+  // Finish the board jump first so its remaining movement cannot overshoot.
+  const stacked=target.id==="boardTitle"&&matchMedia("(max-width:850px), (max-height:599px)").matches;
+  anchor.scrollIntoView({block:["found","scoreSummary","forecastListTitle"].includes(target.id)?"center":"start",
+    behavior:stacked?"instant":"auto"});
   target.focus({preventScroll:true});
 }
 document.addEventListener("DOMContentLoaded",()=>{

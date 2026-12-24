@@ -97,3 +97,11 @@ The integrated rehearsal used a local dev export from the verified December 23 a
 ### First market row during WebKit scrolling
 
 A WebKit run at 430 by 932 with normal motion timed out tapping the first hitter after scrolling. The header brand intercepted a retry. The row had initially passed the hit test. Eight isolated replays already passed before modifying market CSS, so the precise timing trigger remains unconfirmed. Mobile rows now have scroll margin for the header. All 42 touch scenarios and the three lab runs passed afterward. Keep the original tap and timeout checks, and repeat on physical mobile Safari when available.
+
+### Tap during the jump to results
+
+On the December 23 candidate, launch the free-agent market in a fresh 430 by 932 touch viewport with motion enabled. Tap Jump to results, then tap the first row on the first frame when it is fully visible. At 650 ms check the player name, Back to results and the highlighted row on return. A normal locator tap waits for a stationary target and can miss this case.
+
+Firefox opened the correct player but overshot the heading in seven of twelve attempts. The Back button ended roughly 385 px above the viewport. The board used smooth scrolling while a second, immediate report scroll began during the first movement. Making the board jump immediate on stacked screens kept the button at 129 px on all twelve replays. Desktop two-column jumps and unrelated tools keep their existing behavior.
+
+Run the local candidate with `--suite firsttap`. Chrome, Firefox and WebKit passed at 320 by 568, 390 by 844, 430 by 932, 768 by 1024 and 844 by 390. This reproduces a Firefox scrolling conflict. The earlier intermittent WebKit timeout occurred during a different scroll sequence and still warrants physical Safari testing.
